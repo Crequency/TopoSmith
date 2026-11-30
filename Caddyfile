@@ -39,7 +39,10 @@
 	# ② 其余路径：入口与清单每次回源校验（否则发版后用户会拿着旧 index.html 去请求
 	#    已删除的资源），路径不存在时回退到入口，保证深链接与刷新可用。
 	handle {
-		@entry path / /index.html /manifest.webmanifest /favicon.svg
+		# 入口级资源：文件名**不带内容哈希**，必须每次回源校验。
+		# 漏一个的后果很具体：换 favicon 后用户一年内看不到新图标；
+		# 换 og-image 后社交平台抓到旧卡片。
+		@entry path / /index.html /manifest.webmanifest /favicon.svg /favicon-16.png /favicon-32.png /apple-touch-icon.png /icon-192.png /icon-512.png /og-image.png
 		header @entry Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
