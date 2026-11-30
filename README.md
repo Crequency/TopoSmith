@@ -18,8 +18,8 @@
 <p align="center">
   <a href="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml"><img src="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/tests-73%20engine%20%C2%B7%20294%20web-brightgreen" alt="Tests">
-  <img src="https://img.shields.io/badge/build-554%20kB%20%C2%B7%20171%20kB%20gzip-blue" alt="Build size">
+  <img src="https://img.shields.io/badge/tests-81%20engine%20%C2%B7%20299%20web-brightgreen" alt="Tests">
+  <img src="https://img.shields.io/badge/build-569%20kB%20%C2%B7%20175%20kB%20gzip-blue" alt="Build size">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6" alt="TypeScript strict">
   <img src="https://img.shields.io/badge/backend-none-8b5cf6" alt="No backend">
   <img src="https://img.shields.io/badge/status-M0-orange" alt="Status: M0">
@@ -62,6 +62,8 @@ TopoSmith 不是逐包网络仿真器，而是**确定性推演器**：从拓扑
 - **数据包链路**：逐跳列出设备、端口、链路速率、VLAN 与地址
 - **通讯速度**：端到端瓶颈在哪一段、单向时延、单流有效吞吐
 - **DNS 解析路径**：域名 → 哪台服务器 → 缓存命中 / 转发 / NXDOMAIN
+- **批量可达性矩阵**：一组源 × 一组目标一次跑完（上限 2500 对），红绿矩阵 + 失败原因码聚合，
+  点单元格看该对的完整证据链；同一输入两次运行逐字节一致，结果可导出 CSV
 - **二层环路 / 广播风暴**：成环时点名**闭合的环路径**，说明广播帧为什么不会自己消失，并声明哪些结论因此不可信
 
 **可视化**

@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { addressesOf, type DiagResult, type DiagStep } from '@toposmith/anvil';
 import { formatMbpsAsBytesPerSecond, formatSpeed } from '@toposmith/catalog';
 import { useApp } from '../state/store';
+import { BatchMatrix } from './BatchMatrix';
 import { Button, Field, TextInput } from './ui';
 
 const LEVEL_STYLE: Record<DiagStep['level'], { dot: string; text: string; label: string }> = {
@@ -57,6 +58,10 @@ export function Diagnostics() {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="border-b border-slate-800 p-3">
+          <BatchMatrix />
+        </div>
+
         <div className="flex flex-col gap-2 border-b border-slate-800 p-3">
           {diag.fromSelection && (
             <div className="rounded border border-sky-800 bg-sky-500/10 px-2 py-1 text-[10px] leading-snug text-sky-200">
@@ -127,7 +132,7 @@ export function Diagnostics() {
           </div>
         )}
 
-        {diag.result ? <ResultView result={diag.result} /> : <EmptyHint />}
+        {diag.result ? <DiagResultView result={diag.result} /> : <EmptyHint />}
       </div>
     </section>
   );
@@ -146,7 +151,8 @@ function EmptyHint() {
   );
 }
 
-function ResultView({ result }: { result: DiagResult }) {
+/** 诊断结果渲染（单对诊断与批量矩阵的单元格共用同一份证据链视图） */
+export function DiagResultView({ result }: { result: DiagResult }) {
   const firstErrorIndex = result.steps.findIndex((step) => step.level === 'error');
 
   return (

@@ -19,12 +19,15 @@ import {
   templateByKey,
 } from '@toposmith/catalog';
 import {
+  batchReachability as runBatchReachability,
   bandwidth as runBandwidth,
   buildWorld,
   dnsPath as runDnsPath,
   negotiateLink,
   pathTrace as runPathTrace,
   ping as runPing,
+  type BatchMatrix,
+  type BatchMatrixRejection,
   type DiagResult,
   type DnsSessionCache,
   type World,
@@ -186,6 +189,33 @@ export interface DiagState {
   cache: DnsSessionCache;
 }
 
+/**
+ * 批量可达性（FR-21）
+ *
+ * 两个集合都存**设备 id**（不是 IP）：矩阵的目标地址由引擎从 World 解析，
+ * 于是"改了某台设备的地址"后重新跑一次就能得到新结论，不需要 UI 自己同步。
+ * 与单对诊断一样，结果带 `ranOn` 版本，拓扑改动后提示过期而不是继续当真。
+ */
+export interface BatchState {
+  srcIds: string[];
+  dstIds: string[];
+  result: BatchMatrix | null;
+  /**
+   * 是否正在计算。
+   *
+   * 批量矩阵目前是**同步**计算：810 台场景里 400 对约 2.5 s。
+   * 为了不让按钮点下去毫无反应，runBatch 先把 running 置 true、让出一帧给浏览器绘制，
+   * 再开始算；UI 在 running 期间显示「计算中…」并禁用按钮。
+   * 2500 对约 15 s —— 这个量级在 M0 只做了"有反馈的阻塞"，worker/增量留到 M1。
+   */
+  running: boolean;
+  /** 超限拒绝：保留实际对数与上限，UI 直接展示，不产生半张矩阵 */
+  rejected: BatchMatrixRejection | null;
+  ranOn: string | null;
+  /** 本次矩阵计算耗时（毫秒，仅 UI 展示；不参与任何推演结论） */
+  durationMs: number | null;
+}
+
 interface AppState {
   scenario: Scenario;
   world: World;
@@ -199,6 +229,7 @@ interface AppState {
   /** 网格吸附开关（按住 Alt 可临时关闭） */
   snapEnabled: boolean;
   diag: DiagState;
+  batch: BatchState;
   animation: AnimationState;
   history: HistoryInfo;
   toast: Toast | null;
@@ -321,6 +352,10 @@ interface AppState {
   setDnsName: (name: string) => void;
   runDiag: (kind: 'ping' | 'trace' | 'bandwidth' | 'dns') => void;
   clearDnsCache: () => void;
+  /* 批量可达性（FR-21） */
+  setBatchSources: (deviceIds: string[]) => void;
+  setBatchTargets: (deviceIds: string[]) => void;
+  runBatch: () => void;
   replayFlow: () => void;
   toggleFlow: () => void;
   setFlowRate: (rate: number) => void;
@@ -407,6 +442,27 @@ function initialDiag(world: World): DiagState {
     result: null,
     ranOn: null,
     cache: new Map(),
+  };
+}
+
+/**
+ * 批量区块的默认选择：**全部有地址的设备**（FR-21 验收 1）。
+ *
+ * 大场景（810 台）里这会立刻超过 2500 对上限 —— 这是有意的：
+ * 用户一打开就能看到"当前范围不可跑"，再按机房/网段缩小，而不是替用户偷偷截断。
+ */
+function initialBatch(world: World): BatchState {
+  const ids = world.ordered
+    .filter((device) => world.addresses.has(device.id))
+    .map((device) => device.id);
+  return {
+    srcIds: ids,
+    dstIds: ids,
+    result: null,
+    running: false,
+    rejected: null,
+    ranOn: null,
+    durationMs: null,
   };
 }
 
@@ -582,6 +638,7 @@ export const useApp = create<AppState>((set, get) => {
     settingsOpen: false,
     cableDefaults: { type: 'cat6', lengthM: DEFAULT_LENGTH.cat6 },
     diag: initialDiag(initialWorld),
+    batch: initialBatch(initialWorld),
     animation: { token: 0, playing: false, rate: 1 },
     snapEnabled: true,
     history: { canUndo: false, canRedo: false },
@@ -1381,6 +1438,7 @@ export const useApp = create<AppState>((set, get) => {
         linkDraft: null,
         animation: { token: 0, playing: false, rate: 1 },
         diag: initialDiag(world),
+        batch: initialBatch(world),
         history: historyInfo(),
       });
       get().fitView();
@@ -1409,6 +1467,7 @@ export const useApp = create<AppState>((set, get) => {
         linkDraft: null,
         animation: { token: 0, playing: false, rate: 1 },
         diag: initialDiag(world),
+        batch: initialBatch(world),
         history: historyInfo(),
       });
       get().fitView();
@@ -1431,6 +1490,7 @@ export const useApp = create<AppState>((set, get) => {
         linkDraft: null,
         animation: { token: 0, playing: false, rate: 1 },
         diag: { ...initialDiag(world), srcId: '' },
+        batch: initialBatch(world),
         viewport: { x: 60, y: 40, k: 1 },
         history: historyInfo(),
       });
@@ -1497,6 +1557,99 @@ export const useApp = create<AppState>((set, get) => {
     clearDnsCache: () => {
       set((s) => ({ diag: { ...s.diag, cache: new Map(), result: null } }));
       get().showToast('已清空 DNS 缓存，下次解析将走完整链路。', 'info');
+    },
+
+    /* ── 批量可达性（FR-21） ── */
+
+    setBatchSources: (deviceIds) =>
+      set((s) => ({
+        batch: {
+          ...s.batch,
+          srcIds: [...deviceIds],
+          result: null,
+          running: false,
+          rejected: null,
+          ranOn: null,
+          durationMs: null,
+        },
+      })),
+
+    setBatchTargets: (deviceIds) =>
+      set((s) => ({
+        batch: {
+          ...s.batch,
+          dstIds: [...deviceIds],
+          result: null,
+          running: false,
+          rejected: null,
+          ranOn: null,
+          durationMs: null,
+        },
+      })),
+
+    runBatch: () => {
+      const { world, scenario, batch } = get();
+      if (batch.running) return;
+      if (batch.srcIds.length === 0 || batch.dstIds.length === 0) {
+        get().showToast('批量可达性：请先选择至少一台源设备与一台目标设备。', 'warn');
+        return;
+      }
+
+      /*
+       * 先置 running 再让出一帧：800 台场景 400 对约 2.5 s，同步算完再 setState 的话
+       * 按钮会看起来"点了没反应"。让出一帧后浏览器先把「计算中…」画出来，再开始算。
+       * 这是 M0 的折中：计算仍是同步的（阻塞期间无法取消），worker/增量留到 M1。
+       */
+      const ranOn = scenario.updatedAt;
+      set({ batch: { ...batch, running: true } });
+
+      const compute = () => {
+        const startedAt = typeof performance === 'undefined' ? Date.now() : performance.now();
+        const outcome = runBatchReachability(world, batch.srcIds, batch.dstIds);
+        const elapsed =
+          (typeof performance === 'undefined' ? Date.now() : performance.now()) - startedAt;
+        const durationMs = Math.round(elapsed * 10) / 10;
+
+        if (!outcome.ok) {
+          set({
+            batch: {
+              ...batch,
+              running: false,
+              result: null,
+              rejected: outcome,
+              ranOn: null,
+              durationMs: null,
+            },
+          });
+          get().showToast(
+            `批量可达性：${outcome.pairCount} 对超过上限 ${outcome.maxPairs}，请缩小源设备或目标设备的范围。`,
+            'warn',
+          );
+          return;
+        }
+
+        const matrix = outcome.matrix;
+        set({
+          batch: {
+            ...batch,
+            running: false,
+            result: matrix,
+            rejected: null,
+            ranOn,
+            durationMs,
+          },
+        });
+        get().showToast(
+          `批量可达性：${matrix.cells.length} 对，通 ${matrix.okCount} / 不通 ${matrix.failCount}（${durationMs} ms）。`,
+          'info',
+        );
+      };
+
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => setTimeout(compute, 0));
+      } else {
+        setTimeout(compute, 0);
+      }
     },
 
     replayFlow: () =>

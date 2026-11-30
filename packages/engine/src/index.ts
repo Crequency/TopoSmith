@@ -73,3 +73,15 @@ export type { TraceResult } from './diag';
 export { mkStep, REASON_TITLE } from './diag';
 export type { ReasonCode } from './diag';
 export type { BandwidthMetrics, DiagResult, DiagStep, Hop, StepLevel } from './diag';
+
+/* 批量可达性矩阵（FR-21） */
+export { MAX_BATCH_PAIRS, batchReachability } from './diag';
+export type {
+  BatchCell,
+  BatchDeviceRef,
+  BatchFailureGroup,
+  BatchMatrix,
+  BatchMatrixOutcome,
+  BatchMatrixRejection,
+  BatchTargetRef,
+} from './diag';

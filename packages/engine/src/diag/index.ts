@@ -67,6 +67,16 @@ export function dnsPath(
 
 export { trace } from './trace';
 export type { TraceResult } from './trace';
+export { MAX_BATCH_PAIRS, batchReachability } from './matrix';
+export type {
+  BatchCell,
+  BatchDeviceRef,
+  BatchFailureGroup,
+  BatchMatrix,
+  BatchMatrixOutcome,
+  BatchMatrixRejection,
+  BatchTargetRef,
+} from './matrix';
 export { computeBandwidth } from './bandwidth';
 export { mkStep, REASON_TITLE } from './reasons';
 export type { ReasonCode } from './reasons';
