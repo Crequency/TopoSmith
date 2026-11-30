@@ -1,33 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  TopoSmith 图形标识（Mark）—— "Fanout"
+  TopoSmith 图形标识（Mark）—— "Fanout"：中心枢纽向三个方向分发
 
   设计：
-    · **一分三**：左侧方形枢纽 = 交换机 / 分发点，三条线分别向右上、右、右下扇出 ——
-      这是拓扑图里最基础的一笔，也是产品名里 "Topo" 的直接写法；
-      入口在左、出口在右，与"从左到右读一张网络图"的直觉一致（横杆不是"人形"）。
+    · **中心一分三**：方形枢纽（交换机 / 分发点）位于中心，三条线分别向右上、左下、右下放射，
+      三个圆端是终端 —— 这是拓扑图里最基础的一笔，也是产品名里 "Topo" 的直接写法。
+      中心放射的构图在语义上"从一台设备分发到多处"，与广播域 / 交换机 / 覆盖的行为同构。
     · **圆角砖**：64 单位见方、圆角 15（约 23%），单一实色底 —— 在浏览器标签栏、
       桌面图标与浅色背景上都能立住；没有渐变、没有内阴影，缩到 16 px 也不糊。
     · **两种颜色**：强调青 #22d3ee 作底、墨 #020617 作线。
       刻意不用绿色 —— 绿色在应用里已经是「10G 链路」的速率语义（1G 红 → 10G 绿）。
-    · 圆点（终端）与方形枢纽（基础设施）刻意用两种形状区分，和画布上的设备图元同构。
+    · 方点是枢纽、圆点是终端：与画布上"基础设施 / 终端"的图元区分一致。
 
-  尺寸约定：viewBox 0 0 64 64；底砖直角坐标铺满、内容边界 x 8.4–59.9 / y 8–56。
-  16 px 下仍成立：三根线 + 一个方点 + 三个圆点。
-  派生文件（favicon / PWA 图标）由 `pnpm brand` 生成，**勿手工编辑**。
+  尺寸约定：viewBox 0 0 64 64；底砖铺满、内容边界 x 10.9–53.1 / y 8.9–53.1。
+  16 px 下仍成立：一个方点 + 三根线 + 三个圆点。
+  派生文件（favicon / PWA 图标 / og-image）由 `pnpm brand` 生成，**勿手工编辑**。
   横版字标由 `pnpm brand:lockup` 生成（见 assets/brand/logo-on-*.svg）。
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TopoSmith">
   <rect id="ts-badge-shape" width="64" height="64" rx="15" fill="#22d3ee"/>
-  <g fill="none" stroke="#020617" stroke-width="6.6" stroke-linecap="round">
-    <path d="M20 32 L50.5 13.5"/>
-    <path d="M20 32 L53 32"/>
-    <path d="M20 32 L50.5 50.5"/>
+  <g fill="none" stroke="#020617" stroke-width="7.2" stroke-linecap="round">
+    <path d="M32 32.5 L32 14.5"/>
+    <path d="M32 32.5 L16.5 47.5"/>
+    <path d="M32 32.5 L47.5 47.5"/>
   </g>
-  <rect x="8.4" y="25" width="14" height="14" rx="4.6" fill="#020617"/>
+  <rect x="25.6" y="26.1" width="12.8" height="12.8" rx="4.4" fill="#020617"/>
   <g fill="#020617">
-    <circle cx="52" cy="13.5" r="5.4"/>
-    <circle cx="54.5" cy="32" r="5.4"/>
-    <circle cx="52" cy="50.5" r="5.4"/>
+    <circle cx="32" cy="14.5" r="5.6"/>
+    <circle cx="16.5" cy="47.5" r="5.6"/>
+    <circle cx="47.5" cy="47.5" r="5.6"/>
   </g>
 </svg>

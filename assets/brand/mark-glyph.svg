@@ -3,18 +3,18 @@
   TopoSmith 图形标识 —— **无底字形版**（用 currentColor）
 
   用途：需要跟随文字颜色 / 透明底的场合（行内图标、文档插图、深浅主题自动适配）。
-  不带底砖，只剩"一分三"的线条与节点；几何与 mark.svg 一致（仅去掉底砖）。
+  不带底砖，只剩"一分三"的枢纽与线条；几何与 mark.svg 一致（仅去掉底砖）。
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TopoSmith">
-  <g fill="none" stroke="currentColor" stroke-width="6.6" stroke-linecap="round">
-    <path d="M20 32 L50.5 13.5"/>
-    <path d="M20 32 L53 32"/>
-    <path d="M20 32 L50.5 50.5"/>
+  <g fill="none" stroke="currentColor" stroke-width="7.2" stroke-linecap="round">
+    <path d="M32 32.5 L32 14.5"/>
+    <path d="M32 32.5 L16.5 47.5"/>
+    <path d="M32 32.5 L47.5 47.5"/>
   </g>
-  <rect x="8.4" y="25" width="14" height="14" rx="4.6" fill="currentColor"/>
+  <rect x="25.6" y="26.1" width="12.8" height="12.8" rx="4.4" fill="currentColor"/>
   <g fill="currentColor">
-    <circle cx="52" cy="13.5" r="5.4"/>
-    <circle cx="54.5" cy="32" r="5.4"/>
-    <circle cx="52" cy="50.5" r="5.4"/>
+    <circle cx="32" cy="14.5" r="5.6"/>
+    <circle cx="16.5" cy="47.5" r="5.6"/>
+    <circle cx="47.5" cy="47.5" r="5.6"/>
   </g>
 </svg>

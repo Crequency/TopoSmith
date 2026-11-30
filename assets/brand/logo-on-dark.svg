@@ -15,16 +15,16 @@
   <g transform="translate(8 16) scale(1.5)">
 
   <rect id="ts-badge-shape" width="64" height="64" rx="15" fill="#22d3ee"/>
-  <g fill="none" stroke="#020617" stroke-width="6.6" stroke-linecap="round">
-    <path d="M20 32 L50.5 13.5"/>
-    <path d="M20 32 L53 32"/>
-    <path d="M20 32 L50.5 50.5"/>
+  <g fill="none" stroke="#020617" stroke-width="7.2" stroke-linecap="round">
+    <path d="M32 32.5 L32 14.5"/>
+    <path d="M32 32.5 L16.5 47.5"/>
+    <path d="M32 32.5 L47.5 47.5"/>
   </g>
-  <rect x="8.4" y="25" width="14" height="14" rx="4.6" fill="#020617"/>
+  <rect x="25.6" y="26.1" width="12.8" height="12.8" rx="4.4" fill="#020617"/>
   <g fill="#020617">
-    <circle cx="52" cy="13.5" r="5.4"/>
-    <circle cx="54.5" cy="32" r="5.4"/>
-    <circle cx="52" cy="50.5" r="5.4"/>
+    <circle cx="32" cy="14.5" r="5.6"/>
+    <circle cx="16.5" cy="47.5" r="5.6"/>
+    <circle cx="47.5" cy="47.5" r="5.6"/>
   </g>
   </g>
   <g transform="translate(126 68) scale(0.62)" fill-rule="evenodd">
