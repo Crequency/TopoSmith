@@ -8,6 +8,7 @@
  */
 
 import { useEffect } from 'react';
+import { decodeScenarioHash } from './lib/share';
 import { TopologyCanvas } from './render/Canvas';
 import { CommandPalette } from './components/CommandPalette';
 import { LeftPanel } from './components/LeftPanel';
@@ -19,12 +20,46 @@ import { useApp } from './state/store';
 export default function App() {
   const fitView = useApp((s) => s.fitView);
   const resetScenario = useApp((s) => s.resetScenario);
+  const loadScenario = useApp((s) => s.loadScenario);
+  const showToast = useApp((s) => s.showToast);
   const hasStored = useApp((s) => s.scenario.devices.length > 0);
 
   // 初次挂载：如果没有历史拓扑，直接给出预置场景的合适视野
   useEffect(() => {
     if (hasStored) fitView();
     // 只在挂载时执行一次：后续的视野由用户控制
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /*
+   * 分享链接（FR-24）：#s=v1.<base64url>
+   *
+   * 打开链接时先解码，成功后替换当前场景；无论成功失败都把 hash 清掉 ——
+   * 否则用户之后再刷新会重新加载链接里的旧场景，覆盖掉他刚做的修改。
+   * 解码是异步的（CompressionStream），用 cancelled 防止组件卸载后 setState。
+   */
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash.startsWith('#s=')) return;
+    let cancelled = false;
+    void (async () => {
+      const decoded = await decodeScenarioHash(hash);
+      if (cancelled) return;
+      if (decoded.ok) {
+        loadScenario(decoded.scenario);
+        showToast(
+          '已从分享链接载入场景「' + decoded.scenario.name + '」。链接内容只存在浏览器本地。',
+          'info',
+        );
+      } else {
+        showToast('分享链接无法打开：' + decoded.error, 'error');
+      }
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // 只处理首次加载的 hash；后续 hash 变化不在产品范围内
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

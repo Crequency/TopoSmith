@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { CABLE_SPECS, cableLabel } from '@toposmith/catalog';
+import { encodeScenarioHash } from '../lib/share';
 import type { CableType } from '@toposmith/schema';
 import { GitHubIcon, Icon, uiIcon } from '../lib/icons';
 import { REPO_URL } from '../lib/project';
@@ -30,6 +31,7 @@ export function Toolbar() {
   const setViewport = useApp((s) => s.setViewport);
   const zoomAt = useApp((s) => s.zoomAt);
   const [presetOpen, setPresetOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const settingsOpen = useApp((s) => s.settingsOpen);
   const openSettings = useApp((s) => s.openSettings);
@@ -62,6 +64,40 @@ export function Toolbar() {
     const text = await file.text();
     const error = importJson(text);
     if (error) showToast(`导入失败：\n${error}`, 'error');
+  };
+
+  /**
+   * 分享链接（FR-24）：把场景压进 URL hash 并复制到剪贴板。
+   *
+   * 链接里是完整拓扑 —— 拿到链接的人就能看到全部设备与配置，所以 toast 里明说这一点。
+   * 大场景（如 810 台 IDC）会超过 32 KB 上限，此时引导用户改用「导出」。
+   */
+  const share = async () => {
+    setSharing(true);
+    try {
+      const encoded = await encodeScenarioHash(scenario);
+      if (!encoded.ok) {
+        showToast(encoded.error, 'warn');
+        return;
+      }
+      const url =
+        window.location.origin +
+        window.location.pathname +
+        window.location.search +
+        encoded.hash;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast(
+          `分享链接已复制（${Math.round(encoded.chars / 1024)} KB）。注意：链接包含完整拓扑内容。`,
+          'info',
+        );
+      } catch {
+        // 剪贴板不可用（非安全上下文 / 权限被拒）时退回可复制的输入框
+        window.prompt('复制下面的分享链接（包含完整拓扑内容）：', url);
+      }
+    } finally {
+      setSharing(false);
+    }
   };
 
   return (
@@ -197,6 +233,13 @@ export function Toolbar() {
         </Button>
         <Button onClick={download}>导出</Button>
         <Button onClick={() => fileInputRef.current?.click()}>导入</Button>
+        <Button
+          onClick={() => void share()}
+          disabled={sharing}
+          title="把当前场景压缩进链接并复制（只存浏览器 hash，不上传服务器；大场景会超限）"
+        >
+          {sharing ? '生成中…' : '分享'}
+        </Button>
         <input
           ref={fileInputRef}
           type="file"
