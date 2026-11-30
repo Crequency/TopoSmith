@@ -36,6 +36,7 @@ export const DEFAULT_CARDS: CardMeta[] = [
   { id: 'tree', title: '节点树', side: 'left' },
   { id: 'inspector', title: '检查器', side: 'right' },
   { id: 'diagnostics', title: '连通性诊断', side: 'right' },
+  { id: 'diff', title: '场景对比', side: 'right' },
 ];
 
 export const CARD_IDS = DEFAULT_CARDS.map((card) => card.id);
@@ -44,10 +45,14 @@ export function cardTitle(cardId: string): string {
   return DEFAULT_CARDS.find((card) => card.id === cardId)?.title ?? cardId;
 }
 
-/** 右侧栏的默认权重：1.1 : 1.4 ≈ 44% : 56%（与 FR-60 的默认分割一致） */
+/**
+ * 右侧栏的默认权重：1.1 : 1.4 ≈ 44% : 56%（与 FR-60 的默认分割一致）。
+ * 「场景对比」默认折叠（见 DEFAULT_COLLAPSED），展开时按 1.0 与另外两块分高度。
+ */
 export const DEFAULT_RIGHT_WEIGHTS: Record<string, number> = {
   inspector: 1.1,
   diagnostics: 1.4,
+  diff: 1,
 };
 
 /** 左侧栏默认显示哪一页（设备目录，与旧版默认页签一致） */
@@ -178,7 +183,13 @@ export const LEGACY_SPLIT_KEY = 'toposmith.ui.sidebarSplit';
  * 左栏不需要折叠概念 —— 页签本身就是"一次只看一页"。折叠只用于右侧栏的堆叠页面
  * （把不常看的诊断收起来，给检查器让高度）。
  */
-export const DEFAULT_COLLAPSED: Record<string, boolean> = {};
+/**
+ * 默认折叠的页面。
+ *
+ * 「场景对比」是低频但重要的工具（评审 / 复盘时用），默认收起，
+ * 免得它一直占着右栏三分之一的高度；标题栏一点就展开。
+ */
+export const DEFAULT_COLLAPSED: Record<string, boolean> = { diff: true };
 
 /** 默认布局：页面按登记表归位，宽度取当前界面的实测值 */
 export function defaultLayout(): UiLayout {

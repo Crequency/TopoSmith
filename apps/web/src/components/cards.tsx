@@ -13,6 +13,7 @@ import { Diagnostics } from './Diagnostics';
 import { Inspector } from './Inspector';
 import { NodeTree } from './NodeTree';
 import { Palette } from './Palette';
+import { ScenarioDiff } from './ScenarioDiff';
 import { useApp } from '../state/store';
 
 /** 页面内容：id → 组件；不认识的 id 明确报出一条提示，而不是"渲染成别的页面" */
@@ -30,6 +31,12 @@ export function renderSidebarCard(cardId: string): ReactNode {
       );
     case 'diagnostics':
       return <Diagnostics />;
+    case 'diff':
+      return (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <ScenarioDiff />
+        </div>
+      );
     default:
       return <p className="px-3 py-2 text-[11px] text-slate-500">未知页面「{cardId}」。</p>;
   }

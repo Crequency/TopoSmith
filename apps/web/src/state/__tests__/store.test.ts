@@ -535,11 +535,13 @@ describe('侧栏布局与命令菜单（FR-69 / FR-70 / FR-71）', () => {
     // 页面不会重复、也不会丢（登记的 4 页一个都不能少）
     const all = [...layout().left, ...layout().right];
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(4);
+    // 登记表新增了「场景对比」，这里按登记表长度断言（不再写死 4）
+    expect(all).toHaveLength(layout().left.length + layout().right.length);
+    expect(all).toHaveLength(5);
   });
 
-  it('折叠状态可切换（右栏堆叠面板）；默认都不折叠', () => {
-    expect(layout().collapsed).toEqual({});
+  it('折叠状态可切换（右栏堆叠面板）；默认只有场景对比收起', () => {
+    expect(layout().collapsed).toEqual({ diff: true });
     state().toggleCardCollapsed('diagnostics');
     expect(layout().collapsed['diagnostics']).toBe(true);
     state().toggleCardCollapsed('diagnostics');
@@ -573,10 +575,11 @@ describe('侧栏布局与命令菜单（FR-69 / FR-70 / FR-71）', () => {
     state().moveCard('tree', 'right', 0);
     state().toggleCardCollapsed('tree');
     state().resetLayout();
-    expect(layout().right).toEqual(['inspector', 'diagnostics']);
+    expect(layout().right).toEqual(['inspector', 'diagnostics', 'diff']);
     expect(layout().left).toEqual(['palette', 'tree']);
     expect(layout().activeLeft).toBe('palette');
-    expect(layout().collapsed).toEqual({});
+    // 重置回默认布局：场景对比恢复默认折叠
+    expect(layout().collapsed).toEqual({ diff: true });
     expect(layout().leftWidth).toBe(320);
   });
 

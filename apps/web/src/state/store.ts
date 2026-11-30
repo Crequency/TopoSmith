@@ -22,6 +22,8 @@ import {
   batchReachability as runBatchReachability,
   bandwidth as runBandwidth,
   buildWorld,
+  compareReachability,
+  diffScenarios,
   dnsPath as runDnsPath,
   negotiateLink,
   pathTrace as runPathTrace,
@@ -30,8 +32,16 @@ import {
   type BatchMatrixRejection,
   type DiagResult,
   type DnsSessionCache,
+  type ReachabilityImpact,
+  type ScenarioDiff,
   type World,
 } from '@toposmith/anvil';
+
+/** 场景对比的结果：结构化差异 + 可达性影响（UI 一次拿到两张表） */
+export interface DiffResult {
+  diff: ScenarioDiff;
+  impact: ReachabilityImpact;
+}
 import {
   LAYOUT_STORAGE_KEY,
   LEGACY_SPLIT_KEY,
@@ -216,6 +226,26 @@ export interface BatchState {
   durationMs: number | null;
 }
 
+/**
+ * 场景对比（FR-89）
+ *
+ * 「参照」是一份导入的场景快照（通常是改动前的导出），不是历史记录 ——
+ * 用户明确选了哪份就去比哪份，工具不替他猜"上一次"。
+ */
+export interface DiffState {
+  /** 参照场景（导入的 JSON）；null = 还没选 */
+  reference: Scenario | null;
+  /** 参照来自哪个文件名 / 来源，纯展示 */
+  referenceLabel: string | null;
+  /** 对比结果；null = 还没跑 */
+  result: DiffResult | null;
+  running: boolean;
+  /** 超限拒绝：保留实际对数与上限 */
+  rejected: { pairCount: number; maxPairs: number } | null;
+  ranOn: string | null;
+  durationMs: number | null;
+}
+
 interface AppState {
   scenario: Scenario;
   world: World;
@@ -230,6 +260,7 @@ interface AppState {
   snapEnabled: boolean;
   diag: DiagState;
   batch: BatchState;
+  diff: DiffState;
   animation: AnimationState;
   history: HistoryInfo;
   toast: Toast | null;
@@ -356,6 +387,9 @@ interface AppState {
   setBatchSources: (deviceIds: string[]) => void;
   setBatchTargets: (deviceIds: string[]) => void;
   runBatch: () => void;
+  /* 场景对比（FR-89） */
+  setDiffReference: (reference: Scenario | null, label: string | null) => void;
+  runDiff: () => void;
   replayFlow: () => void;
   toggleFlow: () => void;
   setFlowRate: (rate: number) => void;
@@ -458,6 +492,19 @@ function initialBatch(world: World): BatchState {
   return {
     srcIds: ids,
     dstIds: ids,
+    result: null,
+    running: false,
+    rejected: null,
+    ranOn: null,
+    durationMs: null,
+  };
+}
+
+/** 场景对比的初始状态：没有参照、没有结果 */
+function initialDiff(): DiffState {
+  return {
+    reference: null,
+    referenceLabel: null,
     result: null,
     running: false,
     rejected: null,
@@ -639,6 +686,7 @@ export const useApp = create<AppState>((set, get) => {
     cableDefaults: { type: 'cat6', lengthM: DEFAULT_LENGTH.cat6 },
     diag: initialDiag(initialWorld),
     batch: initialBatch(initialWorld),
+    diff: initialDiff(),
     animation: { token: 0, playing: false, rate: 1 },
     snapEnabled: true,
     history: { canUndo: false, canRedo: false },
@@ -1439,6 +1487,7 @@ export const useApp = create<AppState>((set, get) => {
         animation: { token: 0, playing: false, rate: 1 },
         diag: initialDiag(world),
         batch: initialBatch(world),
+        diff: initialDiff(),
         history: historyInfo(),
       });
       get().fitView();
@@ -1468,6 +1517,7 @@ export const useApp = create<AppState>((set, get) => {
         animation: { token: 0, playing: false, rate: 1 },
         diag: initialDiag(world),
         batch: initialBatch(world),
+        diff: initialDiff(),
         history: historyInfo(),
       });
       get().fitView();
@@ -1491,6 +1541,7 @@ export const useApp = create<AppState>((set, get) => {
         animation: { token: 0, playing: false, rate: 1 },
         diag: { ...initialDiag(world), srcId: '' },
         batch: initialBatch(world),
+        diff: initialDiff(),
         viewport: { x: 60, y: 40, k: 1 },
         history: historyInfo(),
       });
@@ -1652,6 +1703,85 @@ export const useApp = create<AppState>((set, get) => {
       }
     },
 
+    /* ── 场景对比（FR-89） ── */
+
+    setDiffReference: (reference, label) =>
+      set((s) => ({
+        diff: {
+          ...s.diff,
+          reference,
+          referenceLabel: label,
+          result: null,
+          rejected: null,
+          ranOn: null,
+          durationMs: null,
+        },
+      })),
+
+    runDiff: () => {
+      const { scenario, world, batch, diff } = get();
+      if (diff.running) return;
+      if (!diff.reference) {
+        get().showToast('场景对比：请先选择一份参照场景（导入改动前的 JSON）。', 'warn');
+        return;
+      }
+
+      /*
+       * 源与目标沿用批量可达性那一组选择 —— 它们是同一个问题：
+       * "这些设备之间通不通"。多选框不重复造一个，改一次两边都跟着变。
+       */
+      if (batch.srcIds.length === 0 || batch.dstIds.length === 0) {
+        get().showToast('场景对比：请先在批量可达性里选好源设备与目标设备。', 'warn');
+        return;
+      }
+
+      const ranOn = scenario.updatedAt;
+      set({ diff: { ...diff, running: true } });
+
+      const compute = () => {
+        const startedAt = typeof performance === 'undefined' ? Date.now() : performance.now();
+        const referenceWorld = buildWorld(diff.reference as Scenario);
+        const outcome = compareReachability(referenceWorld, world, batch.srcIds, batch.dstIds);
+        const elapsed =
+          (typeof performance === 'undefined' ? Date.now() : performance.now()) - startedAt;
+        const durationMs = Math.round(elapsed * 10) / 10;
+
+        if (!outcome.ok) {
+          set({
+            diff: {
+              ...diff,
+              running: false,
+              result: null,
+              rejected: { pairCount: outcome.pairCount, maxPairs: outcome.maxPairs },
+              ranOn: null,
+              durationMs: null,
+            },
+          });
+          get().showToast(
+            `场景对比：${outcome.pairCount} 对超过上限 ${outcome.maxPairs}，请缩小源或目标范围。`,
+            'warn',
+          );
+          return;
+        }
+
+        const result: DiffResult = {
+          diff: diffScenarios(diff.reference as Scenario, scenario),
+          impact: outcome.impact,
+        };
+        set({ diff: { ...diff, running: false, result, rejected: null, ranOn, durationMs } });
+        const c = result.impact.counts;
+        get().showToast(
+          `场景对比：由通变不通 ${c.broken} 对、由不通变通 ${c.restored} 对（${durationMs} ms）。`,
+          'info',
+        );
+      };
+
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => setTimeout(compute, 0));
+      } else {
+        setTimeout(compute, 0);
+      }
+    },
     replayFlow: () =>
       set((s) => ({
         animation: { token: s.animation.token + 1, playing: true, rate: s.animation.rate },

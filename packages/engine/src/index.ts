@@ -85,3 +85,17 @@ export type {
   BatchMatrixRejection,
   BatchTargetRef,
 } from './diag';
+
+/* 场景对比（FR-89）：改动前后 diff 与可达性影响 */
+export { diffScenarios, compareReachability } from './diff';
+export type {
+  CableDiff,
+  CableField,
+  DeviceDiff,
+  DeviceField,
+  PairImpact,
+  ReachabilityImpact,
+  ReachabilityImpactOutcome,
+  ReachabilityTransition,
+  ScenarioDiff,
+} from './diff';
