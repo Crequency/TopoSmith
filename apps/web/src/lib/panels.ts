@@ -37,6 +37,7 @@ export const DEFAULT_CARDS: CardMeta[] = [
   { id: 'inspector', title: '检查器', side: 'right' },
   { id: 'diagnostics', title: '连通性诊断', side: 'right' },
   { id: 'diff', title: '场景对比', side: 'right' },
+  { id: 'exam', title: '教学判分', side: 'right' },
 ];
 
 export const CARD_IDS = DEFAULT_CARDS.map((card) => card.id);
@@ -189,7 +190,7 @@ export const LEGACY_SPLIT_KEY = 'toposmith.ui.sidebarSplit';
  * 「场景对比」是低频但重要的工具（评审 / 复盘时用），默认收起，
  * 免得它一直占着右栏三分之一的高度；标题栏一点就展开。
  */
-export const DEFAULT_COLLAPSED: Record<string, boolean> = { diff: true };
+export const DEFAULT_COLLAPSED: Record<string, boolean> = { diff: true, exam: true };
 
 /** 默认布局：页面按登记表归位，宽度取当前界面的实测值 */
 export function defaultLayout(): UiLayout {

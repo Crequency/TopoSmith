@@ -18,8 +18,8 @@
 <p align="center">
   <a href="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml"><img src="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/tests-93%20engine%20%C2%B7%20319%20web-brightgreen" alt="Tests">
-  <img src="https://img.shields.io/badge/build-585%20kB%20%C2%B7%20181%20kB%20gzip-blue" alt="Build size">
+  <img src="https://img.shields.io/badge/tests-102%20engine%20%C2%B7%20323%20web-brightgreen" alt="Tests">
+  <img src="https://img.shields.io/badge/build-592%20kB%20%C2%B7%20183%20kB%20gzip-blue" alt="Build size">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6" alt="TypeScript strict">
   <img src="https://img.shields.io/badge/backend-none-8b5cf6" alt="No backend">
   <img src="https://img.shields.io/badge/status-M0-orange" alt="Status: M0">
@@ -68,6 +68,8 @@ TopoSmith 不是逐包网络仿真器，而是**确定性推演器**：从拓扑
   打开即还原；超过 32 KB 的大场景提示改用导出 JSON
 - **场景对比**：导入一份改动前的拓扑，逐字段列出改了什么（位置与配置分开），
   再按同一批源 / 目标给出「由通变不通 / 由不通变通 / 原因变了」，可导出 CSV
+- **教学判分**：把「这道题应该得到什么结论」写成断言（可达 / 不通且原因码 / 瓶颈速率 /
+  DNS 答案 / 环路数），跑一遍逐条比对并展开证据链；确定性让判分不需要人工复核
 - **二层环路 / 广播风暴**：成环时点名**闭合的环路径**，说明广播帧为什么不会自己消失，并声明哪些结论因此不可信
 
 **可视化**

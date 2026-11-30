@@ -32,10 +32,13 @@ import {
   type BatchMatrixRejection,
   type DiagResult,
   type DnsSessionCache,
+  runExam as runExamAssertions,
+  type ExamOutcome,
   type ReachabilityImpact,
   type ScenarioDiff,
   type World,
 } from '@toposmith/anvil';
+import { EXAM_QUESTIONS } from '../lib/exam-questions';
 
 /** 场景对比的结果：结构化差异 + 可达性影响（UI 一次拿到两张表） */
 export interface DiffResult {
@@ -246,6 +249,20 @@ export interface DiffState {
   durationMs: number | null;
 }
 
+/**
+ * 教学判分（FR-90）
+ *
+ * 题目来自内置题库（lib/exam-questions.ts），跑一次得到逐条 pass/fail 与证据链。
+ * 结果里带 ranOn：拓扑改动后提示过期，而不是让用户对着旧结论。
+ */
+export interface ExamState {
+  /** 当前题目 key；null = 还没选 */
+  questionKey: string | null;
+  outcome: ExamOutcome | null;
+  ranOn: string | null;
+  durationMs: number | null;
+}
+
 interface AppState {
   scenario: Scenario;
   world: World;
@@ -261,6 +278,7 @@ interface AppState {
   diag: DiagState;
   batch: BatchState;
   diff: DiffState;
+  exam: ExamState;
   animation: AnimationState;
   history: HistoryInfo;
   toast: Toast | null;
@@ -390,6 +408,9 @@ interface AppState {
   /* 场景对比（FR-89） */
   setDiffReference: (reference: Scenario | null, label: string | null) => void;
   runDiff: () => void;
+  /* 教学判分（FR-90） */
+  setExamQuestion: (key: string | null) => void;
+  runExam: () => void;
   replayFlow: () => void;
   toggleFlow: () => void;
   setFlowRate: (rate: number) => void;
@@ -498,6 +519,11 @@ function initialBatch(world: World): BatchState {
     ranOn: null,
     durationMs: null,
   };
+}
+
+/** 教学判分的初始状态：默认选中第一题，但还没跑 */
+function initialExam(): ExamState {
+  return { questionKey: EXAM_QUESTIONS[0]?.key ?? null, outcome: null, ranOn: null, durationMs: null };
 }
 
 /** 场景对比的初始状态：没有参照、没有结果 */
@@ -687,6 +713,7 @@ export const useApp = create<AppState>((set, get) => {
     diag: initialDiag(initialWorld),
     batch: initialBatch(initialWorld),
     diff: initialDiff(),
+    exam: initialExam(),
     animation: { token: 0, playing: false, rate: 1 },
     snapEnabled: true,
     history: { canUndo: false, canRedo: false },
@@ -1488,6 +1515,7 @@ export const useApp = create<AppState>((set, get) => {
         diag: initialDiag(world),
         batch: initialBatch(world),
         diff: initialDiff(),
+        exam: initialExam(),
         history: historyInfo(),
       });
       get().fitView();
@@ -1518,6 +1546,7 @@ export const useApp = create<AppState>((set, get) => {
         diag: initialDiag(world),
         batch: initialBatch(world),
         diff: initialDiff(),
+        exam: initialExam(),
         history: historyInfo(),
       });
       get().fitView();
@@ -1542,6 +1571,7 @@ export const useApp = create<AppState>((set, get) => {
         diag: { ...initialDiag(world), srcId: '' },
         batch: initialBatch(world),
         diff: initialDiff(),
+        exam: initialExam(),
         viewport: { x: 60, y: 40, k: 1 },
         history: historyInfo(),
       });
@@ -1781,6 +1811,31 @@ export const useApp = create<AppState>((set, get) => {
       } else {
         setTimeout(compute, 0);
       }
+    },
+    /* ── 教学判分（FR-90） ── */
+
+    setExamQuestion: (key) =>
+      set((s) => ({ exam: { ...s.exam, questionKey: key, outcome: null, ranOn: null, durationMs: null } })),
+
+    runExam: () => {
+      const { world, scenario, exam } = get();
+      const question = EXAM_QUESTIONS.find((item) => item.key === exam.questionKey);
+      if (!question) {
+        get().showToast('教学判分：请先选一道题。', 'warn');
+        return;
+      }
+
+      const startedAt = typeof performance === 'undefined' ? Date.now() : performance.now();
+      const outcome = runExamAssertions(world, question.assertions);
+      const elapsed =
+        (typeof performance === 'undefined' ? Date.now() : performance.now()) - startedAt;
+      const durationMs = Math.round(elapsed * 10) / 10;
+
+      set({ exam: { ...exam, outcome, ranOn: scenario.updatedAt, durationMs } });
+      get().showToast(
+        `教学判分：${outcome.passed} / ${outcome.results.length} 通过（${durationMs} ms）。`,
+        outcome.failed === 0 ? 'info' : 'warn',
+      );
     },
     replayFlow: () =>
       set((s) => ({

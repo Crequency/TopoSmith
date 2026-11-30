@@ -117,16 +117,16 @@ describe('布局读写与容错', () => {
   it('默认布局：页面按登记表归位，左栏默认停在设备目录，右栏两块都不折叠', () => {
     const layout = defaultLayout();
     expect(layout.left).toEqual(['palette', 'tree']);
-    expect(layout.right).toEqual(['inspector', 'diagnostics', 'diff']);
+    expect(layout.right).toEqual(['inspector', 'diagnostics', 'diff', 'exam']);
     expect(layout.activeLeft).toBe('palette');
     // 「场景对比」是低频工具，默认收起（见 panels.ts 的 DEFAULT_COLLAPSED）
-    expect(layout.collapsed).toEqual({ diff: true });
+    expect(layout.collapsed).toEqual({ diff: true, exam: true });
     expect(layout.leftWidth).toBe(DEFAULT_LEFT_W);
     expect(layout.rightWidth).toBe(DEFAULT_RIGHT_W);
     expect(layout.weights).toEqual(DEFAULT_RIGHT_WEIGHTS);
     expect([...layout.left, ...layout.right].sort()).toEqual([...CARD_IDS].sort());
     expect(layout.left).toContain('tree');
-    expect(layout.right).toEqual(['inspector', 'diagnostics', 'diff']);
+    expect(layout.right).toEqual(['inspector', 'diagnostics', 'diff', 'exam']);
   });
 
   it('坏存档被整理成合法布局：不重复、不丢失、不出现未知页面', () => {
@@ -139,7 +139,7 @@ describe('布局读写与容错', () => {
       rightWidth: 'wide',
     });
     expect(layout.left).toEqual(['tree', 'palette']);
-    expect(layout.right).toEqual(['diagnostics', 'inspector', 'diff']);
+    expect(layout.right).toEqual(['diagnostics', 'inspector', 'diff', 'exam']);
     // 折叠只记"确实折叠了"的页面（false 项被丢掉）；左栏页面是页签，折叠状态被忽略
     // 存档给了 collapsed（哪怕没提 diff），就以存档为准：不再合并默认折叠
     expect(layout.collapsed).toEqual({ tree: true });
@@ -159,7 +159,7 @@ describe('布局读写与容错', () => {
       diagnostics: true,
     });
     // 老存档没有 collapsed 字段时才用默认折叠（场景对比默认收起）
-    expect(normalizeLayout({ left: [], right: [] }).collapsed).toEqual({ diff: true });
+    expect(normalizeLayout({ left: [], right: [] }).collapsed).toEqual({ diff: true, exam: true });
   });
 
   it('选中的页签必须真的在左栏里（页签会被拖走）', () => {
@@ -179,7 +179,7 @@ describe('布局读写与容错', () => {
     // 用户把检查器拖到了左栏：它必须留在左栏，而不是因为"默认在右侧"被补回去
     const layout = normalizeLayout({ left: ['inspector', 'palette'], right: ['tree'] });
     expect(layout.left).toEqual(['inspector', 'palette']);
-    expect(layout.right).toEqual(['tree', 'diagnostics', 'diff']);
+    expect(layout.right).toEqual(['tree', 'diagnostics', 'diff', 'exam']);
     expect([...layout.left, ...layout.right].sort()).toEqual([...CARD_IDS].sort());
   });
 

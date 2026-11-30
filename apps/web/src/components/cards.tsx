@@ -13,6 +13,7 @@ import { Diagnostics } from './Diagnostics';
 import { Inspector } from './Inspector';
 import { NodeTree } from './NodeTree';
 import { Palette } from './Palette';
+import { ExamPanel } from './ExamPanel';
 import { ScenarioDiff } from './ScenarioDiff';
 import { useApp } from '../state/store';
 
@@ -35,6 +36,12 @@ export function renderSidebarCard(cardId: string): ReactNode {
       return (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <ScenarioDiff />
+        </div>
+      );
+    case 'exam':
+      return (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <ExamPanel />
         </div>
       );
     default:

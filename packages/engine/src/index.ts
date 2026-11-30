@@ -99,3 +99,7 @@ export type {
   ReachabilityTransition,
   ScenarioDiff,
 } from './diff';
+
+/* 教学判分（FR-90）：把期望结论写成断言，跑一遍引擎逐条比对 */
+export { runExam } from './exam';
+export type { ExamAssertion, ExamOutcome, ExamResult } from './exam';
