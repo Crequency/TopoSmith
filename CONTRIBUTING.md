@@ -67,14 +67,33 @@ pnpm dev          # 开发服务器（vite.config.ts 里固定 0.0.0.0:31006 + s
 
 ## 品牌与截图产物
 
-| 文件 | 用途 |
-|---|---|
-| `assets/brand/mark.svg` | 图形标识源文件（**唯一的几何事实来源**） |
-| `assets/brand/logo-on-dark.svg` / `logo-on-light.svg` | 横版字标，README 按主题选择 |
-| `apps/web/public/favicon.svg`、`favicon-16/32.png`、`apple-touch-icon.png`、`icon-192/512.png` | 由 `pnpm brand` 派生，**勿手工编辑** |
+品牌资产只有**一份几何事实来源**：`assets/brand/mark.svg`。其余全部由脚本派生，不要手改。
 
-改标识只需改 `mark.svg`（字标几何同步），再跑 `pnpm brand`；改主图跑 `pnpm screenshot`。
-两个脚本共用 `scripts/playwright.mjs` 的 Chromium 加载器（可用 `PLAYWRIGHT_PATH` 指向已有安装）。
+| 文件 | 用途 | 生成方式 |
+|---|---|---|
+| `assets/brand/mark.svg` | 图形标识（Fanout 圆角砖，64×64，**唯一几何来源**） | 手写 / 手改 |
+| `assets/brand/mark-mono.svg` | 单色版（墨底白线），几何与 mark 相同、只换配色 | 手写（改几何时同步） |
+| `assets/brand/mark-glyph.svg` | 无底字形版（`currentColor`），透明底、跟随文字颜色 | 手写（改几何时同步） |
+| `assets/brand/wordmark-paths.json` | 字标轮廓化路径（Inter Bold + Noto Sans CJK SC，OFL） | 由 fontTools 生成，不手改 |
+| `assets/brand/logo-on-dark.svg` / `logo-on-light.svg` | 横版字标（README 按主题选择，462×128 量级） | `pnpm brand:lockup` |
+| `assets/brand/social-card.svg` | 社交分享卡源（1200×630） | `pnpm brand:social` |
+| `apps/web/public/` 下 favicon-16/32、apple-touch-icon、icon-192/512、og-image、favicon.svg | 应用实际引用的派生资产 | `pnpm brand`（**勿手工编辑**） |
+
+常用命令：
+
+```bash
+pnpm brand          # mark.svg → favicon / PWA 图标 / og-image.png（需要 Playwright）
+pnpm brand:lockup   # wordmark-paths.json → 两套横版字标
+pnpm brand:social   # → social-card.svg（og-image 的源）
+pnpm screenshot     # README 主图
+```
+
+改标识的顺序是：`mark.svg` → `pnpm brand` → `pnpm brand:lockup`（字标里的标识同步）→
+`pnpm brand:social` → `pnpm brand`（重出 og-image）。两个渲染脚本共用
+`scripts/playwright.mjs` 的 Chromium 加载器（可用 `PLAYWRIGHT_PATH` 指向已有安装）。
+
+**真实环境里 git 图标不会自动刷新**：换了 favicon 之后，旧标签页 / 书签会继续显示缓存里的旧图，
+这是浏览器行为，不是构建问题。发布后需要硬刷新或新开标签页才能看到新图标。
 
 ## 部署与打包
 

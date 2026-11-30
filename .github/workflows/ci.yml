@@ -46,6 +46,10 @@ jobs:
       - name: Web unit tests
         run: pnpm test:web
 
+      # 文档契约：过期表述 / 「已知不足」编号 / README 徽章与文档数字（零依赖，几毫秒）
+      - name: Docs contract
+        run: pnpm docs:check
+
       # A production build is part of the contract: it must not break.
       - name: Build
         run: pnpm build

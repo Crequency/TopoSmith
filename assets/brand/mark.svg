@@ -1,53 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  TopoSmith 图形标识（mark）
+  TopoSmith 图形标识（Mark）—— "Fanout"
 
   设计：
-    · **六边形徽章** —— 机架的六角螺栓与"网络织物"的双关，轮廓比方徽章更独特，
-      在浏览器标签栏里一眼能认出来；玻璃质感（深色渐变 + 内侧亮边）与画布同色系；
-    · 徽章内是一个 **T 形拓扑**（Topo 的首字母）：中间**方形**枢纽是交换机/机架设备，
-      三个**圆形**端点是终端；顶杠两根连线带轻微下垂 —— 这正是画布上电缆的形态，
-      标识与产品说的是同一种语言；
-    · 配色沿用应用的速率色标：青（#22d3ee，界面强调色）→ 天蓝（#38bdf8）→ 绿（#34d399，链路可用）。
+    · **一分三**：左侧方形枢纽 = 交换机 / 分发点，三条线分别向右上、右、右下扇出 ——
+      这是拓扑图里最基础的一笔，也是产品名里 "Topo" 的直接写法；
+      入口在左、出口在右，与"从左到右读一张网络图"的直觉一致（横杆不是"人形"）。
+    · **圆角砖**：64 单位见方、圆角 15（约 23%），单一实色底 —— 在浏览器标签栏、
+      桌面图标与浅色背景上都能立住；没有渐变、没有内阴影，缩到 16 px 也不糊。
+    · **两种颜色**：强调青 #22d3ee 作底、墨 #020617 作线。
+      刻意不用绿色 —— 绿色在应用里已经是「10G 链路」的速率语义（1G 红 → 10G 绿）。
+    · 圆点（终端）与方形枢纽（基础设施）刻意用两种形状区分，和画布上的设备图元同构。
 
-  尺寸约定：64×64 画布；六边形内接半径 31，内容边界 x 7.4–56.6 / y 12.4–49.1；
-  最小可用尺寸 16px（此时"六边形 + T"两个特征都还成立）。
-  派生文件（favicon / PNG）由 `pnpm brand` 生成，勿手工编辑。
+  尺寸约定：viewBox 0 0 64 64；底砖直角坐标铺满、内容边界 x 8.4–59.9 / y 8–56。
+  16 px 下仍成立：三根线 + 一个方点 + 三个圆点。
+  派生文件（favicon / PWA 图标）由 `pnpm brand` 生成，**勿手工编辑**。
+  横版字标由 `pnpm brand:lockup` 生成（见 assets/brand/logo-on-*.svg）。
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TopoSmith">
-  <defs>
-    <linearGradient id="ts-badge" x1="32" y1="0" x2="32" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#111c30"/>
-      <stop offset="1" stop-color="#04070f"/>
-    </linearGradient>
-    <linearGradient id="ts-rim" x1="32" y1="0" x2="32" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
-      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.05"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0.12"/>
-    </linearGradient>
-    <linearGradient id="ts-wire" x1="9" y1="12" x2="55" y2="50" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#22d3ee"/>
-      <stop offset="0.55" stop-color="#38bdf8"/>
-      <stop offset="1" stop-color="#34d399"/>
-    </linearGradient>
-  </defs>
-
-  <!-- 六边形徽章 + 内侧亮边 -->
-  <polygon id="ts-badge-shape" points="32,0.6 59.4,16.4 59.4,47.6 32,63.4 4.6,47.6 4.6,16.4" fill="url(#ts-badge)"/>
-  <polygon points="32,3.4 57,17.9 57,46.1 32,60.6 7,46.1 7,17.9" fill="none" stroke="url(#ts-rim)" stroke-width="1.6"/>
-
-  <!-- 连线：顶杠两根带轻微下垂，竖杠笔直 -->
-  <g fill="none" stroke="url(#ts-wire)" stroke-width="4.8" stroke-linecap="round">
-    <path d="M13.5 22 Q22.5 26 31.5 22"/>
-    <path d="M32.5 22 Q41.5 26 50.5 22"/>
-    <path d="M32 23.5 V42.5"/>
+  <rect id="ts-badge-shape" width="64" height="64" rx="15" fill="#22d3ee"/>
+  <g fill="none" stroke="#020617" stroke-width="6.6" stroke-linecap="round">
+    <path d="M20 32 L50.5 13.5"/>
+    <path d="M20 32 L53 32"/>
+    <path d="M20 32 L50.5 50.5"/>
   </g>
-
-  <!-- 节点：方形枢纽（交换机）+ 三个圆形端点（终端） -->
-  <rect x="25.8" y="15.8" width="12.4" height="12.4" rx="4" fill="url(#ts-wire)"/>
-  <g fill="url(#ts-wire)">
-    <circle cx="13.5" cy="22" r="4.5"/>
-    <circle cx="50.5" cy="22" r="4.5"/>
-    <circle cx="32" cy="42.5" r="4.5"/>
+  <rect x="8.4" y="25" width="14" height="14" rx="4.6" fill="#020617"/>
+  <g fill="#020617">
+    <circle cx="52" cy="13.5" r="5.4"/>
+    <circle cx="54.5" cy="32" r="5.4"/>
+    <circle cx="52" cy="50.5" r="5.4"/>
   </g>
 </svg>

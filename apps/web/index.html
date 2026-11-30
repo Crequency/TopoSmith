@@ -19,6 +19,29 @@
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <!-- 应用本身是深色画布，标签栏配色跟随品牌底色 -->
     <meta name="theme-color" content="#020617" />
+
+    <!--
+      社交分享卡：og:image 必须是绝对地址，且用 %BASE_URL% 拼出来，
+      否则 GitHub Pages 的子路径部署会指向根路径而 404（D-47 / docs/09）。
+      og-image.png 由 `pnpm brand` 从 assets/brand/social-card.svg 渲染（1200×630，不透明）。
+    -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TopoSmith" />
+    <meta property="og:title" content="TopoSmith · 拓扑匠 — 网络拓扑推演器" />
+    <meta
+      property="og:description"
+      content="浏览器内画网络拓扑，让工具回答通不通、走哪条路、能跑多快、域名怎么解析过去，并给出完整的证据链。"
+    />
+    <meta property="og:image" content="%BASE_URL%og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="TopoSmith · 拓扑匠 — 网络拓扑推演器" />
+    <meta
+      name="twitter:description"
+      content="浏览器内画网络拓扑，让工具回答通不通、走哪条路、能跑多快、域名怎么解析过去，并给出完整的证据链。"
+    />
+    <meta name="twitter:image" content="%BASE_URL%og-image.png" />
   </head>
   <body>
     <div id="root"></div>

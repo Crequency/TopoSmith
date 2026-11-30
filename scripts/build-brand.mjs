@@ -4,7 +4,8 @@
  * 为什么要有脚本而不是"手工导出几张贴图"：
  *  1. favicon 有 5 个尺寸/格式（SVG + 16/32/180/512 PNG），手工维护必然漂移；
  *  2. 唯一的事实来源是 `assets/brand/mark.svg`，派生文件全部由它渲染，
- *     改一次 mark 跑一次 `pnpm brand` 就够了。
+ *     改一次 mark 跑一次 `pnpm brand` 就够了；
+ *  3. 社交卡（og:image）必须是无透明底的 1200×630 PNG。
  *
  * 渲染用 Playwright 的 Chromium（与本仓其它验证脚本同一套来源）：
  * SVG → PNG 只需"打开 → 元素截图"，不必引入 sharp/resvg 这类原生依赖。
@@ -14,6 +15,7 @@ import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadChromium } from './playwright.mjs';
+import { stripProlog } from './brand-util.mjs';
 
 const chromium = loadChromium();
 
@@ -24,7 +26,8 @@ const OUT = join(ROOT, 'apps/web/public');
 /**
  * 直接拷贝的产物：[源文件, 目标文件]
  *
- * 只产出**应用真正引用到的**文件（index.html 与 manifest.webmanifest）；
+ * 只产出**应用真正引用到的**文件（index.html 与 manifest.webmanifest；
+ * 页眉与「关于」弹窗直接引用 favicon.svg，因此 mark 只需这一份派生）。
  * 字标不从 assets/brand 复制过来 —— 没人引用的资源就是会过期的资源。
  */
 const COPIES = [['mark.svg', 'favicon.svg']];
@@ -39,6 +42,9 @@ const RASTER = [
   { name: 'apple-touch-icon.png', size: 180, bleed: true },
 ];
 
+/** 社交卡（og:image / twitter:image）：1200×630，不透明 */
+const SOCIAL = { svg: 'social-card.svg', name: 'og-image.png', width: 1200, height: 630 };
+
 mkdirSync(OUT, { recursive: true });
 
 for (const [from, to] of COPIES) {
@@ -48,18 +54,18 @@ for (const [from, to] of COPIES) {
   console.log(`拷贝 ${from} → apps/web/public/${to}`);
 }
 
-const markSvg = readFileSync(join(SRC, 'mark.svg'), 'utf8');
+// mark.svg 带 XML 声明与注释：内联到 HTML 里之前必须先剥掉，否则浏览器按文本处理
+const markSvg = stripProlog(readFileSync(join(SRC, 'mark.svg'), 'utf8'));
 /*
  * iOS 会自己给主屏图标套圆角遮罩，所以那一张要用**全出血**版本：
- * 把六边形徽章换成铺满画布的方块（顺带去掉内侧亮边，否则方角上会露出一圈描边）。
+ * 把圆角砖换成铺满画布的方块（圆角由系统再切一次，露不出透明角）。
  * 形状变了要让这里失败得响亮，别悄悄生成一张四角透明的图标。
  */
-const bleedSvg = markSvg
-  .replace(/<polygon id="ts-badge-shape"[^>]*\/>/, '<rect width="64" height="64" fill="url(#ts-badge)"/>')
-  .replace(/<polygon points="32,3.4[^>]*\/>/, '');
-if (bleedSvg === markSvg || bleedSvg.includes('ts-badge-shape')) {
-  throw new Error('全出血变体替换失败：mark.svg 的徽章形状写法变了（需要 id="ts-badge-shape" 的多边形）');
+const BADGE = /<rect id="ts-badge-shape"[^>]*\/>/;
+if (!BADGE.test(markSvg)) {
+  throw new Error('全出血变体替换失败：mark.svg 缺少 id="ts-badge-shape" 的底砖 rect');
 }
+const bleedSvg = markSvg.replace(BADGE, '<rect width="64" height="64" rx="0" fill="#22d3ee"/>');
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 600, height: 600 } });
@@ -74,5 +80,18 @@ for (const { name, size, bleed } of RASTER) {
   writeFileSync(join(OUT, name), buffer);
   console.log(`渲染 apps/web/public/${name} (${size}×${size}${bleed ? ' 全出血' : ''})`);
 }
+
+/* 社交卡：标了 og:image 的页面在分享时会按 1200×630 裁切，所以直接按这个尺寸出图 */
+const socialSvg = stripProlog(readFileSync(join(SRC, SOCIAL.svg), 'utf8'));
+const socialPage = await browser.newPage({
+  viewport: { width: SOCIAL.width, height: SOCIAL.height },
+  deviceScaleFactor: 1,
+});
+await socialPage.setContent(
+  `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#020617}#s{display:block;width:${SOCIAL.width}px;height:${SOCIAL.height}px}</style><div id="s">${socialSvg}</div>`,
+);
+await socialPage.screenshot({ path: join(OUT, SOCIAL.name) });
+chmodSync(join(OUT, SOCIAL.name), 0o644);
+console.log(`渲染 apps/web/public/${SOCIAL.name} (${SOCIAL.width}×${SOCIAL.height})`);
 
 await browser.close();

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TopoSmith 图形标识 —— **单色版**（墨底白线）
+
+  用途：单色印刷、深色页面上的水印、需要"只有一个墨色"的场合。
+  几何与 mark.svg 完全一致，只换配色；改几何请改 mark.svg，不要分开维护两套坐标。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TopoSmith">
+  <rect width="64" height="64" rx="15" fill="#0f172a"/>
+  <g fill="none" stroke="#ffffff" stroke-width="6.6" stroke-linecap="round">
+    <path d="M20 32 L50.5 13.5"/>
+    <path d="M20 32 L53 32"/>
+    <path d="M20 32 L50.5 50.5"/>
+  </g>
+  <rect x="8.4" y="25" width="14" height="14" rx="4.6" fill="#ffffff"/>
+  <g fill="#ffffff">
+    <circle cx="52" cy="13.5" r="5.4"/>
+    <circle cx="54.5" cy="32" r="5.4"/>
+    <circle cx="52" cy="50.5" r="5.4"/>
+  </g>
+</svg>

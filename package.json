@@ -15,9 +15,11 @@
     "typecheck": "pnpm -r --sequential typecheck",
     "test": "pnpm --filter @toposmith/anvil test",
     "test:web": "pnpm --filter @toposmith/web test",
-    "check": "pnpm typecheck && pnpm test && pnpm test:web",
+    "check": "pnpm typecheck && pnpm test && pnpm test:web && pnpm docs:check",
     "brand": "node scripts/build-brand.mjs",
-    "screenshot": "node scripts/screenshot.mjs"
+    "brand:lockup": "node scripts/brand-lockup.mjs",
+    "screenshot": "node scripts/screenshot.mjs",
+    "docs:check": "node scripts/docs-check.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2"
