@@ -1396,3 +1396,38 @@
 - **验证**：修复前三条旧表述各报一次、修复后通过；三条规则都做过负向自测
   （在临时目录制造失败，确认能以非零退出码点名 文件:行）。
 - **状态**：✅ 生效（2026-11-30）。
+
+## D-71 拖动期间不写 store：画布维护预览坐标，松手才落位
+
+- **背景**：810 台设备场景里拖一台设备，p50 帧时间 33 ms、p90 83 ms（约 30 FPS），
+  而引擎推演只要 7 ms。归因数据显示：每帧写一次 store 会让所有订阅 world 的面板
+  （节点树 / 检查器 / 诊断）整棵重渲染，占掉一半以上帧时间；此外指针位置、吸附引导线、
+  悬浮命中各走一次 setState，每次都是一次 React 重渲染。
+- **决策**：
+  1. **拖动期间不写 store**：pointermove 只更新 Canvas 内部的 drag.moves 与 dragPreview ref，
+     用 lib/drag-preview.ts 的 previewWorld()（只克隆被移动的设备对象，链路 / 地址等派生数据
+     原样复用）得到这一帧要画的 World；pointerup 才调用一次 moveDevices(...) + commitHistory()。
+  2. **拖动中不 setState**：cursor、吸附引导线改走 ref；拖动中跳过 hover 命中探测
+     （hoverPort / hoverRackId / hoverDeviceId / hoverResizeId / hoverCoverage 每个都是整棵重渲染）。
+  3. **合并重绘**：指针事件与摆动物理各自请求重绘时，一个 rAF 只画一次
+     （实测不合并时帧间隔从 16.7 直接翻到 33.3）。
+  4. **摆动几何去掉贝塞尔采样**：新增 lib/link-endpoints.ts 直接算两端接入点，
+     替代 linkAnchorMidpoint + linkSpan（每条线各采样 19 点，807 条 × 2 次/帧 ≈ 2.3 ms）。
+     数值与 linkPath 的端点一致，由 link-path 单测对齐。
+  5. **语义不复制**：previewWorld 只做坐标覆盖，**故意不含** store 的两条副作用
+     （机柜带柜内设备、拖出机柜自动下架），松手时仍由 moveDevices 执行 ——
+     否则拖动过程会变成另一套语义，撤销粒度也会变。
+- **为什么不采用脏矩形增量重绘**：逐像素验证过增量 = 全量，单帧 27 ms → 7 ms，
+  但真实拖动反而更慢（成对测量 p50 33.3 vs 16.8）—— 每次 clip + clearRect 的提交开销
+  超过省下的光栅化。已整体回退，结论记在这里，避免以后重复尝试。
+  measureText 缓存同样实测无收益（8.28 vs 7.82 ms），也已回退。
+- **代价**：拖动期间检查器 / 节点树显示的是旧坐标（松手即更新）；
+  任何拖动中需要实时 store 坐标的新功能必须改读 dragPreviewSnapshot() 或等松手。
+  这条写进 CONTRIBUTING 与 Canvas 顶部注释。
+- **验证**：真实指针测量 810 台场景 p50 33.3 → 16.8 ms、p90 83.3 → 33.4 ms、
+  平均 FPS 24.4 → 38.3，拖动 3 秒内能送进主线程的指针事件 7.6 → 13 次/秒；
+  拖动期间 store 提交 0 次。行为回归 13 项全 PASS（落位、单条历史、Ctrl+Z、吸附引导线、
+  连线跟手、松手后摆动唤醒、单击不动、机柜带柜 / 下架 / 上架、多选拖动）。
+  数据与脚本见工作区 .meta/crequency/toposmith/perf/（AFTER-2026-11-30.md、
+  measure-drag-pointer.cjs、regress-drag.cjs）。
+- **状态**：✅ 生效（2026-11-30）。

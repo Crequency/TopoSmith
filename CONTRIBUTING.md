@@ -44,7 +44,12 @@ pnpm dev          # 开发服务器（vite.config.ts 里固定 0.0.0.0:31006 + s
   内核（`packages/engine`）**零 DOM / 零 React**，能在 Node 下单测；
 - **引擎里没有随机数与时钟**：时间这类外部输入一律当参数传进去（DNS 的 `nowMs` 就是例子），
   保证"同输入同输出"；
-- 画布**不做任何网络语义判断**：能不能连、协商成多少，问引擎的 `negotiateLink`。
+- 画布**不做任何网络语义判断**：能不能连、协商成多少，问引擎的 `negotiateLink`；
+- **拖动设备期间 store 里的坐标是旧的**（D-71）：为了不每帧重渲染整棵界面，拖动中只有
+  Canvas 内部的预览坐标在变，松手才 `moveDevices` 一次落位。任何"拖动中要读实时坐标"的
+  功能，请读 `window.__toposmith.dragPreviewSnapshot()`（仅开发构建）或等松手后订阅；
+  不要为了"实时"把 store 写回每一帧 —— 那是这条优化要解决的成本。
+  同理，绘制侧要用 `previewWorld(world, moves)` 而不是读 `state.world`。
 
 ## 改一个功能时应该带上的东西
 
