@@ -496,7 +496,14 @@ export function drawScene(ctx: CanvasRenderingContext2D, params: DrawParams): vo
   }
 
   // ── 设备卡片
-  for (const device of world.ordered) drawDeviceCard(ctx, frameParams, device);
+  //
+  // 机柜**不是普通卡片**：它由 drawRackFrame / drawRackHeader 专门绘制。
+  // 这里若也走 drawDeviceCard，就会在柜体上叠出一张"网络机柜 / 未配置地址"的幽灵卡片
+  // （用户实测反馈：机柜左上角多出一张写着"未配置地址"的怪卡片）。
+  for (const device of world.ordered) {
+    if (device.kind === 'rack') continue;
+    drawDeviceCard(ctx, frameParams, device);
+  }
 
   // ── 机柜的标题栏与翻转按钮画在卡片上层（否则会被柜内设备盖住）
   for (const device of world.ordered) {
@@ -504,7 +511,11 @@ export function drawScene(ctx: CanvasRenderingContext2D, params: DrawParams): vo
   }
 
   // ── 端口图元（画在卡片上层，并补齐"端口 → 卡片底边"的引出线）
-  for (const device of world.ordered) drawPortStrip(ctx, frameParams, device);
+  //     机柜没有端口图元；即使模板将来带端口，也不该画在柜体上
+  for (const device of world.ordered) {
+    if (device.kind === 'rack') continue;
+    drawPortStrip(ctx, frameParams, device);
+  }
 
   // ── 文字层：连线速率标签 + 流向动画的文案，必须**始终在设备卡片之上**（FR-44）
   //     用户反馈：标签被后画的卡片盖住 —— 根因是标签与线体在同一趟绘制，而卡片在其后
