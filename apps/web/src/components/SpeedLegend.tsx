@@ -1,6 +1,8 @@
 /** 速率配色图例：说明"带宽越高越绿"的映射（FR-34） */
 
 import { SPEED_LEGEND_STOPS, legendLabel, speedColor } from '../lib/speed-color';
+import { resolveAppearance } from '../lib/appearance';
+import { useApp } from '../state/store';
 
 const MIN_LOG = Math.log10(SPEED_LEGEND_STOPS[0]);
 const MAX_LOG = Math.log10(SPEED_LEGEND_STOPS[SPEED_LEGEND_STOPS.length - 1]!);
@@ -11,8 +13,11 @@ function stopPercent(speedMbps: number): number {
 }
 
 export function SpeedLegend({ compact = false }: { compact?: boolean }) {
+  // 速率色与皮肤色相解耦，只随解析后的明暗模式调 L/S；订阅 appearance 即可在切换/系统变化时重算
+  const appearance = useApp((s) => s.settings.appearance);
+  const mode = resolveAppearance(appearance).mode;
   const gradient = SPEED_LEGEND_STOPS.map(
-    (speed) => `${speedColor(speed)} ${stopPercent(speed).toFixed(1)}%`,
+    (speed) => `${speedColor(speed, mode)} ${stopPercent(speed).toFixed(1)}%`,
   ).join(', ');
 
   return (

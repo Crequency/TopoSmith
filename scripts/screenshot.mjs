@@ -11,7 +11,12 @@
  * 用法：
  *   pnpm screenshot                       # 办公网场景 → docs/assets/screenshot-office.png
  *   pnpm screenshot -- --preset idc --out docs/assets/idc.png --width 1600 --height 900
+ *   pnpm screenshot -- --skin a2-swiss --mode dark --out docs/assets/a2-dark.png
  *   SMOKE_URL=http://127.0.0.1:31006/ pnpm screenshot
+ *
+ * Skin 系统（2026-12）：--skin / --mode 只影响这一张图的外观；不传时用当前默认
+ * （A1 测绘图 + 跟随系统 → Playwright 默认浅色）。旧的外观不会改动用户设置，
+ * 因为截图脚本里的 __toposmith.setAppearance 只写当前页面内存里的 store。
  */
 
 import { mkdirSync } from 'node:fs';
@@ -30,6 +35,8 @@ const preset = arg('preset', 'office');
 const out = resolve(ROOT, arg('out', 'docs/assets/screenshot-office.png'));
 const width = Number(arg('width', '1920'));
 const height = Number(arg('height', '1080'));
+const skin = arg('skin', '');
+const mode = arg('mode', '');
 const url = process.env['SMOKE_URL'] ?? 'http://127.0.0.1:31006/';
 
 const hint = cjkFontHint();
@@ -41,6 +48,20 @@ const page = await browser.newPage({ viewport: { width, height }, deviceScaleFac
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.waitForFunction(() => Boolean(window.__toposmith), null, { timeout: 20000 });
 await page.waitForTimeout(600);
+
+// 可选：给这一张截图指定 Skin / 模式（在载入场景前切换，避免截图里出现中间态）
+if (skin || mode) {
+  await page.evaluate(
+    ({ skin, mode }) => {
+      const patch = {};
+      if (skin) patch.skin = skin;
+      if (mode) patch.mode = mode;
+      window.__toposmith.getState().setAppearance(patch);
+    },
+    { skin, mode },
+  );
+  await page.waitForTimeout(300);
+}
 
 await page.evaluate((key) => window.__toposmith.getState().loadPreset(key), preset);
 await page.waitForTimeout(900);

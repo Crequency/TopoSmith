@@ -1,7 +1,7 @@
 /** 速率配色单测：锚点、单调性与可辨识度（FR-34） */
 
 import { describe, expect, it } from 'vitest';
-import { legendLabel, speedColor, speedColorOf } from '../speed-color';
+import { legendLabel, speedColor, speedColorAlpha, speedColorOf } from '../speed-color';
 
 describe('速率配色', () => {
   it('锚点：1 Gbps 是红（色相 0），10 Gbps 是绿（色相 145）', () => {
@@ -34,6 +34,32 @@ describe('速率配色', () => {
 
   it('输出可直接用于 canvas 的 hsl 字符串', () => {
     expect(speedColor(1000)).toMatch(/^hsl\(\d+ \d+% \d+%\)$/);
+    expect(speedColor(1000)).toBe(speedColor(1000, 'dark'));
+    expect(speedColorAlpha(2500, 0.5)).toBe('hsl(58 68% 60% / 0.5)');
+  });
+
+  it('明暗模式：色相锚点与顺序不变，light 用更暗更饱和的 L/S', () => {
+    for (const speed of [100, 1000, 2500, 5000, 10000, 100000]) {
+      const dark = speedColorOf(speed, 'dark');
+      const light = speedColorOf(speed, 'light');
+      expect(light.mode).toBe('light');
+      expect(dark.mode).toBe('dark');
+      // 色相与对数位置完全不随模式变
+      expect(light.hue).toBe(dark.hue);
+      expect(light.position).toBe(dark.position);
+      // 亮底更暗更饱和（可读性）
+      expect(light.lightness).toBeLessThan(dark.lightness);
+      expect(light.saturation).toBeGreaterThan(dark.saturation);
+      expect(speedColor(speed, 'light')).toMatch(/^hsl\(\d+ \d+% \d+%\)$/);
+      expect(speedColorAlpha(speed, 0.75, 'light')).toMatch(/^hsl\(\d+ \d+% \d+% \/ 0\.75\)$/);
+    }
+    // 基准值：对比度预算见 TECH-IMPLEMENTATION.md §4.3.4（白底 1G 11.6 / 2.5G 5.0 / 10G 5.7）
+    const baseLight = speedColorOf(1000, 'light');
+    expect(baseLight.lightness).toBe(25);
+    expect(baseLight.saturation).toBe(85);
+    const baseDark = speedColorOf(1000, 'dark');
+    expect(baseDark.lightness).toBe(60);
+    expect(baseDark.saturation).toBe(68);
   });
 
   it('图例刻度标签', () => {

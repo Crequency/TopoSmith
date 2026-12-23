@@ -1376,7 +1376,7 @@
 - **验证**：16 / 24 / 32 / 48 / 64 / 96 / 128 px 与深浅底目视通过（见工作区
   `.meta/crequency/toposmith/brand-concepts/`）；`pnpm brand` 可重复生成 5 个派生文件、
   `pnpm brand:lockup` 可重复生成两套字标；SVG 通过 XML 解析与浏览器 bbox 断言。
-- **状态**：✅ 生效（2026-11-30）。
+- **状态**：✅ 生效（2026-11-30）；**2026-12-23 起标识由 D-73 的与门 Gate 取代**（Fanout 与青色不再使用）。
 
 ## D-70 现状文档必须与实现同步，靠脚本而不是靠自觉
 
@@ -1456,3 +1456,36 @@
 - **验证**：diff 12 项 + exam 9 项 + 题库自检 4 项 + CSV 4 项单测；
   端到端场景对比 16 对中断 2（7.6 ms）、教学判分 3/3（1.8 ms），零 console error。
 - **状态**：✅ 生效（2026-11-30）。
+
+## D-73 Skin 系统：六种设计语言 × 浅 / 深，外观与语义分离
+
+- **背景**：用户看过六种设计语言（A1 测绘图 / C1 工位 / B2 机架面牌 / B4 蓝图工作台 / A2 瑞士网格 / B1 示波器台）的 12 张浅/深预览后表示都喜欢，要求做成可即时切换的 Skin 系统。此前设计阶段已确定：Logo = 与门 Gate；画布几何/物理/命中/交互不可动（D-44/D-71、CANVAS-CONTRACT）。
+- **决策**：
+  1. **12 套预设 = 6 风格 × 浅 / 深**；默认 **A1 测绘图 + 跟随系统**（系统浅色 → A1 纸面，系统深色 → A1 蓝晒）。旧深色 slate 外观不保留为「经典」；设置里明确「恢复默认外观（A1 · 跟随系统）」。
+  2. **Skin 只改外观**：颜色、材质、字体栈、圆角、阴影、模糊、网格、画布调色与标签/线型外观。**不改**布局与信息架构（右栏标签页、命令面板、栏宽、矩阵附页另行决定），**不改**画布几何 / 物理 / 命中 / LOD / 交互语义，不做按皮肤分叉 JSX。
+  3. **语义色固定**：速率色保持 FR-34 的固定色相锚点（只按明暗调 L/S）；设备类型色、成功 / 警告 / 失败 / 证据路径 / 流向保持语义稳定。M1 不做「每皮肤一套速率色」；若将来要 1:1 复刻 mockup 的速率配色，需另改 FR-34 并同步图例与教学。
+  4. **CSS 变量兼容层**：`index.css` 用 `@theme inline` 把 43 个实际使用的色阶、`--radius-*`、`--shadow-*`、`--blur-*`、`--font-*` 映射到 `--skin-*`；12 套值全部在 `skins.css`（CSS，不进 JS），生成器 `scripts/build-skins.mjs` + 数据 `scripts/skins-data.mjs` 为事实来源。
+  5. **切换机制**：`appearance: { skin, mode: 'auto'|'light'|'dark' }` 存入既有 `toposmith.ui.settings.v1`，逐字段规范化；`setAppearance` **先**改 DOM（`data-skin` / `data-mode` / `color-scheme` / `theme-color`）**再**写 store；`index.html` 首帧前内联脚本读取设置与系统明暗（无闪烁）；系统明暗变化走一次 `setAppearance({})` 触发订阅者。`App` 不订阅外观；只有 Canvas / 图例 / 检查器 / `ChannelChart` 等服务订阅并重绘。
+  6. **Canvas / SVG / 原生表面**：`render/palette.ts` 读取 `--skin-canvas-*` / `--skin-device-*`（值必须是具体颜色），按 `skin|mode` 缓存；`draw.ts` 的 98 个颜色字面量、`signal-styles.ts`、`ChannelChart`、`Inspector`、`SpeedLegend`、滚动条、body、theme-color 同步迁移；Canvas 字体与 DOM 共用 `--skin-font-*`。
+  7. **品牌**：Logo = 与门 Gate（纸 / 墨 / 朱红），是品牌常量，不随皮肤换色；favicon / OG 不随皮肤。本轮已把资产从 D-69 的 Fanout 换成 Gate（`assets/brand/*`、`favicon*`、`icon-*`、`og-image.png`、README 字标），D-69 的 Fanout/青色标记自此被取代。
+  8. **构建**：12 套 token 全在 CSS；设置/关于/预置/快捷键弹窗改为 `React.lazy` 按需加载，把首屏单包压回 600 kB 内。
+  9. **布局/IA 与皮肤解绑**：本次不改右栏标签页/命令面板/栏宽；只把外观命令接入命令面板（其余 21 条仍为占位）。
+- **实现**：
+  - 新增 `apps/web/src/skins/{registry.ts,skins.css,README.md}`、`apps/web/src/lib/appearance.ts`、`apps/web/src/render/palette.ts`、`apps/web/src/components/AppearanceSettings.tsx`、`scripts/skins-data.mjs`、`scripts/build-skins.mjs`；
+  - 修改 `index.css`（`@theme inline` + 滚动条/body token）、`index.html`（首帧前初始化 + theme-color）、`lib/settings.ts`、`state/store.ts`、`main.tsx`（启动同步 + 系统媒体监听 + DEV appearance 探针）、`render/*`、`lib/speed-color.ts`、`components/{SettingsDialog,CommandPalette,ChannelChart,SpeedLegend,Inspector,Toolbar}.tsx`、`lib/command-menu.ts`、`scripts/screenshot.mjs`（`--skin --mode`）；
+  - 修掉两处既有隐患：`normalizeSettings` 缺 `wirelessAnimation` 时整份返回默认、`setWirelessAnimation` 重建 settings 会丢字段；
+  - 生成器对 `slate-500/600`、画布 muted/address/port label 做 4.5:1 保底（只往 `inkStrong` 方向微调）。
+- **验证**（2026-12-23）：
+  - `pnpm check` 绿：引擎 102 + 前端 **348**；README 徽章与 `docs/08` 已同步（`pnpm docs:check` 通过）；
+  - 生产构建 12 套截图均正确应用（`html.dataset` / `theme-color` / localStorage 同步）；交互实测：设置皮肤、模式切换、刷新保留、命令面板切皮肤、跟随系统（暗/亮）、恢复默认，零 console/pageerror；
+  - 几何探针（office 场景 × 12 套）：端口中心 / 卡片矩形 / 线缆 0.5 点 / 标签中心 / 标签投影 / 翻转按钮 / 机柜翻转 / 覆盖几何 / 内容边界 **差异全为 0**；切换前后 World 引用与 history 不变；
+  - 810 台 / 809 链路场景切换耗时实测 65–104 ms（目标 ≤ 120 ms）；
+  - 构建：单包 JS 565.32 kB（gzip 176.71 kB），初始另加载 jsx-runtime 20.40 kB（7.47 kB gzip）；CSS 98.74 kB（gzip 16.39 kB）；`chunkSizeWarningLimit` 600 kB 未触发；
+  - 品牌：`mark.svg` / 两套横版字标 / 社交卡 / favicon-16/32 / apple-touch / icon-192/512 / og-image 均由 Gate 源重新生成；16px 简化版与全出血 apple-touch 逐像素对齐 Gate 定稿；`og-image` 1200×630 纸/墨/朱红。
+- **代价 / 待办**：
+  - M1 是 token 层 + Canvas 调色层：布局/IA 不变，各皮肤的区域材质（B2 黑右栏、C1 亮壳暗画布、B1 CRT 绿屏、A2 块面、B4 图纸网格）与签名装饰尚未做，观感约 70–85% 接近 mockup；
+  - A2/B1/B4 尚无和 A1/C1/B2 同等深度的画布保真稿；M2 补；
+  - 当前默认皮肤会改变老用户的界面外观（决定：不保留旧深色皮肤；恢复默认也会回到 A1）；
+  - `theme-color` 运行时更新；PWA `manifest.theme_color/background_color` 改为静态纸色 `#F4EFE2`（不随皮肤变）；
+  - 皮肤卡片缩略图是 registry 里的 SVG 迷你示意（不是截图），不增加打包图片体积。
+- **状态**：✅ M1 生效（2026-12-23），Gate 品牌资产已随本轮替换；M2（语义/区域材质 + A2/B1/B4 画布稿）与 M3（签名装饰）待继续。

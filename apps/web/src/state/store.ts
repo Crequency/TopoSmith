@@ -76,6 +76,8 @@ import {
   type UserSettings,
   type WirelessAnimationSetting,
 } from '../lib/settings';
+import { applyAppearance, normalizeAppearance } from '../lib/appearance';
+import type { Appearance } from '../skins/registry';
 import {
   NODE_H,
   NODE_W,
@@ -315,6 +317,8 @@ interface AppState {
   endCardDrag: () => void;
   /* 用户设置（FR-86） */
   setWirelessAnimation: (setting: WirelessAnimationSetting) => void;
+  /** 局部更新外观；先改 DOM 再更新 store，保证订阅者重绘时 CSS 变量已是新皮肤 */
+  setAppearance: (patch: Partial<Appearance>) => void;
   resetSettings: () => void;
   openSettings: () => void;
   closeSettings: () => void;
@@ -898,17 +902,32 @@ export const useApp = create<AppState>((set, get) => {
       });
     },
 
-    /* ── 用户设置（FR-86） ── */
+    /* ── 用户设置（FR-86 / 外观） ── */
     setWirelessAnimation: (setting) => {
-      const next: UserSettings = { wirelessAnimation: normalizeWirelessAnimationSetting(setting) };
+      // 只更新这一项：不能重建整个 settings（否则会丢掉外观）
+      const next: UserSettings = {
+        ...get().settings,
+        wirelessAnimation: normalizeWirelessAnimationSetting(setting),
+      };
+      set({ settings: next });
+      persistSettings(next);
+    },
+
+    setAppearance: (patch) => {
+      const current = get().settings;
+      const appearance = normalizeAppearance({ ...current.appearance, ...patch });
+      // 先改 DOM：CSS 变量立即生效；Canvas 等订阅者随后收到的 settings 已是新值。
+      applyAppearance(appearance);
+      const next: UserSettings = { ...current, appearance };
       set({ settings: next });
       persistSettings(next);
     },
 
     resetSettings: () => {
+      applyAppearance(DEFAULT_SETTINGS.appearance);
       set({ settings: DEFAULT_SETTINGS });
       persistSettings(DEFAULT_SETTINGS);
-      get().showToast('已恢复默认设置：无线动画＝信号波（每台设备可单独指定）。', 'info');
+      get().showToast('已恢复默认设置：动画＝信号波，外观＝A1 测绘图（跟随系统）。', 'info');
     },
 
     openSettings: () => set({ settingsOpen: true }),

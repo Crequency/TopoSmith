@@ -70,7 +70,7 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
                 y={0}
                 width={Math.max(1, xOf(chart, span.to) - xOf(chart, span.from))}
                 height={CURVE_H}
-                fill={span.kind === 'co-channel' ? 'rgba(244, 63, 94, 0.22)' : 'rgba(245, 158, 11, 0.18)'}
+                className={span.kind === 'co-channel' ? 'fill-rose-400/25' : 'fill-amber-500/20'}
               />
             ))}
 
@@ -84,8 +84,7 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
                   key={`${curve.name}-${curve.channel}-${index}`}
                   data-curve={curve.channel}
                   d={`M ${left} ${CURVE_H} Q ${peak} ${CURVE_H - CURVE_H * 0.92} ${right} ${CURVE_H} Z`}
-                  fill="rgba(56, 189, 248, 0.28)"
-                  stroke="rgba(125, 211, 252, 0.85)"
+                  className="fill-sky-400/30 stroke-sky-300/85"
                   strokeWidth={1}
                 />
               );
@@ -104,8 +103,11 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
                     width={width}
                     height={height}
                     rx={2}
-                    fill={bar.count > 1 ? 'rgba(244, 63, 94, 0.45)' : 'rgba(56, 189, 248, 0.35)'}
-                    stroke={bar.count > 1 ? 'rgba(251, 113, 133, 0.95)' : 'rgba(125, 211, 252, 0.8)'}
+                    className={
+                      bar.count > 1
+                        ? 'fill-rose-400/45 stroke-rose-400/95'
+                        : 'fill-sky-400/35 stroke-sky-300/80'
+                    }
                     strokeWidth={1}
                   />
                   {bar.count > 1 && (
@@ -124,7 +126,14 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
             })}
 
             {/* 横轴：信道号 */}
-            <line x1={0} y1={CURVE_H} x2={VIEW_W} y2={CURVE_H} stroke="rgba(148, 163, 184, 0.35)" strokeWidth={1} />
+            <line
+              x1={0}
+              y1={CURVE_H}
+              x2={VIEW_W}
+              y2={CURVE_H}
+              className="stroke-slate-400/35"
+              strokeWidth={1}
+            />
             {channelTicks(chart).map((channel) => (
               <text
                 key={channel}

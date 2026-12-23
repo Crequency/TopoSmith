@@ -1,6 +1,6 @@
 /** 顶部工具栏：模式切换、线缆参数、场景读写 */
 
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { CABLE_SPECS, cableLabel } from '@toposmith/catalog';
 import { encodeScenarioHash } from '../lib/share';
 import type { CableType } from '@toposmith/schema';
@@ -8,9 +8,19 @@ import { GitHubIcon, Icon, uiIcon } from '../lib/icons';
 import { REPO_URL } from '../lib/project';
 import { selectionCount, useApp } from '../state/store';
 import { Button, NumberInput, Select } from './ui';
-import { AboutDialog } from './AboutDialog';
-import { SettingsDialog } from './SettingsDialog';
-import { PresetDialog } from './PresetDialog';
+
+/*
+ * 三个弹窗只在打开时渲染：按需加载（React.lazy）能把它们从首屏 JS 里拆出去。
+ * 皮肤系统新增了 12 套 token 的生成逻辑与外观选择器，首屏预算 600 kB 需要这条分割。
+ * 打开弹窗时浏览器本地拉一个 chunk（局域网/本地几乎即时），不影响画布首屏。
+ */
+const AboutDialog = lazy(() => import('./AboutDialog').then((m) => ({ default: m.AboutDialog })));
+const SettingsDialog = lazy(() =>
+  import('./SettingsDialog').then((m) => ({ default: m.SettingsDialog })),
+);
+const PresetDialog = lazy(() =>
+  import('./PresetDialog').then((m) => ({ default: m.PresetDialog })),
+);
 
 export function Toolbar() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -252,11 +262,11 @@ export function Toolbar() {
           }}
         />
         <span className="mx-0.5 h-5 w-px bg-slate-800" aria-hidden />
-        {/* 用户设置（FR-86）：目前是无线动画的表现形式 */}
+        {/* 用户设置：外观（Skin）与无线动画（FR-86） */}
         <button
           type="button"
           onClick={openSettings}
-          title="用户设置（无线连接动画）"
+          title="用户设置（外观与无线连接动画）"
           aria-label="用户设置"
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-700 text-slate-300 transition hover:border-sky-500 hover:text-sky-300"
         >
@@ -275,9 +285,21 @@ export function Toolbar() {
         </a>
       </div>
 
-      {presetOpen && <PresetDialog onClose={() => setPresetOpen(false)} />}
-      {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
-      {settingsOpen && <SettingsDialog onClose={closeSettings} />}
+      {presetOpen && (
+        <Suspense fallback={null}>
+          <PresetDialog onClose={() => setPresetOpen(false)} />
+        </Suspense>
+      )}
+      {aboutOpen && (
+        <Suspense fallback={null}>
+          <AboutDialog onClose={() => setAboutOpen(false)} />
+        </Suspense>
+      )}
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsDialog onClose={closeSettings} />
+        </Suspense>
+      )}
     </header>
   );
 }

@@ -2,8 +2,9 @@
  * 命令菜单（FR-71）
  *
  * `Ctrl/Cmd + Shift + P` 打开 —— 与 VSCode 同一个快捷键（mac 上是 ⌘⇧P）。
- * 这一版**只做 UI**：面板、搜索框、分组列表、键盘导航、占位提示都到位，
- * 但列表里的命令还没接入实现，界面上也直说"未接入"（见 lib/command-menu.ts 的说明）。
+ * 面板、搜索框、分组列表、键盘导航都到位。外观（皮肤 / 模式 / 打开设置）已接入，
+ * 选中后真正调用 store 并给出提示；其余命令仍是占位，界面上如实标注"未接入"
+ *（见 lib/command-menu.ts 的说明）。
  *
  * 交互按 VSCode 的习惯来，几条容易漏的：
  *  · 打开即聚焦输入框，Esc 关闭并把焦点还给打开它的地方；
@@ -14,12 +15,15 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  APPEARANCE_MODE_LABELS,
   filterCommands,
   flattenCommands,
   unwiredCount,
   type MenuCommand,
+  type MenuCommandAction,
 } from '../lib/command-menu';
 import { Icon, uiIcon } from '../lib/icons';
+import { skinMetaOf } from '../skins/registry';
 import { useApp } from '../state/store';
 
 /** 与 ShortcutDialog 同一套平台判断：mac 上显示 ⌘ */
@@ -39,6 +43,8 @@ export function CommandPalette() {
   const open = useApp((s) => s.paletteOpen);
   const close = useApp((s) => s.closePalette);
   const showToast = useApp((s) => s.showToast);
+  const setAppearance = useApp((s) => s.setAppearance);
+  const openSettings = useApp((s) => s.openSettings);
 
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -71,8 +77,40 @@ export function CommandPalette() {
 
   if (!open) return null;
 
+  /** 已接入命令：调用 store 真正执行，关闭面板并给出结果提示 */
+  const runAction = (action: MenuCommandAction, label: string) => {
+    switch (action.type) {
+      case 'appearance.skin': {
+        setAppearance({ skin: action.skin });
+        close();
+        showToast(`外观：${skinMetaOf(action.skin).label}`, 'info');
+        break;
+      }
+      case 'appearance.mode': {
+        setAppearance({ mode: action.mode });
+        close();
+        showToast(`外观模式：${APPEARANCE_MODE_LABELS[action.mode]}`, 'info');
+        break;
+      }
+      case 'open-settings': {
+        close();
+        openSettings();
+        showToast('已打开用户设置', 'info');
+        break;
+      }
+      default:
+        // 兜底：将来新增 action 时至少不会静默无反应
+        showToast(`执行「${label}」`, 'info');
+        break;
+    }
+  };
+
   const activate = (command: MenuCommand | undefined) => {
     if (!command) return;
+    if (command.action) {
+      runAction(command.action, command.label);
+      return;
+    }
     showToast(
       command.wired
         ? `执行「${command.label}」`
@@ -193,7 +231,7 @@ export function CommandPalette() {
           <span>
             {pending === 0
               ? '↑↓ 选择 · Enter 执行 · Esc 关闭'
-              : `当前版本只提供面板界面：${pending} 条命令尚未接入，点按不会执行任何操作`}
+              : `外观命令已接入；其余 ${pending} 条命令尚未接入，点按不会执行操作`}
           </span>
           <span className="shrink-0">↑↓ 选择 · Enter 执行 · Esc 关闭</span>
         </footer>

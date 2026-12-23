@@ -17,7 +17,9 @@
     "test:web": "pnpm --filter @toposmith/web test",
     "check": "pnpm typecheck && pnpm test && pnpm test:web && pnpm docs:check",
     "brand": "node scripts/build-brand.mjs",
+    "skins": "node scripts/build-skins.mjs",
     "brand:lockup": "node scripts/brand-lockup.mjs",
+    "brand:social": "node scripts/brand-social.mjs",
     "screenshot": "node scripts/screenshot.mjs",
     "docs:check": "node scripts/docs-check.mjs"
   },

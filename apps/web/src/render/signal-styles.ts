@@ -12,11 +12,11 @@
  * 而不是靠肉眼看动画。绘制函数只负责把这些数字画出来。
  */
 
-import { KIND_COLOR } from './draw';
 import { coverageGeometry, deviceCenter, type WirelessAnimationStyle, type Point } from '@toposmith/schema';
 import type { Device } from '@toposmith/schema';
 import { worldToScreen } from './draw';
 import type { Viewport } from '../state/store';
+import { currentCanvasPalette, withAlpha, type CanvasPalette } from './palette';
 
 /** 一个"提供方 + 它的所有对端"：MIMO 波束、涟漪、蜂窝网格都需要看全这一组 */
 export interface ProviderGroup {
@@ -216,7 +216,12 @@ function drawRipple(ctx: CanvasRenderingContext2D, group: ProviderGroup, phase: 
 }
 
 /** 3. 波束扫描：扇形光束来回扫，对准对端时收窄并闪一下"锁定" */
-function drawBeams(ctx: CanvasRenderingContext2D, group: ProviderGroup, phase: number): void {
+function drawBeams(
+  ctx: CanvasRenderingContext2D,
+  group: ProviderGroup,
+  phase: number,
+  palette: CanvasPalette,
+): void {
   const reach = Math.max(60, ...group.peers.map((peer) => peer.distancePx));
   for (const peer of group.peers) {
     const target = Math.atan2(peer.center.y - group.center.y, peer.center.x - group.center.x);
@@ -228,7 +233,7 @@ function drawBeams(ctx: CanvasRenderingContext2D, group: ProviderGroup, phase: n
     ctx.translate(group.center.x, group.center.y);
     ctx.rotate(angle);
     const gradient = ctx.createLinearGradient(0, 0, reach, 0);
-    gradient.addColorStop(0, 'rgba(255,255,255,0.05)');
+    gradient.addColorStop(0, withAlpha(palette.signalGlow, 0.05));
     gradient.addColorStop(1, group.tint);
     ctx.globalAlpha = locked ? 0.42 : 0.2;
     ctx.fillStyle = gradient;
@@ -322,7 +327,12 @@ function drawConnectionLine(ctx: CanvasRenderingContext2D, group: ProviderGroup,
 }
 
 /** 6. 蜂窝网格：一族六边形小区 + 在小区之间移动（并切换基站）的终端 */
-function drawCellGrid(ctx: CanvasRenderingContext2D, group: ProviderGroup, phase: number): void {
+function drawCellGrid(
+  ctx: CanvasRenderingContext2D,
+  group: ProviderGroup,
+  phase: number,
+  palette: CanvasPalette,
+): void {
   /*
    * 小区半径要**夹取**：真实覆盖半径换算成屏幕后可能上千像素（30 m × 20 × 缩放），
    * 直接拿来画会得到一个铺满画布的大多边形（实测 80 万像素、完全看不出"蜂窝"）。
@@ -371,7 +381,7 @@ function drawCellGrid(ctx: CanvasRenderingContext2D, group: ProviderGroup, phase
     const y = group.center.y + (target.y - group.center.y) * mover.t;
     ctx.save();
     ctx.globalAlpha = 0.95;
-    ctx.fillStyle = mover.switching ? '#fbbf24' : group.tint;
+    ctx.fillStyle = mover.switching ? palette.switchWarn : group.tint;
     ctx.beginPath();
     ctx.arc(x, y, mover.switching ? 5 : 3.6, 0, Math.PI * 2);
     ctx.fill();
@@ -402,7 +412,12 @@ function drawEmWave(
 }
 
 /** 8. Massive MIMO：从同一天线阵列同时指向**每一台**对端的窄波束 */
-function drawMimo(ctx: CanvasRenderingContext2D, group: ProviderGroup, phase: number): void {
+function drawMimo(
+  ctx: CanvasRenderingContext2D,
+  group: ProviderGroup,
+  phase: number,
+  palette: CanvasPalette,
+): void {
   const reach = Math.max(60, ...group.peers.map((peer) => peer.distancePx));
   group.peers.forEach((peer, index) => {
     const target = Math.atan2(peer.center.y - group.center.y, peer.center.x - group.center.x);
@@ -412,7 +427,7 @@ function drawMimo(ctx: CanvasRenderingContext2D, group: ProviderGroup, phase: nu
     ctx.rotate(target);
     ctx.globalAlpha = intensity;
     const gradient = ctx.createLinearGradient(0, 0, reach, 0);
-    gradient.addColorStop(0, 'rgba(255,255,255,0.08)');
+    gradient.addColorStop(0, withAlpha(palette.signalGlow, 0.08));
     gradient.addColorStop(1, group.tint);
     ctx.fillStyle = gradient;
     ctx.beginPath();
@@ -549,16 +564,25 @@ export interface DrawStyleParams {
   zoom: number;
   /** 该组信号的**代表频点**（MHz）：电磁波的波长按它算 */
   frequencyMhz: number;
+  /** 本帧调色板（信号高光 / 切换点颜色）；缺省读当前缓存 */
+  palette?: CanvasPalette;
 }
 
 /** 画一组（一台提供方 + 它的全部对端）。九种形态在这里分发。 */
-export function drawProviderGroup({ ctx, group, phase, zoom, frequencyMhz }: DrawStyleParams): void {
+export function drawProviderGroup({
+  ctx,
+  group,
+  phase,
+  zoom,
+  frequencyMhz,
+  palette = currentCanvasPalette(),
+}: DrawStyleParams): void {
   switch (group.style) {
     case 'ripple':
       drawRipple(ctx, group, phase);
       break;
     case 'beam':
-      drawBeams(ctx, group, phase);
+      drawBeams(ctx, group, phase, palette);
       break;
     case 'stream':
       drawStream(ctx, group, phase);
@@ -567,13 +591,13 @@ export function drawProviderGroup({ ctx, group, phase, zoom, frequencyMhz }: Dra
       drawConnectionLine(ctx, group, phase);
       break;
     case 'cell':
-      drawCellGrid(ctx, group, phase);
+      drawCellGrid(ctx, group, phase, palette);
       break;
     case 'em':
       drawEmWave(ctx, group, phase, emWavelengthPx(frequencyMhz));
       break;
     case 'mimo':
-      drawMimo(ctx, group, phase);
+      drawMimo(ctx, group, phase, palette);
       break;
     case 'pulse':
       drawPulse(ctx, group, phase);
@@ -618,7 +642,7 @@ export function providerGeometry(
   };
 }
 
-/** 设备在画布上的颜色（与卡片一致） */
-export function tintOfDevice(device: Device): string {
-  return KIND_COLOR[device.kind] ?? '#38bdf8';
+/** 设备在画布上的颜色（与卡片一致）：读当前调色板的设备类型色 */
+export function tintOfDevice(device: Device, palette: CanvasPalette = currentCanvasPalette()): string {
+  return palette.device[device.kind] ?? palette.accent;
 }

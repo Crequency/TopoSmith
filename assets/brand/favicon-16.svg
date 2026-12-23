@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TopoSmith 16px 专用简化标记 —— 与门 Gate
+
+  用途：浏览器标签栏 / 16px PNG 的源（build-brand.mjs 的 favicon-16.png 由此渲染）。
+  规则（与 logo/final 的 Gate 定稿一致）：去掉完整标记里的细引线细节，门体加高、引线与端子加粗一档，
+  输出朱红节点放大；底砖描边 2.6。几何与 mark.svg 同源，改完整标记时同步这里。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TopoSmith 与门 Gate">
+  <title>TopoSmith · 与门 Gate</title>
+  <rect x="3" y="3" width="58" height="58" rx="11" fill="#F3EEE1" stroke="#1B1A17" stroke-width="2.6"/>
+  <path d="M17 15 H32 A17 17 0 0 1 32 49 H17 Z" fill="#1B1A17"/>
+  <path d="M10 24 H17 M10 40 H17 M49 32 H52" fill="none" stroke="#1B1A17" stroke-width="7.5" stroke-linecap="butt"/>
+  <circle cx="10" cy="24" r="4.2" fill="#1B1A17"/>
+  <circle cx="10" cy="40" r="4.2" fill="#1B1A17"/>
+  <circle cx="52" cy="32" r="7.2" fill="#D2452B"/>
+</svg>

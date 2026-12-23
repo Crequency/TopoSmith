@@ -59,6 +59,8 @@ import {
   type AlignMode,
 } from '../lib/geometry';
 import { speedColor } from '../lib/speed-color';
+import { resolveAppearance } from '../lib/appearance';
+import { currentCanvasPalette } from '../render/palette';
 import {
   animationChoiceOf,
   animationSource,
@@ -148,6 +150,10 @@ export function Inspector() {
 
 function PortInspector({ device, port, world }: { device: Device; port: Port; world: World }) {
   const selection = useApp((s) => s.selection);
+  // 速率色只随解析后的明暗模式变化；危险墨色来自当前皮肤调色板
+  const appearance = useApp((s) => s.settings.appearance);
+  const mode = resolveAppearance(appearance).mode;
+  const palette = currentCanvasPalette();
   const patchPort = useApp((s) => s.patchPort);
   const patchCable = useApp((s) => s.patchCable);
   const removeCable = useApp((s) => s.removeCable);
@@ -276,8 +282,8 @@ function PortInspector({ device, port, world }: { device: Device; port: Port; wo
                 <span
                   className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
                   style={{
-                    color: link.up ? speedColor(link.speedMbps) : '#fca5a5',
-                    border: `1px solid ${link.up ? speedColor(link.speedMbps) : '#fca5a5'}`,
+                    color: link.up ? speedColor(link.speedMbps, mode) : palette.dangerInk,
+                    border: `1px solid ${link.up ? speedColor(link.speedMbps, mode) : palette.dangerInk}`,
                   }}
                 >
                   {link.up ? formatSpeed(link.speedMbps) : '链路不可用'}

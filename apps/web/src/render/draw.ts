@@ -61,6 +61,13 @@ import {
 import { speedColor, speedColorAlpha } from '../lib/speed-color';
 import { pointAt, type FlowPath } from '../lib/flow';
 import type { LinkDraft, Selection, Viewport } from '../state/store';
+import {
+  currentCanvasPalette,
+  withAlpha,
+  DEFAULT_FONT_SANS,
+  DEFAULT_PALETTE,
+  type CanvasPalette,
+} from './palette';
 
 export { NODE_H, NODE_W };
 // 卡片矩形的实现已归位到 lib/geometry（纯几何，store 也要用）；这里继续对外导出，
@@ -74,29 +81,30 @@ export interface Rect {
   h: number;
 }
 
-export const KIND_COLOR: Record<DeviceKind, string> = {
-  ont: '#0284c7',
-  router: '#16a34a',
-  switch: '#9333ea',
-  computer: '#d97706',
-  mobile: '#e11d48',
-  embedded: '#0d9488',
-  ap: '#4f46e5',
-  // 基站用紫色，与 WiFi AP 的靛蓝区分开：一张图里同时有两种无线时一眼可辨
-  'base-station': '#a855f7',
-  olt: '#0891b2',
-  cloud: '#475569',
-  rack: '#334155',
-};
+/**
+ * 兼容导出：设备类型色现在由调色板（--skin-device-*）提供。
+ * 旧调用方仍可按 kind 取值，且读到的是**当前**皮肤的颜色；新代码直接使用
+ * `palette.device`（一次取对象，避免反复查缓存）。
+ */
+export const KIND_COLOR: Record<DeviceKind, string> = new Proxy(
+  {} as Record<DeviceKind, string>,
+  {
+    get: (_target, property) =>
+      typeof property === 'string'
+        ? currentCanvasPalette().device[property as DeviceKind]
+        : undefined,
+    has: (_target, property) =>
+      typeof property === 'string' && property in currentCanvasPalette().device,
+    ownKeys: () => Object.keys(currentCanvasPalette().device),
+    getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
+  },
+);
 
 /**
- * 画布文字字体族：与 index.css 的 --font-sans 保持一致，
- * 显式点名中文字体，避免在缺字体的环境里把中文画成方框。
+ * 画布文字字体族（兼容导出）：运行时字体来自调色板的 --skin-font-sans。
+ * 默认值与旧 UI_FONT 相同；新代码请使用 `palette.fontSans`。
  */
-export const UI_FONT =
-  "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC', ui-sans-serif, system-ui, sans-serif";
-
-const MONO_FONT = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
+export const UI_FONT = DEFAULT_FONT_SANS;
 
 /**
  * 细节分级（LOD，FR-56）。
@@ -136,9 +144,10 @@ const HOVER_FADE = 0.42;
 /**
  * 观察面的颜色（FR-52）：正面 = 亮青，背面 = 琥珀。
  * 这两个值原本是画在卡片上的"正面/背面"文字的填充色，现在改用于翻转按钮的边框与图标。
+ * 兼容导出保留默认暗色值；运行时绘制使用 `palette.faceFront / palette.faceRear`。
  */
-export const SIDE_COLOR_FRONT = '#7dd3fc';
-export const SIDE_COLOR_REAR = '#fbbf24';
+export const SIDE_COLOR_FRONT = DEFAULT_PALETTE.faceFront;
+export const SIDE_COLOR_REAR = DEFAULT_PALETTE.faceRear;
 
 /**
  * 翻转按钮的悬浮提示文案（FR-52）。
@@ -219,7 +228,10 @@ function labelText(link: DerivedLink): string {
 }
 
 const LABEL_FONT_SIZE = 11;
-const LABEL_FONT = `600 ${LABEL_FONT_SIZE}px ${UI_FONT}`;
+/** 标签字体按当前调色板的 sans 栈生成（字体变化会影响量宽，绘制与命中用同一个） */
+function labelFont(palette: CanvasPalette): string {
+  return `600 ${LABEL_FONT_SIZE}px ${palette.fontSans}`;
+}
 const LABEL_PAD_X = 7;
 const LABEL_HEIGHT = 18;
 /**
@@ -252,13 +264,13 @@ const LABEL_MIN_HIT_W = 44;
 let measureCtx: CanvasRenderingContext2D | null = null;
 let measureFailed = false;
 
-function labelScreenSize(text: string): { w: number; h: number } {
+function labelScreenSize(text: string, palette: CanvasPalette): { w: number; h: number } {
   if (!measureCtx && !measureFailed && typeof document !== 'undefined') {
     measureCtx = document.createElement('canvas').getContext('2d');
     measureFailed = measureCtx === null;
   }
   if (measureCtx) {
-    measureCtx.font = LABEL_FONT;
+    measureCtx.font = labelFont(palette);
     return { w: measureCtx.measureText(text).width + LABEL_PAD_X * 2, h: LABEL_HEIGHT };
   }
   // 无 DOM 环境（单测）：按等宽估算，只影响命中框的宽窄，不影响位置
@@ -276,10 +288,11 @@ export function cableLabelRect(
   link: DerivedLink,
   camera: Viewport,
   sway?: CableSwayOffset,
+  palette: CanvasPalette = currentCanvasPalette(),
 ): Rect | null {
   const path = linkPath(world, link, sway);
   if (!path) return null;
-  const size = labelScreenSize(labelText(link));
+  const size = labelScreenSize(labelText(link), palette);
   const k = camera.k === 0 ? 1 : camera.k;
   const w = (Math.max(size.w, LABEL_MIN_HIT_W) + LABEL_HIT_PAD * 2) / k;
   const h = (size.h + LABEL_HIT_PAD * 2) / k;
@@ -304,13 +317,14 @@ export function hitCableLabel(
   wy: number,
   cableSway?: Map<string, CableSwayOffset>,
   emphasized: readonly string[] = [],
+  palette: CanvasPalette = currentCanvasPalette(),
 ): DerivedLink | undefined {
   const point = { x: wx, y: wy };
   for (let i = world.links.length - 1; i >= 0; i -= 1) {
     const link = world.links[i] as DerivedLink;
     // 看不见的标签不该被点到（绘制与命中同一条判据）
     if (!cableLabelVisible(link.id, camera, emphasized)) continue;
-    const rect = cableLabelRect(world, link, camera, cableSway?.get(link.id));
+    const rect = cableLabelRect(world, link, camera, cableSway?.get(link.id), palette);
     if (rect && boxContainsPoint(rect, point)) return link;
   }
   return undefined;
@@ -436,17 +450,28 @@ export interface DrawParams {
   pathLinkIds: string[];
   pathStepByDevice: Map<string, number>;
   flow: FlowView | null;
+  /**
+   * 本帧使用的画布调色板。Canvas 每次重绘传入（按 skin|mode 缓存的对象）；
+   * 缺省时由 `paletteOf` 读取 `currentCanvasPalette()`（缓存命中，不读 CSS）。
+   */
+  palette?: CanvasPalette;
+}
+
+function paletteOf(params: DrawParams): CanvasPalette {
+  return params.palette ?? currentCanvasPalette();
 }
 
 export function drawScene(ctx: CanvasRenderingContext2D, params: DrawParams): void {
   const { world, camera, width, height } = params;
+  const palette = paletteOf(params);
+  const baseParams: DrawParams = { ...params, palette };
 
   ctx.save();
   ctx.clearRect(0, 0, width, height);
-  drawGrid(ctx, camera, width, height);
+  drawGrid(ctx, camera, width, height, palette);
 
   // ── 无线覆盖区域：画在网格之上、连线之下（它是"场地"，不是"设备"）
-  drawCoverages(ctx, params);
+  drawCoverages(ctx, baseParams);
 
   // ── 链路（电缆曲线画在卡片下层；标签留到最后单独画，避免被卡片盖住）
   // 每帧只算一次路径，两趟绘制共用（800 条连线时这一项就是十几毫秒）
@@ -454,13 +479,13 @@ export function drawScene(ctx: CanvasRenderingContext2D, params: DrawParams): vo
   for (const link of world.links) {
     cablePaths.set(link.id, linkPath(world, link, params.cableSway?.get(link.id)));
   }
-  const frameParams: DrawParams = { ...params, cablePaths };
+  const frameParams: DrawParams = { ...baseParams, cablePaths };
   for (const link of world.links) drawCable(ctx, frameParams, link, 'stroke');
 
   // ── 吸附引导线
   if (params.guides.vertical.length > 0 || params.guides.horizontal.length > 0) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+    ctx.strokeStyle = palette.guide;
     ctx.lineWidth = 1;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
@@ -479,7 +504,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, params: DrawParams): vo
   }
 
   // ── 流向动画的"底层"（发光路径、箭头、粒子、阻断脉冲）在卡片之下
-  if (params.flow) drawFlow(ctx, params, params.flow, 'under');
+  if (params.flow) drawFlow(ctx, frameParams, params.flow, 'under');
 
   // 机柜 U 位占用表：每帧只算一次（每个机柜各扫一遍所有设备是 O(柜×设备)）
   const occupancy = new Map<string, Map<number, number>>();
@@ -492,7 +517,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, params: DrawParams): vo
 
   // ── 机柜外壳（容器画在卡片下层，柜内设备才能"装在"里面）
   for (const device of world.ordered) {
-    if (device.kind === 'rack') drawRackFrame(ctx, params, device, occupancy);
+    if (device.kind === 'rack') drawRackFrame(ctx, frameParams, device, occupancy);
   }
 
   // ── 设备卡片
@@ -507,7 +532,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, params: DrawParams): vo
 
   // ── 机柜的标题栏与翻转按钮画在卡片上层（否则会被柜内设备盖住）
   for (const device of world.ordered) {
-    if (device.kind === 'rack') drawRackHeader(ctx, params, device, occupancy);
+    if (device.kind === 'rack') drawRackHeader(ctx, frameParams, device, occupancy);
   }
 
   // ── 端口图元（画在卡片上层，并补齐"端口 → 卡片底边"的引出线）
@@ -520,11 +545,11 @@ export function drawScene(ctx: CanvasRenderingContext2D, params: DrawParams): vo
   // ── 文字层：连线速率标签 + 流向动画的文案，必须**始终在设备卡片之上**（FR-44）
   //     用户反馈：标签被后画的卡片盖住 —— 根因是标签与线体在同一趟绘制，而卡片在其后
   for (const link of world.links) drawCable(ctx, frameParams, link, 'label');
-  if (params.flow) drawFlow(ctx, params, params.flow, 'over');
+  if (params.flow) drawFlow(ctx, frameParams, params.flow, 'over');
 
   // ── 拖拽连线的橡皮筋与无线测量标记（画在最上层，不被卡片盖住）
-  drawLinkDraft(ctx, params);
-  drawMeasureMarker(ctx, params);
+  drawLinkDraft(ctx, frameParams);
+  drawMeasureMarker(ctx, frameParams);
 
   // ── 框选矩形
   if (params.marquee) {
@@ -532,8 +557,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, params: DrawParams): vo
     const w = params.marquee.w * camera.k;
     const h = params.marquee.h * camera.k;
     ctx.save();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
-    ctx.strokeStyle = '#38bdf8';
+    ctx.fillStyle = palette.marqueeFill;
+    ctx.strokeStyle = palette.accent;
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 3]);
     ctx.fillRect(topLeft.x, topLeft.y, w, h);
@@ -569,6 +594,7 @@ function portCenterOf(
  */
 function drawLinkDraft(ctx: CanvasRenderingContext2D, params: DrawParams): void {
   const { world, camera } = params;
+  const palette = paletteOf(params);
   const draft = params.linkDraft;
   const to = params.linkPreview;
   if (!draft || !to) return;
@@ -582,7 +608,7 @@ function drawLinkDraft(ctx: CanvasRenderingContext2D, params: DrawParams): void 
   ctx.setLineDash([6, 4]);
   ctx.lineWidth = 2;
   ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+  ctx.strokeStyle = palette.linkDraft;
   ctx.beginPath();
   ctx.moveTo(a.x, a.y);
   // 轻微下坠的二次曲线：比直线更像"一根被拉着的线"，也更容易与网格区分
@@ -592,7 +618,7 @@ function drawLinkDraft(ctx: CanvasRenderingContext2D, params: DrawParams): void 
   ctx.stroke();
 
   ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.95)';
+  ctx.fillStyle = palette.linkDraftDot;
   ctx.beginPath();
   ctx.arc(b.x, b.y, 3.5, 0, Math.PI * 2);
   ctx.fill();
@@ -604,13 +630,14 @@ export function drawMeasureMarker(ctx: CanvasRenderingContext2D, params: DrawPar
   const point = params.measurePoint;
   if (!point) return;
   const { camera } = params;
+  const palette = paletteOf(params);
   const at = worldToScreen(camera, point.x, point.y);
-  const color = '#22d3ee';
+  const color = palette.measure;
 
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = 1.4;
-  ctx.fillStyle = 'rgba(34, 211, 238, 0.12)';
+  ctx.fillStyle = palette.measureFill;
   ctx.beginPath();
   ctx.arc(at.x, at.y, 9, 0, Math.PI * 2);
   ctx.fill();
@@ -691,13 +718,14 @@ function drawCoverageShape(
   selected: boolean,
 ): void {
   const { camera } = params;
+  const palette = paletteOf(params);
   const center = worldToScreen(camera, view.center.x, view.center.y);
   const radius = view.radiusWorld * camera.k;
   if (radius < 3) return;
 
   // 颜色跟用户走：基站在画布上是紫色，与 WiFi AP 的青色区分开
   const device = params.world.devices.get(view.deviceId);
-  const tint = device ? KIND_COLOR[device.kind] : '#38bdf8';
+  const tint = device ? (palette.device[device.kind] ?? palette.accent) : palette.accent;
   const active = params.coverageActive?.deviceId === view.deviceId;
 
   ctx.save();
@@ -731,6 +759,7 @@ function drawCoverageHandles(
   ghost: boolean,
 ): void {
   const { camera } = params;
+  const palette = paletteOf(params);
   const handles: { handle: CoverageHandle; side: 1 | -1 }[] =
     view.shape === 'omni'
       ? [{ handle: 'radius', side: 1 }]
@@ -755,8 +784,8 @@ function drawCoverageHandles(
     } else {
       ctx.rect(at.x - size, at.y - size, size * 2, size * 2);
     }
-    ctx.fillStyle = hot ? '#f8fafc' : 'rgba(15, 23, 42, 0.9)';
-    ctx.strokeStyle = hot ? '#38bdf8' : 'rgba(226, 232, 240, 0.9)';
+    ctx.fillStyle = hot ? palette.handleHot : palette.handleFill;
+    ctx.strokeStyle = hot ? palette.accent : palette.handleStroke;
     ctx.lineWidth = 1.4;
     ctx.fill();
     ctx.stroke();
@@ -771,6 +800,7 @@ function drawCoverageReadout(
   view: CoverageView,
 ): void {
   const { camera } = params;
+  const palette = paletteOf(params);
   const text =
     view.shape === 'omni'
       ? `全向 ${Math.round(view.coverage.radiusM)} m`
@@ -779,18 +809,8 @@ function drawCoverageReadout(
   const at = worldToScreen(camera, along.x, along.y);
   ctx.save();
   ctx.globalAlpha = 0.95;
-  drawSpeedBadge(ctx, { x: at.x, y: at.y - 18 }, text, null);
+  drawSpeedBadge(ctx, { x: at.x, y: at.y - 18 }, text, null, false, palette);
   ctx.restore();
-}
-
-/** 给十六进制色加透明度（`#rrggbb` → `rgba()`） */
-function withAlpha(hex: string, alpha: number): string {
-  const value = hex.replace('#', '');
-  const full = value.length === 3 ? value.split('').map((c) => c + c).join('') : value;
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 /* ────────────────────────────── 链路 ────────────────────────────── */
@@ -802,6 +822,7 @@ function drawCable(
   phase: 'stroke' | 'label',
 ): void {
   const { world, camera } = params;
+  const palette = paletteOf(params);
   // 带摆动偏移的路径：线体、标签、警示点看到的是同一条曲线，
   // 拖拽时标签不会与线体分离（FR-50）；同帧内复用（FR-56）
   const cached = params.cablePaths?.get(link.id);
@@ -818,12 +839,12 @@ function drawCable(
     const label = labelText(link);
     // 悬浮 / 拖动中的标签加高亮环：否则用户不知道这个东西能拖（FR-46）
     const active = params.activeLabelId === link.id;
-    drawSpeedBadge(ctx, anchor, label, link.up ? link.speedMbps : null, active);
+    drawSpeedBadge(ctx, anchor, label, link.up ? link.speedMbps : null, active, palette);
 
     if (link.issues.some((issue) => issue.level === 'warn')) {
       const warning = worldToScreen(camera, path.labelPoint.x, path.labelPoint.y + 22);
       ctx.save();
-      ctx.fillStyle = '#f59e0b';
+      ctx.fillStyle = palette.warning;
       ctx.beginPath();
       ctx.arc(warning.x, warning.y, 3.5, 0, Math.PI * 2);
       ctx.fill();
@@ -847,7 +868,7 @@ function drawCable(
       const at = worldToScreen(camera, path.mid.x, path.mid.y);
       ctx.save();
       ctx.globalAlpha = 0.55;
-      ctx.fillStyle = '#ef4444';
+      ctx.fillStyle = palette.danger;
       ctx.beginPath();
       ctx.arc(at.x, at.y, 3, 0, Math.PI * 2);
       ctx.fill();
@@ -859,9 +880,9 @@ function drawCable(
   // 速率配色：链路本体用弱化色，标签用实色（FR-34）
   const baseColor = link.up
     ? inPath
-      ? '#4ade80'
-      : speedColorAlpha(link.speedMbps, 0.75)
-    : '#ef4444';
+      ? palette.path
+      : speedColorAlpha(link.speedMbps, 0.75, palette.mode)
+    : palette.danger;
 
   ctx.save();
   ctx.lineJoin = 'round';
@@ -870,7 +891,7 @@ function drawCable(
 
   // 外描边：让电缆在深色背景上有体积感（结构档位下省掉，800 条线时它是纯开销）
   if (!wireless && camera.k >= LOD_STRUCTURE) {
-    ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+    ctx.strokeStyle = palette.cableOutline;
     ctx.lineWidth = (inPath ? 7 : selected ? 6.5 : 5) * Math.min(1.2, Math.max(0.6, camera.k));
     strokePolyline(ctx, path.points, camera);
   }
@@ -883,7 +904,7 @@ function drawCable(
 
   if (selected) {
     ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.strokeStyle = palette.selectionSoft;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (const point of [path.from, ...path.points, path.to]) {
@@ -912,16 +933,17 @@ function drawSpeedBadge(
   text: string,
   speedMbps: number | null,
   active = false,
+  palette: CanvasPalette = currentCanvasPalette(),
 ): void {
-  const color = speedMbps === null ? '#fca5a5' : speedColor(speedMbps);
+  const color = speedMbps === null ? palette.dangerInk : speedColor(speedMbps, palette.mode);
   ctx.save();
-  ctx.font = LABEL_FONT;
+  ctx.font = labelFont(palette);
   const width = ctx.measureText(text).width + LABEL_PAD_X * 2;
   const height = LABEL_HEIGHT;
 
   if (active) {
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.95)';
+    ctx.fillStyle = palette.labelActiveFill;
+    ctx.strokeStyle = palette.labelActiveStroke;
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 2]);
     roundRect(ctx, at.x - width / 2 - 4, at.y - height / 2 - 4, width + 8, height + 8, 7);
@@ -930,7 +952,7 @@ function drawSpeedBadge(
     ctx.setLineDash([]);
   }
 
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
+  ctx.fillStyle = palette.labelBg;
   ctx.strokeStyle = color;
   ctx.lineWidth = 1.2;
   roundRect(ctx, at.x - width / 2, at.y - height / 2, width, height, 5);
@@ -952,31 +974,32 @@ function drawFlow(
   phase: 'under' | 'over',
 ): void {
   const { camera } = params;
+  const palette = paletteOf(params);
   const { path } = flow;
   const failed = path.kind === 'failed';
-  const color = failed ? '#f87171' : '#22d3ee';
+  const color = failed ? palette.flowFail : palette.flowOk;
 
   // 文案层：阻断点提示与底部速率提示，画在卡片之上
   if (phase === 'over') {
     if (flow.stopped && path.stopAt !== null) {
       const end = pointAt(path, path.stopAt);
       const screen = worldToScreen(camera, end.x, end.y);
-      drawSpeedBadge(ctx, { x: screen.x, y: screen.y - 30 }, '数据到此中断', null);
+      drawSpeedBadge(ctx, { x: screen.x, y: screen.y - 30 }, '数据到此中断', null, false, palette);
     }
     const bottleneckText =
       path.minSpeedMbps > 0 ? `最慢一跳 ${formatSpeed(path.minSpeedMbps)}` : '速率未协商';
     const hint =
       flow.activeHop === null ? bottleneckText : `第 ${flow.activeHop + 1} 跳 · ${bottleneckText}`;
     ctx.save();
-    ctx.font = `600 11px ${UI_FONT}`;
+    ctx.font = `600 11px ${palette.fontSans}`;
     const width = ctx.measureText(hint).width + 16;
-    ctx.fillStyle = 'rgba(12, 74, 110, 0.92)';
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.5)';
+    ctx.fillStyle = palette.flowHintBg;
+    ctx.strokeStyle = palette.flowHintBorder;
     ctx.lineWidth = 1;
     roundRect(ctx, 16, params.height - 34, width, 20, 5);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#bae6fd';
+    ctx.fillStyle = palette.flowHintInk;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(hint, 24, params.height - 23.5);
@@ -1044,13 +1067,13 @@ function drawFlow(
     const end = pointAt(path, path.stopAt);
     const screen = worldToScreen(camera, end.x, end.y);
     ctx.save();
-    ctx.strokeStyle = 'rgba(248, 113, 113, 0.9)';
+    ctx.strokeStyle = palette.flowStop;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(screen.x, screen.y, 8 + flow.pulse * 16, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1 - flow.pulse;
-    ctx.fillStyle = '#ef4444';
+    ctx.fillStyle = palette.danger;
     ctx.beginPath();
     ctx.arc(screen.x, screen.y, 6, 0, Math.PI * 2);
     ctx.fill();
@@ -1065,13 +1088,14 @@ function drawGrid(
   camera: Viewport,
   width: number,
   height: number,
+  palette: CanvasPalette,
 ): void {
   const step = 40 * camera.k;
   if (step < 8) return;
   const offsetX = camera.x % step;
   const offsetY = camera.y % step;
   ctx.save();
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.10)';
+  ctx.strokeStyle = palette.grid;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let x = offsetX; x < width; x += step) {
@@ -1092,13 +1116,14 @@ function drawDeviceCard(
   device: Device,
 ): void {
   const { camera, world } = params;
+  const palette = paletteOf(params);
   // 画不到的设备直接跳过（800 台设备 + 放大到一台机柜时，这一条省掉九成开销）
   if (!boxInView(hitRect(device), params)) return;
   const at = worldToScreen(camera, device.x, device.y);
   const w = cardWidthOf(device) * camera.k;
   const cardHeight = cardHeightOf(device);
   const h = cardHeight * camera.k;
-  const accent = KIND_COLOR[device.kind];
+  const accent = palette.device[device.kind] ?? palette.accent;
   const selected = params.selection.devices.includes(device.id);
   const portSelected = params.selection.port?.deviceId === device.id;
   const inPath = params.pathDeviceIds.includes(device.id);
@@ -1109,8 +1134,9 @@ function drawDeviceCard(
   ctx.save();
   ctx.globalAlpha = hovered ? HOVER_FADE : 1;
 
-  ctx.fillStyle = '#0f172a';
-  ctx.strokeStyle = selected || portSelected ? '#facc15' : inPath ? '#4ade80' : '#1e293b';
+  ctx.fillStyle = palette.cardBg;
+  ctx.strokeStyle =
+    selected || portSelected ? palette.selection : inPath ? palette.path : palette.cardBorder;
   ctx.lineWidth = selected || portSelected || inPath ? 2.5 : 1.5;
   roundRect(ctx, at.x, at.y, w, h, 10);
   ctx.fill();
@@ -1118,7 +1144,7 @@ function drawDeviceCard(
 
   if ((selected || portSelected) && params.selection.devices.length > 1) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.strokeStyle = palette.selectionSoft;
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 3]);
     roundRect(ctx, at.x - 4, at.y - 4, w + 8, h + 8, 12);
@@ -1145,7 +1171,7 @@ function drawDeviceCard(
   ctx.clip();
   ctx.fillStyle = accent;
   ctx.fillRect(at.x, at.y, 5 * camera.k, h);
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.07)';
+  ctx.fillStyle = palette.cardPanel;
   ctx.fillRect(at.x, at.y + (band.top - device.y) * camera.k, w, band.height * camera.k);
   ctx.restore();
 
@@ -1162,8 +1188,8 @@ function drawDeviceCard(
   );
 
   // 名称
-  ctx.font = `600 ${Math.round(12.5 * camera.k)}px ${UI_FONT}`;
-  ctx.fillStyle = '#e2e8f0';
+  ctx.font = `600 ${Math.round(12.5 * camera.k)}px ${palette.fontSans}`;
+  ctx.fillStyle = palette.text;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText(
@@ -1176,8 +1202,8 @@ function drawDeviceCard(
   const kindText = device.subtype
     ? `${DEVICE_KIND_LABEL[device.kind]} · ${DEVICE_SUBTYPE_LABEL[device.subtype]}`
     : DEVICE_KIND_LABEL[device.kind];
-  ctx.font = `400 ${Math.round(9.5 * camera.k)}px ${UI_FONT}`;
-  ctx.fillStyle = '#64748b';
+  ctx.font = `400 ${Math.round(9.5 * camera.k)}px ${palette.fontSans}`;
+  ctx.fillStyle = palette.textMuted;
   ctx.fillText(
     truncate(ctx, kindText, w - 56 * camera.k),
     at.x + 42 * camera.k,
@@ -1194,8 +1220,8 @@ function drawDeviceCard(
       : world.leases.get(device.id)?.failure
         ? '无地址（DHCP 失败）'
         : '未配置地址';
-  ctx.font = `400 ${Math.round(10 * camera.k)}px ${MONO_FONT}`;
-  ctx.fillStyle = '#94a3b8';
+  ctx.font = `400 ${Math.round(10 * camera.k)}px ${palette.fontMono}`;
+  ctx.fillStyle = palette.textAddress;
   ctx.fillText(
     truncate(ctx, addressText, w - 24 * camera.k),
     at.x + 12 * camera.k,
@@ -1210,14 +1236,14 @@ function drawDeviceCard(
       device.model ?? '',
     ].filter((line) => line.length > 0);
     ctx.save();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+    ctx.strokeStyle = palette.cardDivider;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(at.x + 12 * camera.k, (PANEL_HEADER_H - 2) * camera.k + at.y);
     ctx.lineTo(at.x + w - 12 * camera.k, (PANEL_HEADER_H - 2) * camera.k + at.y);
     ctx.stroke();
-    ctx.font = `400 ${Math.round(9.5 * camera.k)}px ${UI_FONT}`;
-    ctx.fillStyle = '#64748b';
+    ctx.font = `400 ${Math.round(9.5 * camera.k)}px ${palette.fontSans}`;
+    ctx.fillStyle = palette.textMuted;
     lines.forEach((line, index) => {
       ctx.fillText(
         truncate(ctx, line, w - 24 * camera.k),
@@ -1248,10 +1274,10 @@ function drawDeviceCard(
      * 卡片上因此少了一行常驻文字，而"现在看的是哪一面"仍然一眼可见；
      * 具体是哪一面写在按钮的悬浮提示里，鼠标移上去就有（不占常驻版面）。
      */
-    const sideColor = flipped ? SIDE_COLOR_REAR : SIDE_COLOR_FRONT;
+    const sideColor = flipped ? palette.faceRear : palette.faceFront;
 
     ctx.save();
-    ctx.fillStyle = pointerOver ? 'rgba(56, 189, 248, 0.3)' : 'rgba(51, 65, 85, 0.85)';
+    ctx.fillStyle = pointerOver ? palette.buttonHover : palette.buttonBg;
     roundRect(ctx, buttonAt.x, buttonAt.y, buttonW, buttonH, 4);
     ctx.fill();
     ctx.strokeStyle = sideColor;
@@ -1263,7 +1289,7 @@ function drawDeviceCard(
       buttonAt.x + buttonW / 2,
       buttonAt.y + buttonH / 2,
       Math.min(buttonW, buttonH) * 0.62,
-      pointerOver ? '#e0f2fe' : sideColor,
+      pointerOver ? palette.faceHot : sideColor,
       2,
     );
     ctx.restore();
@@ -1273,6 +1299,7 @@ function drawDeviceCard(
         ctx,
         { x: buttonAt.x + buttonW / 2, y: buttonAt.y + buttonH + 14 },
         flipTooltipText(flipped),
+        palette,
       );
     }
   }
@@ -1289,7 +1316,7 @@ function drawDeviceCard(
     const gripBottom = worldToScreen(camera, 0, edge.bottom).y;
     const midY = (gripTop + gripBottom) / 2;
     ctx.save();
-    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeStyle = palette.accent;
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -1299,7 +1326,7 @@ function drawDeviceCard(
     }
     ctx.stroke();
     // 边缘本身也点亮，明确"拖的是这条边"
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.strokeStyle = palette.resizeEdge;
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
@@ -1312,12 +1339,12 @@ function drawDeviceCard(
   // 诊断路径序号
   const stepNo = params.pathStepByDevice.get(device.id);
   if (stepNo !== undefined) {
-    ctx.fillStyle = '#4ade80';
+    ctx.fillStyle = palette.path;
     ctx.beginPath();
     ctx.arc(at.x + w - 13 * camera.k, at.y + 13 * camera.k, 8.5 * camera.k, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#052e16';
-    ctx.font = `700 ${Math.round(10.5 * camera.k)}px ${UI_FONT}`;
+    ctx.fillStyle = palette.pathInk;
+    ctx.font = `700 ${Math.round(10.5 * camera.k)}px ${palette.fontSans}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(stepNo), at.x + w - 13 * camera.k, at.y + 14 * camera.k);
@@ -1339,6 +1366,7 @@ function drawPortStrip(
   device: Device,
 ): void {
   const { world, camera } = params;
+  const palette = paletteOf(params);
   // 端口图元在低缩放下只有 1 px：直接跳过（LOD）
   if (camera.k < LOD_DETAIL) return;
   if (!boxInView(hitRect(device), params)) return;
@@ -1359,15 +1387,21 @@ function drawPortStrip(
   if (showGhost) {
     for (const glyph of all) {
       if (portSide(glyph.port) !== ghostSide) continue;
-      drawPortShape(ctx, glyph, camera, {
-        medium: glyph.port.medium,
-        linked: true,
-        up: true,
-        speedMbps: 0,
-        active: false,
-        hover: false,
-        ghost: true,
-      });
+      drawPortShape(
+        ctx,
+        glyph,
+        camera,
+        {
+          medium: glyph.port.medium,
+          linked: true,
+          up: true,
+          speedMbps: 0,
+          active: false,
+          hover: false,
+          ghost: true,
+        },
+        palette,
+      );
     }
   }
 
@@ -1386,7 +1420,9 @@ function drawPortStrip(
       const tailTop = worldToScreen(camera, glyph.centerX, glyph.centerY);
       const tailBottom = worldToScreen(camera, glyph.centerX, glyph.anchorY);
       ctx.save();
-      ctx.strokeStyle = link.up ? speedColorAlpha(link.speedMbps, 0.8) : '#ef4444';
+      ctx.strokeStyle = link.up
+        ? speedColorAlpha(link.speedMbps, 0.8, palette.mode)
+        : palette.danger;
       ctx.lineWidth = 2 * Math.min(1.2, Math.max(0.7, camera.k));
       ctx.beginPath();
       ctx.moveTo(tailTop.x, tailTop.y);
@@ -1395,25 +1431,31 @@ function drawPortStrip(
       ctx.restore();
     }
 
-    drawPortShape(ctx, glyph, camera, {
-      medium: glyph.port.medium,
-      linked: link !== undefined,
-      up: link?.up ?? true,
-      speedMbps: link?.speedMbps ?? 0,
-      active: isDraft || isSelected,
-      hover: isHover,
-    });
+    drawPortShape(
+      ctx,
+      glyph,
+      camera,
+      {
+        medium: glyph.port.medium,
+        linked: link !== undefined,
+        up: link?.up ?? true,
+        speedMbps: link?.speedMbps ?? 0,
+        active: isDraft || isSelected,
+        hover: isHover,
+      },
+      palette,
+    );
 
     if (glyph.showLabel && camera.k > 0.72) {
       const center = worldToScreen(camera, glyph.centerX, glyph.y + glyph.h + 6.5);
       ctx.save();
-      ctx.font = `500 ${Math.round(7 * camera.k)}px ${UI_FONT}`;
+      ctx.font = `500 ${Math.round(7 * camera.k)}px ${palette.fontSans}`;
       // 标签比"图元宽度 + 间隙"还宽就不画，否则相邻端口会互相压字
       // （名字在悬停提示与端口详情里都能看到）
       const labelWidth = ctx.measureText(glyph.port.name).width / camera.k;
       const available = glyph.w + 2.4;
       if (labelWidth <= available) {
-        ctx.fillStyle = isHover || isDraft ? '#e2e8f0' : '#7c8ba1';
+        ctx.fillStyle = isHover || isDraft ? palette.text : palette.portLabel;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(glyph.port.name, center.x, center.y);
@@ -1427,7 +1469,7 @@ function drawPortStrip(
       const text = link
         ? `${glyph.port.name} · ${link.up ? formatSpeed(link.speedMbps) : '不可用'}`
         : glyph.port.name;
-      drawPortTooltip(ctx, top, text);
+      drawPortTooltip(ctx, top, text, palette);
     }
   }
 }
@@ -1449,6 +1491,7 @@ function drawPortShape(
   glyph: PortGlyph,
   camera: Viewport,
   state: PortShapeState,
+  palette: CanvasPalette = currentCanvasPalette(),
 ): void {
   const at = worldToScreen(camera, glyph.x, glyph.y);
   const w = glyph.w * camera.k;
@@ -1456,15 +1499,18 @@ function drawPortShape(
   if (w < 2 || h < 2) return;
 
   const stroke = state.active
-    ? '#facc15'
+    ? palette.selection
     : state.hover
-      ? '#38bdf8'
+      ? palette.accent
       : !state.linked
-        ? '#64748b'
+        ? palette.portUnlinked
         : state.up
-          ? speedColor(state.speedMbps)
-          : '#ef4444';
-  const fill = state.linked && state.up ? speedColorAlpha(state.speedMbps, 0.22) : 'rgba(15, 23, 42, 0.55)';
+          ? speedColor(state.speedMbps, palette.mode)
+          : palette.danger;
+  const fill =
+    state.linked && state.up
+      ? speedColorAlpha(state.speedMbps, 0.22, palette.mode)
+      : palette.portFill;
 
   ctx.save();
   ctx.lineJoin = 'round';
@@ -1474,8 +1520,8 @@ function drawPortShape(
   ctx.fillStyle = fill;
   if (state.ghost) {
     ctx.globalAlpha = 0.32;
-    ctx.strokeStyle = '#94a3b8';
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.12)';
+    ctx.strokeStyle = palette.portGhost;
+    ctx.fillStyle = palette.portGhostFill;
   }
 
   switch (state.medium) {
@@ -1540,17 +1586,22 @@ function drawPortShape(
   ctx.restore();
 }
 
-function drawPortTooltip(ctx: CanvasRenderingContext2D, at: Point, text: string): void {
+function drawPortTooltip(
+  ctx: CanvasRenderingContext2D,
+  at: Point,
+  text: string,
+  palette: CanvasPalette = currentCanvasPalette(),
+): void {
   ctx.save();
-  ctx.font = `600 10px ${UI_FONT}`;
+  ctx.font = `600 10px ${palette.fontSans}`;
   const width = ctx.measureText(text).width + 12;
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.94)';
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.fillStyle = palette.tooltipBg;
+  ctx.strokeStyle = palette.tooltipBorder;
   ctx.lineWidth = 1;
   roundRect(ctx, at.x - width / 2, at.y - 9, width, 17, 4);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#e2e8f0';
+  ctx.fillStyle = palette.tooltipInk;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, at.x, at.y);
@@ -1588,6 +1639,7 @@ function drawRackFrame(
   if (!rack.rack) return;
   if (!boxInView(rackRect(rack), params)) return;
   const { camera } = params;
+  const palette = paletteOf(params);
   // 结构档位：机柜只画外框（42 个 U 位格 × 72 个机柜 = 三千多个矩形，低缩放下全是浪费）
   const structural = camera.k < LOD_DETAIL;
   const total = rackHeightU(rack);
@@ -1606,8 +1658,8 @@ function drawRackFrame(
   ctx.globalAlpha = hovered ? HOVER_FADE : 1;
 
   // 柜体
-  ctx.fillStyle = hovered ? '#0a0f1d' : '#0b1220';
-  ctx.strokeStyle = selected || hovered ? '#38bdf8' : '#334155';
+  ctx.fillStyle = hovered ? palette.rackBodyHover : palette.rackBody;
+  ctx.strokeStyle = selected || hovered ? palette.accent : palette.rackBorder;
   ctx.lineWidth = selected ? 2.5 : 1.6;
   roundRect(ctx, at.x, at.y, w, h, 8);
   ctx.fill();
@@ -1619,7 +1671,7 @@ function drawRackFrame(
   const panelW = (RACK_W - RACK_PAD_X * 2) * camera.k;
   const panelH = (h / camera.k - RACK_HEADER_H - 12) * camera.k;
   ctx.save();
-  ctx.fillStyle = flipped ? 'rgba(30, 41, 59, 0.55)' : 'rgba(15, 23, 42, 0.75)';
+  ctx.fillStyle = flipped ? palette.rackPanelRear : palette.rackPanelFront;
   roundRect(ctx, panelX, panelY, panelW, panelH, 4);
   ctx.fill();
   ctx.restore();
@@ -1632,7 +1684,7 @@ function drawRackFrame(
 
   // 左右导轨
   ctx.save();
-  ctx.fillStyle = 'rgba(51, 65, 85, 0.75)';
+  ctx.fillStyle = palette.rackRail;
   ctx.fillRect(at.x + RACK_PAD_X * camera.k, panelY, RACK_RAIL_W * camera.k, panelH);
   ctx.fillRect(
     at.x + (RACK_W - RACK_PAD_X - RACK_RAIL_W) * camera.k,
@@ -1649,11 +1701,11 @@ function drawRackFrame(
     const used = slotIsOccupied(occupied, u);
     ctx.save();
     if (used) {
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.07)';
+      ctx.fillStyle = palette.rackSlotUsed;
       roundRect(ctx, panelX + RACK_RAIL_W * camera.k, top.y + 3 * camera.k, panelW - RACK_RAIL_W * 2 * camera.k, slotH, 3);
       ctx.fill();
     } else {
-      ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+      ctx.strokeStyle = palette.rackSlotEmpty;
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -1663,8 +1715,8 @@ function drawRackFrame(
     }
     if (camera.k > 0.5) {
       ctx.setLineDash([]);
-      ctx.font = `500 ${Math.round(8 * camera.k)}px ${UI_FONT}`;
-      ctx.fillStyle = used ? '#7dd3fc' : '#475569';
+      ctx.font = `500 ${Math.round(8 * camera.k)}px ${palette.fontSans}`;
+      ctx.fillStyle = used ? palette.rackUUsed : palette.rackUEmpty;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(
@@ -1678,7 +1730,7 @@ function drawRackFrame(
 
   // 立柱纹理：正面竖线、背面横纹，视觉上区分两面
   ctx.save();
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+  ctx.strokeStyle = palette.rackTexture;
   ctx.lineWidth = 1;
   if (flipped) {
     for (let y = panelY; y < panelY + panelH; y += 7 * camera.k) {
@@ -1703,6 +1755,7 @@ function drawRackHeader(
   if (!rack.rack) return;
   if (!boxInView(rackRect(rack), params)) return;
   const { camera } = params;
+  const palette = paletteOf(params);
   const at = worldToScreen(camera, rack.x, rack.y);
   const w = RACK_W * camera.k;
   const headerH = RACK_HEADER_H * camera.k;
@@ -1715,10 +1768,10 @@ function drawRackHeader(
   );
 
   ctx.save();
-  ctx.fillStyle = hovered ? 'rgba(12, 74, 110, 0.95)' : 'rgba(15, 23, 42, 0.96)';
+  ctx.fillStyle = hovered ? palette.rackHeaderHover : palette.rackHeaderBg;
   roundRect(ctx, at.x, at.y, w, headerH, 8);
   ctx.fill();
-  ctx.strokeStyle = hovered ? '#38bdf8' : '#334155';
+  ctx.strokeStyle = hovered ? palette.accent : palette.rackBorder;
   ctx.lineWidth = 1.4;
   ctx.stroke();
 
@@ -1730,10 +1783,10 @@ function drawRackHeader(
 
   // 当前观察面只用按钮边框的颜色表达（FR-52），卡片上不再常驻"正面/背面"文字；
   // 名称于是可以用到按钮左侧为止（此前要给那行文字让位）
-  const sideColor = flipped ? SIDE_COLOR_REAR : SIDE_COLOR_FRONT;
+  const sideColor = flipped ? palette.faceRear : palette.faceFront;
   const gap = 10 * camera.k;
-  ctx.font = `600 ${Math.round(11 * camera.k)}px ${UI_FONT}`;
-  ctx.fillStyle = '#e2e8f0';
+  ctx.font = `600 ${Math.round(11 * camera.k)}px ${palette.fontSans}`;
+  ctx.fillStyle = palette.text;
   const nameMax = buttonAt.x - gap - (at.x + 10 * camera.k);
   // 名称不再拼"· 12U"：模板名里通常已含高度，占用情况放在底部信息栏
   ctx.fillText(
@@ -1751,10 +1804,10 @@ function drawRackHeader(
     params.cursor.y <= buttonAt.y + buttonH + 3;
 
   ctx.fillStyle = pointerOverButton
-    ? 'rgba(56, 189, 248, 0.3)'
+    ? palette.buttonHover
     : hovered
-      ? 'rgba(56, 189, 248, 0.16)'
-      : 'rgba(51, 65, 85, 0.9)';
+      ? palette.rackButtonHoverSoft
+      : palette.rackButtonBg;
   roundRect(ctx, buttonAt.x, buttonAt.y, buttonW, buttonH, 4);
   ctx.fill();
   ctx.strokeStyle = sideColor;
@@ -1767,7 +1820,7 @@ function drawRackHeader(
     buttonAt.x + buttonW / 2,
     buttonAt.y + buttonH / 2,
     Math.min(buttonW, buttonH) * 0.62,
-    pointerOverButton ? '#e0f2fe' : sideColor,
+    pointerOverButton ? palette.faceHot : sideColor,
     2,
   );
 
@@ -1777,12 +1830,13 @@ function drawRackHeader(
       ctx,
       { x: buttonAt.x + buttonW / 2, y: buttonAt.y + buttonH + 14 },
       flipped ? '当前：背面 · 点击看正面' : '当前：正面 · 点击看背面',
+      palette,
     );
   }
 
   // 底部占用信息
-  ctx.font = `400 ${Math.round(9 * camera.k)}px ${UI_FONT}`;
-  ctx.fillStyle = '#64748b';
+  ctx.font = `400 ${Math.round(9 * camera.k)}px ${palette.fontSans}`;
+  ctx.fillStyle = palette.rackTextMuted;
   ctx.textAlign = 'left';
   ctx.fillText(
     `${usedCount}/${rack.rack.heightU}U 已用`,

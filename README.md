@@ -18,8 +18,8 @@
 <p align="center">
   <a href="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml"><img src="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/tests-102%20engine%20%C2%B7%20323%20web-brightgreen" alt="Tests">
-  <img src="https://img.shields.io/badge/build-592%20kB%20%C2%B7%20183%20kB%20gzip-blue" alt="Build size">
+  <img src="https://img.shields.io/badge/tests-102%20engine%20%C2%B7%20348%20web-brightgreen" alt="Tests">
+  <img src="https://img.shields.io/badge/build-565%20kB%20%C2%B7%20177%20kB%20gzip-blue" alt="Build size">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6" alt="TypeScript strict">
   <img src="https://img.shields.io/badge/backend-none-8b5cf6" alt="No backend">
   <img src="https://img.shields.io/badge/status-M0-orange" alt="Status: M0">
@@ -55,7 +55,8 @@ TopoSmith 不是逐包网络仿真器，而是**确定性推演器**：从拓扑
 - 框选与 Ctrl/Shift 多选；六向对齐 + 两轴等距分布；网格与节点吸附（带引导线）
 - 撤销重做（含拖动事务合并）、导入导出、节点树（搜索 / 排序 / 双击定位）
 - **侧栏页面可排版**：左侧栏用页签切换「设备目录 / 节点树」，右侧栏把「检查器 / 诊断」上下堆叠、高度可拖；页面可拖到另一侧栏，两侧侧栏宽度可拖（都会记住）
-- **命令菜单** `Ctrl/Cmd+Shift+P`：VSCode 习惯的面板（搜索 / 分组 / 键盘导航）；当前只有界面，命令尚未接入
+- **命令菜单** `Ctrl/Cmd+Shift+P`：VSCode 习惯的面板（搜索 / 分组 / 键盘导航）；外观命令已接入，其余仍是占位
+- **Skin 系统**：六种设计语言（A1 测绘图 / C1 工位 / B2 机架面牌 / B4 蓝图工作台 / A2 瑞士网格 / B1 示波器台）× 浅 / 深 = 12 套；「设置 → 外观」即时切换、按设备记住、不进场景与分享链接；画布几何、物理、命中与推演结果都不变（[D-73](docs/DECISIONS.md)）
 
 **推演与诊断（四类，全部带证据链）**
 - **可达性**：能不能通，不通卡在哪一跳、原因码是什么
@@ -194,8 +195,8 @@ toposmith/
 
 ## 质量
 
-- **单测在仓库里**：引擎 73 项（Node，无 jsdom）、前端 294 项（几何 / 覆盖交互 / 端口布局 / 侧栏布局 /
-  命令菜单 / store 行为 / 九套预置场景的行为承诺）；`pnpm check` 一次跑完；
+- **单测在仓库里**：引擎 102 项（Node，无 jsdom）、前端 348 项（几何 / 覆盖交互 / 端口布局 / 侧栏布局 /
+  Skin 外观与画布调色 / 命令菜单 / store 行为 / 九套预置场景的行为承诺）；`pnpm check` 一次跑完；
 - **端到端与规模压测**用真实 Chromium 驱动，覆盖画布交互、四类诊断、侧栏排版与性能预算，
   实测数据记在 [`docs/08-roadmap.md`](docs/08-roadmap.md)（810 台设备场景：拖动中位帧 33 ms）；
   脚本与截图属**本机产物**，放在工作区级 `.meta/crequency/toposmith/verify/`（不入库，见工作区 `AGENTS.md`）；

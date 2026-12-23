@@ -12,6 +12,8 @@
  */
 
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -74,7 +76,11 @@ import { drawSignals, signalLinks } from './signals';
 import { ContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { WirelessMeasurePanel } from '../components/WirelessMeasure';
 import { SpeedLegend } from '../components/SpeedLegend';
-import { ShortcutDialog } from '../components/ShortcutDialog';
+
+/** 快捷键弹窗按需加载（与 Toolbar 的三个弹窗同一理由：把首屏 JS 压回 600 kB 预算内） */
+const ShortcutDialog = lazy(() =>
+  import('../components/ShortcutDialog').then((m) => ({ default: m.ShortcutDialog })),
+);
 import { deviceSide, hasRearPorts, visiblePortGlyphs } from '../lib/ports';
 import { dragMoves, previewWorld, type DeviceMove } from '../lib/drag-preview';
 import type { World } from '@toposmith/anvil';
@@ -94,6 +100,7 @@ import { createSway, isSwaySettled, stepSway, swayScaleForSpan } from '../lib/ca
 import { clampWirelessLabelRatio } from '../lib/link-path';
 import { linkEndpoints } from '../lib/link-endpoints';
 import type { CableSway } from '../lib/cable-physics';
+import { currentCanvasPalette, type CanvasPalette } from './palette';
 
 const NO_GUIDES: SnapGuides = { vertical: [], horizontal: [] };
 
@@ -264,6 +271,17 @@ export function TopologyCanvas() {
   const linkDraft = useApp((s) => s.linkDraft);
   const diagResult = useApp((s) => s.diag.result);
   const animation = useApp((s) => s.animation);
+  /*
+   * 外观：只订阅 Canvas 自己需要的这一小块（不要订阅整个 App —— 810 台场景下
+   * 整棵树重渲染是几百毫秒级）。换肤只重渲染本组件 → 下面的无依赖绘制 effect
+   * 重建闭包并重画主画布 + 信号覆盖层；不碰 world / camera / selection。
+   */
+  const appearance = useApp((s) => s.settings.appearance);
+  /** 调色板按 skin|mode 缓存；只在 appearance 变化时重新读取（applyAppearance 已先写 DOM） */
+  const palette = useMemo(() => currentCanvasPalette(), [appearance]);
+  /** 动画循环跨渲染保持同一闭包时，用它读最新调色板（避免旧闭包停在旧皮肤） */
+  const paletteRef = useRef<CanvasPalette>(palette);
+  paletteRef.current = palette;
 
   const [hoverPort, setHoverPort] = useState<LinkDraft | null>(null);
   const [hoverRackId, setHoverRackId] = useState<string | null>(null);
@@ -537,7 +555,7 @@ export function TopologyCanvas() {
    * 因此主场景每重画一次（相机变了、设备动了），它也必须重画一次 —— 否则
    * 信号波会停在旧位置上。
    */
-  const drawOverlay = useCallback((phase: number) => {
+  const drawOverlay = useCallback((phase: number, framePalette: CanvasPalette = paletteRef.current) => {
     const canvas = overlayRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return 0;
@@ -566,6 +584,8 @@ export function TopologyCanvas() {
       phase,
       // 形态来自用户设置 + 每台设备的单独设置（FR-86）
       animation: store.settings.wirelessAnimation,
+      // 主场景重绘时传入当前调色板；动画循环里缺省读 paletteRef.current（只读缓存）
+      palette: framePalette,
     });
   }, [sceneWorld]);
 
@@ -795,6 +815,7 @@ export function TopologyCanvas() {
       drawScene(ctx, {
         world: sceneWorldForFrame,
         camera: viewport,
+        palette,
         cableSway: swayRef.current,
         linkPreview,
         measurePoint: measure?.point ?? null,
@@ -823,7 +844,7 @@ export function TopologyCanvas() {
       });
 
       // 信号波画在独立覆盖层上（见 render/signals.ts）：主场景一重画就得跟着重画
-      signalVisible.current = drawOverlay(reducedMotion.current ? 0 : signalPhase.current);
+      signalVisible.current = drawOverlay(reducedMotion.current ? 0 : signalPhase.current, palette);
     };
     renderRef.current();
     // 屏幕上有信号波才启动低频动画循环；没有就让它保持停止（不烧 CPU）
@@ -889,7 +910,15 @@ export function TopologyCanvas() {
         ...selection.cables,
         ...(diagResult?.hops ?? []).flatMap((hop) => hop.transitLinkIds ?? []),
       ];
-      const label = hitCableLabel(world, viewport, point.x, point.y, swayRef.current, emphasized);
+      const label = hitCableLabel(
+        world,
+        viewport,
+        point.x,
+        point.y,
+        swayRef.current,
+        emphasized,
+        palette,
+      );
       if (label) {
         if (!selection.cables.includes(label.id)) store.selectOneCable(label.id);
         setDragLabelId(label.id);
@@ -1143,10 +1172,18 @@ export function TopologyCanvas() {
       const labelHovered =
         current.mode === 'label'
           ? undefined
-          : hitCableLabel(world, viewport, point.x, point.y, swayRef.current, [
-              ...selection.cables,
-              ...(diagResult?.hops ?? []).flatMap((hop) => hop.transitLinkIds ?? []),
-            ]);
+          : hitCableLabel(
+              world,
+              viewport,
+              point.x,
+              point.y,
+              swayRef.current,
+              [
+                ...selection.cables,
+                ...(diagResult?.hops ?? []).flatMap((hop) => hop.transitLinkIds ?? []),
+              ],
+              palette,
+            );
       setHoverLabelId(labelHovered?.id ?? null);
 
       /*
@@ -1419,10 +1456,18 @@ export function TopologyCanvas() {
     if (linkMode) return;
     const pos = pointerPos(event);
     const point = screenToWorld(viewport, pos.x, pos.y);
-    const label = hitCableLabel(world, viewport, point.x, point.y, swayRef.current, [
-      ...selection.cables,
-      ...(diagResult?.hops ?? []).flatMap((hop) => hop.transitLinkIds ?? []),
-    ]);
+    const label = hitCableLabel(
+      world,
+      viewport,
+      point.x,
+      point.y,
+      swayRef.current,
+      [
+        ...selection.cables,
+        ...(diagResult?.hops ?? []).flatMap((hop) => hop.transitLinkIds ?? []),
+      ],
+      palette,
+    );
     if (!label) return;
     if (label.cable.labelRatio === undefined) return;
     useApp.getState().patchCable(label.id, { labelRatio: DEFAULT_LABEL_RATIO });
@@ -1508,7 +1553,11 @@ export function TopologyCanvas() {
     : undefined;
 
   return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-slate-950">
+    <div
+      ref={containerRef}
+      className="relative h-full w-full overflow-hidden bg-slate-950"
+      style={{ backgroundColor: palette.canvasBg }}
+    >
       <canvas
         ref={canvasRef}
         className={`block h-full w-full ${
@@ -1623,7 +1672,11 @@ export function TopologyCanvas() {
         </button>
       </div>
 
-      {shortcutsOpen && <ShortcutDialog onClose={() => setShortcutsOpen(false)} />}
+      {shortcutsOpen && (
+        <Suspense fallback={null}>
+          <ShortcutDialog onClose={() => setShortcutsOpen(false)} />
+        </Suspense>
+      )}
 
       {/* 流向动画控制条 */}
       {flowPath && (

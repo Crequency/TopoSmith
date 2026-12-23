@@ -1,7 +1,9 @@
 /**
- * 用户设置弹窗（FR-86）
+ * 用户设置弹窗（外观 Skin + FR-86 无线动画）
  *
- * 目前只有一项设置：**无线关联的动画表现形式**。两层结构正好对应这个界面上的两组控件：
+ * 两项设置，自上而下：
+ *   · 「外观」：六种设计语言 × 浅/深，见 AppearanceSettings；
+ *   · 「无线连接动画」（FR-86）：**无线关联的动画表现形式**，两层结构对应两组控件：
  *   · 「统一动画」：所有无线设备都用同一个形态（演示 / 截图 / 教学时用）；
  *   · 「遵照每台设备的设置」：每台设备各用各的（默认），没单独设置的走默认形态（信号波）。
  *
@@ -19,6 +21,7 @@ import {
 } from '@toposmith/schema';
 import { useApp } from '../state/store';
 import { Icon, uiIcon } from '../lib/icons';
+import { AppearanceSettings } from './AppearanceSettings';
 
 /** 一行形态：单选按钮 + 名称 + 英文名 + "表达什么 / 画成什么样" */
 function StyleOption({
@@ -113,6 +116,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }): ReactNode 
             <h2 id="settings-dialog-title" className="text-sm font-semibold text-slate-100">
               用户设置
             </h2>
+            <span className="text-[10px] text-slate-500">外观 · 无线动画（FR-86）</span>
           </div>
           <button
             ref={closeRef}
@@ -127,6 +131,11 @@ export function SettingsDialog({ onClose }: { onClose: () => void }): ReactNode 
         </header>
 
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-4">
+          {/* 外观（Skin）：切换即时生效、按设备保存；不写场景与分享链接 */}
+          <AppearanceSettings />
+
+          <div className="h-px shrink-0 bg-slate-800" aria-hidden="true" />
+
           <section className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center gap-2">
