@@ -391,6 +391,6 @@
 | 命令面板 35 条全部接入（FR-71，D-75） | 视图 / 场景 / 导入导出 / 编辑 / 诊断 / 布局全部接真实 store 或浏览器 I/O；新增六个面板的页签切换命令；移除折叠 / 展开占位；操作结果有 toast；`scenario-io.ts` 与工具栏共用下载 / 选择文件 | 端到端逐条执行：切换吸附、放大 / 复位、全选、切页签、重置布局、预置场景弹窗、导出下载、诊断、删除 / 撤销 / 重做、导入、新建空场景；35 条命令、无「未接入」标签 / 提示、0 console error |
 | 空格 + 左键任意位置平移（FR-02，D-76） | Canvas 根容器 capture 阶段接管 Space / 中键 pointerdown；`spaceHeldRef` + state；window blur / visibilitychange 复位；`data-space-held` 手型光标；Shift/LOD/几何不变 | Playwright：空白 / 设备卡 / 速率图例 / 帮助按钮 / 流控条起手均改变 viewport 且不移动设备、不误触按钮；中键仍可用；输入框中 Space 不劫持；窗口 blur 后手型复位；0 console error |
 
-**当前构建**：单包 JS **576.85 kB**（gzip 180.75 kB）+ 初始 jsx-runtime 8.77 kB（3.33 kB）+ A1 装饰 4.61 kB（1.30 kB）≈ 590 kB 初始；CSS **118.67 kB**（gzip 19.47 kB）；单包预算 600 kB 未触发。
+**当前构建**：单包 JS **576.89 kB**（gzip 180.77 kB）+ 初始 jsx-runtime 8.77 kB（3.33 kB）+ A1 装饰 4.61 kB（1.30 kB）≈ 590 kB 初始；CSS **118.67 kB**（gzip 19.47 kB）；单包预算 600 kB 未触发。
 
 **未做 / 后续**：第一轮 mockup 里与 `CANVAS-CONTRACT` 冲突的画布规则（A2 正交走线、每皮肤速率色、改 LOD）仍不采用；右栏 `SidebarStack` / 折叠 / 权重数据保留但已无 UI；A1 等装饰在 1600 宽以下按破点隐藏部分元素，便于窄画布让位。

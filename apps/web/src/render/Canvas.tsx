@@ -894,6 +894,9 @@ export function TopologyCanvas() {
   const onPanPointerDownCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
     const wantsPan = event.button === 1 || (event.button === 0 && spaceHeldRef.current);
     if (!wantsPan) return;
+    // 画布根容器里还挂着快捷键弹窗（role=dialog）：模态里的点击不应被手型模式吞掉
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('[role="dialog"]')) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const pos = pointerPos(event);
