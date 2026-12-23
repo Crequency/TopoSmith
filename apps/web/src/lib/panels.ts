@@ -1,12 +1,13 @@
 /**
  * 侧栏页面布局（纯函数，FR-69 / FR-70）
  *
- * 每个侧栏由若干**页面**（page）组成，每页是一整块内容：
- *  · **左侧栏**用**页签**切换（页签是页面的标题，也是拖拽手柄）—— 设备目录与节点树
- *    共享同一块空间，一次看一个；这与 VSCode 的主侧栏（一次显示一个视图容器）一致。
- *  · **右侧栏**把页面**上下堆叠**、按权重分配高度、相邻页面之间可拖 ——
- *    因为检查器与诊断要同时可见（FR-60），页签会把其中一块藏起来。
- *  两种排布方式并存不是权宜：左栏是"二选一的工作区"，右栏是"两块常驻面板"。
+ * 每个侧栏由若干**页面**（page）组成，每页是一整块内容；**左右两侧都用页签切换**
+ * （页签是页面的标题，也是拖拽手柄）—— 一次看一个，与 VSCode 的主侧栏（一次显示一个
+ * 视图容器）一致。页面可以在两侧之间搬家，所以"归属"由布局数据决定，不看默认值。
+ *
+ * 旧版右侧栏是上下堆叠、按权重分配高度（`SidebarStack`）；布局里的 `collapsed` /
+ * `weights` 字段与 `DEFAULT_RIGHT_WEIGHTS` 仍保留，作为旧存档迁移与 `SidebarStack`
+ * 兼容之用，新的右侧页签界面不再消费它们。
  *
  * 这些计算全部抽成纯函数放在这里，原因有两个：
  *  1. 指针拖拽最容易出的错（插入位差一格、越界、把某一块拖没）都能用单测钉住，
@@ -28,8 +29,8 @@ export interface CardMeta {
 /**
  * 页面的**默认**归属与顺序（用户改过的顺序存在 localStorage 里）。
  *
- * 左侧两页：设备目录（全部分组在一页里滚动）与节点树 —— 它们共享左侧空间，用页签切换。
- * 右侧两页：检查器与诊断 —— 上下堆叠、高度按权重分配（保 FR-60）。
+ * 左侧两页：设备目录（全部分组在一页里滚动）与节点树。
+ * 右侧四页：检查器、连通性诊断、场景对比、教学判分 —— 同样用页签切换。
  */
 export const DEFAULT_CARDS: CardMeta[] = [
   { id: 'palette', title: '设备目录', side: 'left' },
@@ -47,8 +48,8 @@ export function cardTitle(cardId: string): string {
 }
 
 /**
- * 右侧栏的默认权重：1.1 : 1.4 ≈ 44% : 56%（与 FR-60 的默认分割一致）。
- * 「场景对比」默认折叠（见 DEFAULT_COLLAPSED），展开时按 1.0 与另外两块分高度。
+ * 右侧栏旧版堆叠的默认权重：1.1 : 1.4 ≈ 44% : 56%（与 FR-60 的默认分割一致）。
+ * 仅 `SidebarStack` 兼容与旧存档迁移使用；页签界面不消费权重。
  */
 export const DEFAULT_RIGHT_WEIGHTS: Record<string, number> = {
   inspector: 1.1,
@@ -58,6 +59,8 @@ export const DEFAULT_RIGHT_WEIGHTS: Record<string, number> = {
 
 /** 左侧栏默认显示哪一页（设备目录，与旧版默认页签一致） */
 export const DEFAULT_ACTIVE_LEFT = 'palette';
+/** 右侧栏默认显示哪一页（检查器） */
+export const DEFAULT_ACTIVE_RIGHT = 'inspector';
 
 /* ────────────────────────────── 侧栏宽度 ────────────────────────────── */
 
@@ -69,7 +72,8 @@ export const SIDEBAR_MAX_W = 560;
 export const MIN_CANVAS_W = 360;
 
 export const DEFAULT_LEFT_W = 240;
-export const DEFAULT_RIGHT_W = 380;
+/** 右侧栏默认宽度：页签化之后 560 才放得下四页签与检查器的端口表（上限同为 560） */
+export const DEFAULT_RIGHT_W = 560;
 
 export interface SidebarWidthOptions {
   /** 浏览器窗口宽度 */
@@ -132,6 +136,36 @@ export function insertionIndex(pointerY: number, boxes: CardBox[]): number {
   return index;
 }
 
+/** 页签条上的一个页签在容器内的横向区间（像素） */
+export interface TabBox {
+  left: number;
+  width: number;
+}
+
+/**
+ * 横向页签条的落点：与每个页签的**中线**比较（`insertionIndex` 的横向版本）。
+ *
+ * 左右两侧现在都是页签，拖拽时按 X 轴算插入位；返回 0‥n，正好是
+ * `moveCardIds` 需要的下标语义。与纵向版本分开命名，避免"哪个轴"要靠调用方猜。
+ */
+export function horizontalInsertionIndex(pointerX: number, boxes: TabBox[]): number {
+  let index = 0;
+  for (const box of boxes) {
+    if (pointerX > box.left + box.width / 2) index += 1;
+  }
+  return index;
+}
+
+/**
+ * 选中页签的兜底：优先默认页（若还在列表里），否则列表第一页；列表为空时返回空串。
+ *
+ * 右侧栏在迁移（旧存档没有 `activeRight`）与"选中的页面被搬走"时共用这一条规则。
+ */
+export function fallbackActiveTab(list: string[], preferred: string): string {
+  if (list.includes(preferred)) return preferred;
+  return list[0] ?? '';
+}
+
 /* ─────────────────── 右侧栏：可拖动的分割（FR-60 的推广） ─────────────────── */
 
 /** 一块面板的最小高度（像素）：低于它面板里连一行都显示不全（FR-60 的约定） */
@@ -166,6 +200,8 @@ export interface UiLayout {
   right: string[];
   /** 左侧栏当前显示哪一页（页签选中项） */
   activeLeft: string;
+  /** 右侧栏当前显示哪一页（页签选中项） */
+  activeRight: string;
   /** 折叠状态（只对右侧栏的堆叠页面有意义，缺省 = 展开） */
   collapsed: Record<string, boolean>;
   /** 右侧栏各页面的权重 */
@@ -198,6 +234,7 @@ export function defaultLayout(): UiLayout {
     left: DEFAULT_CARDS.filter((card) => card.side === 'left').map((card) => card.id),
     right: DEFAULT_CARDS.filter((card) => card.side === 'right').map((card) => card.id),
     activeLeft: DEFAULT_ACTIVE_LEFT,
+    activeRight: DEFAULT_ACTIVE_RIGHT,
     collapsed: { ...DEFAULT_COLLAPSED },
     weights: { ...DEFAULT_RIGHT_WEIGHTS },
     leftWidth: DEFAULT_LEFT_W,
@@ -274,6 +311,14 @@ export function normalizeLayout(input: unknown, legacyRatio?: number | null): Ui
       typeof raw.activeLeft === 'string' && left.includes(raw.activeLeft)
         ? raw.activeLeft
         : (left[0] ?? DEFAULT_ACTIVE_LEFT),
+    /*
+     * 右侧栏的选中页签：旧存档没有 `activeRight` 字段（页签化之前只有堆叠面板），
+     * 缺失 / 指向已搬走的页面时落到默认的检查器；检查器也被搬到左栏时才退到右栏第一页。
+     */
+    activeRight:
+      typeof raw.activeRight === 'string' && right.includes(raw.activeRight)
+        ? raw.activeRight
+        : fallbackActiveTab(right, DEFAULT_ACTIVE_RIGHT),
     collapsed,
     weights,
     leftWidth:

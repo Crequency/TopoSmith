@@ -3,6 +3,7 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { CABLE_SPECS, cableLabel } from '@toposmith/catalog';
 import { encodeScenarioHash } from '../lib/share';
+import { downloadScenarioJson } from '../lib/scenario-io';
 import type { CableType } from '@toposmith/schema';
 import { GitHubIcon, Icon, uiIcon } from '../lib/icons';
 import { REPO_URL } from '../lib/project';
@@ -40,12 +41,14 @@ export function Toolbar() {
   const fitView = useApp((s) => s.fitView);
   const setViewport = useApp((s) => s.setViewport);
   const zoomAt = useApp((s) => s.zoomAt);
-  const [presetOpen, setPresetOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const settingsOpen = useApp((s) => s.settingsOpen);
   const openSettings = useApp((s) => s.openSettings);
   const closeSettings = useApp((s) => s.closeSettings);
+  const presetOpen = useApp((s) => s.presetOpen);
+  const openPresetDialog = useApp((s) => s.openPresetDialog);
+  const closePresetDialog = useApp((s) => s.closePresetDialog);
   const clearScenario = useApp((s) => s.clearScenario);
   const exportJson = useApp((s) => s.exportJson);
   const importJson = useApp((s) => s.importJson);
@@ -60,13 +63,7 @@ export function Toolbar() {
   }));
 
   const download = () => {
-    const blob = new Blob([exportJson()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${scenario.id || 'toposmith'}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadScenarioJson(exportJson(), scenario.id || 'toposmith');
     showToast('已导出场景 JSON。', 'info');
   };
 
@@ -233,7 +230,7 @@ export function Toolbar() {
           全选
         </Button>
         <Button
-          onClick={() => setPresetOpen(true)}
+          onClick={openPresetDialog}
           title="载入一套预置场景（家庭 / 办公 / 机房 / 光接入 / 园区，会覆盖当前拓扑）"
         >
           预置场景
@@ -287,7 +284,7 @@ export function Toolbar() {
 
       {presetOpen && (
         <Suspense fallback={null}>
-          <PresetDialog onClose={() => setPresetOpen(false)} />
+          <PresetDialog onClose={closePresetDialog} />
         </Suspense>
       )}
       {aboutOpen && (

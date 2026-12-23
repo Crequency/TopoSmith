@@ -148,7 +148,7 @@ export function ShortcutDialog({ onClose }: { onClose: () => void }) {
 
           <Section title="画布导航">
             <Row keys={<><MouseButton>中键</MouseButton><span className="text-[10px] text-slate-500">/</span><Kbd>Space</Kbd><span className="text-[10px] text-slate-500">+左键</span></>}>
-              平移画布（<Kbd>Space</Kbd> 需按住）
+              平移画布（<Kbd>Space</Kbd> 需按住；画布任意位置均可起手，含图例 / 按钮）
             </Row>
             <Row keys={<><MouseButton>右键</MouseButton><span className="text-[10px] text-slate-500">画布任意处</span></>}>
               上下文菜单：测量此点的无线信号 / 适应视图

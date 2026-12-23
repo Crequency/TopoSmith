@@ -315,6 +315,8 @@ export function TopologyCanvas() {
   const guidesRef = useRef<SnapGuides>(NO_GUIDES);
   const [size, setSize] = useState({ width: 800, height: 600 });
   const [spaceHeld, setSpaceHeld] = useState(false);
+  /** 与 state 双写：指针按下时读 ref，避免 Space 与 pointerdown 同帧时读到旧 state */
+  const spaceHeldRef = useRef(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   /* ── 连线摆动物理（FR-50）：每一帧推进一次弹簧模型 ── */
@@ -427,6 +429,7 @@ export function TopologyCanvas() {
 
       if (event.code === 'Space') {
         event.preventDefault();
+        spaceHeldRef.current = true;
         setSpaceHeld(true);
       } else if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
@@ -453,13 +456,29 @@ export function TopologyCanvas() {
       }
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.code === 'Space') setSpaceHeld(false);
+      if (event.code === 'Space') {
+        spaceHeldRef.current = false;
+        setSpaceHeld(false);
+      }
+    };
+    /*
+     * 窗口失焦（Alt+Tab、切标签页、弹系统面板）时 keyup 不会到达 ——
+     * 必须主动放开空格，否则回来后会一直停在「手型模式」，左键再也选不中东西。
+     */
+    const releaseSpace = () => {
+      if (!spaceHeldRef.current) return;
+      spaceHeldRef.current = false;
+      setSpaceHeld(false);
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', releaseSpace);
+    document.addEventListener('visibilitychange', releaseSpace);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', releaseSpace);
+      document.removeEventListener('visibilitychange', releaseSpace);
     };
   }, []);
 
@@ -864,6 +883,31 @@ export function TopologyCanvas() {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return { x: 0, y: 0 };
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+
+  /*
+   * 按住空格（或中键）时的平移在**容器 capture 阶段**接管：
+   * 起点落在画布上的任何 DOM 浮层（速率图例、帮助、流向控制、签名装饰区域）
+   * 也能起手，pointer capture 交给主 canvas，后续 move/up 走原有 pan 分支。
+   * 不用 Space 时直接返回，不影响浮层按钮、右键菜单与普通选择。
+   */
+  const onPanPointerDownCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const wantsPan = event.button === 1 || (event.button === 0 && spaceHeldRef.current);
+    if (!wantsPan) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const pos = pointerPos(event);
+    event.preventDefault();
+    event.stopPropagation();
+    drag.current = {
+      mode: 'pan',
+      armed: true,
+      startX: pos.x,
+      startY: pos.y,
+      originX: viewport.x,
+      originY: viewport.y,
+    };
+    canvas.setPointerCapture(event.pointerId);
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -1555,6 +1599,8 @@ export function TopologyCanvas() {
   return (
     <div
       ref={containerRef}
+      data-space-held={spaceHeld ? 'true' : undefined}
+      onPointerDownCapture={onPanPointerDownCapture}
       className="relative h-full w-full overflow-hidden bg-slate-950"
       style={{ backgroundColor: palette.canvasBg }}
     >

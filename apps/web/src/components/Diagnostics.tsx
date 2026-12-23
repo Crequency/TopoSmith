@@ -23,6 +23,8 @@ export function Diagnostics() {
   const setDiagDst = useApp((s) => s.setDiagDst);
   const setDnsName = useApp((s) => s.setDnsName);
   const runDiag = useApp((s) => s.runDiag);
+  const clearDnsCache = useApp((s) => s.clearDnsCache);
+  const cacheSize = useApp((s) => s.diag.cache.size);
 
   // 可选源：有地址的设备优先（没有地址的设备作为源只会得到"无地址"结论）
   const sourceOptions = useMemo(
@@ -58,6 +60,22 @@ export function Diagnostics() {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
+        {/*
+         * 诊断页的常驻动作：原先挂在诊断卡片标题栏上；页签化之后标题栏没了，
+         * 放到诊断内容顶部 —— 诊断页被拖到左栏时动作也跟着页面走。
+         */}
+        <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-3 py-1.5">
+          <span className="min-w-0 truncate text-[10px] text-slate-500">批量矩阵与单对诊断</span>
+          <button
+            type="button"
+            onClick={clearDnsCache}
+            title="清空后下次解析会走完整链路（教学演示用）"
+            className="shrink-0 rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-400 transition hover:border-sky-600 hover:text-sky-300"
+          >
+            DNS 缓存 {cacheSize} 条 · 清空
+          </button>
+        </div>
+
         <div className="border-b border-slate-800 p-3">
           <BatchMatrix />
         </div>

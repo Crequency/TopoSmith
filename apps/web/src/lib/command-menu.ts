@@ -1,11 +1,10 @@
 /**
  * 命令菜单的**内容与过滤**（纯数据 + 纯函数，FR-71）
  *
- * 列表里既有**已接入**的命令，也有**占位**（`wired: false`）：
- *  · 已接入：外观（六套皮肤、三种模式、打开设置，`action` 携带要执行的动作），
- *    由命令面板真正执行并给出提示；
- *  · 占位：视图 / 场景 / 编辑 / 诊断 / 布局，点下去不会执行任何操作，界面上如实标注"未接入"。
- *    面板里放"点了没反应"的假命令比留一句"未接入"更糟 —— 那是骗人，所以只放确实接好的。
+ * 所有命令都已接入（`wired: true` + 类型化 `action`）：外观（六套皮肤、三种模式、
+ * 打开设置）、视图、场景、编辑、诊断，以及布局（重置 + 六个面板的页签切换）。
+ * 每个 action 都由命令面板调用真实 store / 浏览器动作；`wired` 字段保留是为了
+ * 兼容旧调用与测试，不再存在占位命令。
  *
  * 分组与命名按**用户的动作**来（外观 / 视图 / 场景 / 编辑 / 诊断 / 布局），
  * 与 VSCode 的"动词 + 对象"一致；过滤是大小写无关的子串匹配
@@ -13,12 +12,29 @@
  */
 
 import { SKINS, type AppearanceMode, type SkinId } from '../skins/registry';
+import { DEFAULT_CARDS } from './panels';
 
-/** 已接入命令要执行的动作（命令面板据此调用 store；占位命令没有 action） */
+/** 命令面板要执行的动作（全部是真实动作；面板据此调用 store / 浏览器 API） */
 export type MenuCommandAction =
   | { type: 'appearance.skin'; skin: SkinId }
   | { type: 'appearance.mode'; mode: AppearanceMode }
-  | { type: 'open-settings' };
+  | { type: 'open-settings' }
+  | { type: 'view.fit' }
+  | { type: 'view.zoom'; factor: number }
+  | { type: 'view.zoom-reset' }
+  | { type: 'view.toggle-snap' }
+  | { type: 'scenario.presets' }
+  | { type: 'scenario.new' }
+  | { type: 'scenario.import' }
+  | { type: 'scenario.export' }
+  | { type: 'edit.undo' }
+  | { type: 'edit.redo' }
+  | { type: 'edit.select-all' }
+  | { type: 'edit.delete-selection' }
+  | { type: 'diag.run'; kind: 'ping' | 'trace' | 'bandwidth' | 'dns' }
+  | { type: 'diag.clear-cache' }
+  | { type: 'layout.reset' }
+  | { type: 'layout.tab'; cardId: string };
 
 export interface MenuCommand {
   id: string;
@@ -27,9 +43,9 @@ export interface MenuCommand {
   group: string;
   /** 真实快捷键（键帽展示用；面板只是把它显示出来，不负责绑定） */
   shortcut?: string[];
-  /** 是否已经接入实现（外观命令已接入；视图 / 场景 / 编辑 / 诊断 / 布局仍是占位） */
+  /** 是否已经接入实现（当前全部为 true；保留字段兼容读取方） */
   wired: boolean;
-  /** 已接入命令的动作；占位命令没有 */
+  /** 要执行的真实动作 */
   action?: MenuCommandAction;
 }
 
@@ -69,27 +85,113 @@ export const COMMANDS: MenuCommand[] = [
     wired: true,
     action: { type: 'open-settings' },
   },
-  { id: 'view.fit', label: '适应视图', group: '视图', wired: false },
-  { id: 'view.zoom-in', label: '放大', group: '视图', shortcut: ['+'], wired: false },
-  { id: 'view.zoom-out', label: '缩小', group: '视图', shortcut: ['-'], wired: false },
-  { id: 'view.zoom-reset', label: '复位缩放（100%）', group: '视图', wired: false },
-  { id: 'view.snap', label: '切换网格吸附', group: '视图', wired: false },
-  { id: 'scenario.presets', label: '预置场景…', group: '场景', wired: false },
-  { id: 'scenario.new', label: '新建空场景', group: '场景', wired: false },
-  { id: 'scenario.import', label: '导入场景…', group: '场景', wired: false },
-  { id: 'scenario.export', label: '导出场景', group: '场景', wired: false },
-  { id: 'edit.undo', label: '撤销', group: '编辑', shortcut: ['mod', 'Z'], wired: false },
-  { id: 'edit.redo', label: '重做', group: '编辑', shortcut: ['mod', '⇧', 'Z'], wired: false },
-  { id: 'edit.select-all', label: '全选设备', group: '编辑', shortcut: ['mod', 'A'], wired: false },
-  { id: 'edit.delete', label: '删除选中', group: '编辑', shortcut: ['Delete'], wired: false },
-  { id: 'diag.ping', label: '运行可达性诊断', group: '诊断', wired: false },
-  { id: 'diag.trace', label: '运行数据包链路', group: '诊断', wired: false },
-  { id: 'diag.bandwidth', label: '运行通讯速度', group: '诊断', wired: false },
-  { id: 'diag.dns', label: '运行 DNS 解析路径', group: '诊断', wired: false },
-  { id: 'diag.clear-cache', label: '清空 DNS 缓存', group: '诊断', wired: false },
-  { id: 'layout.reset', label: '重置侧栏布局', group: '布局', wired: false },
-  { id: 'layout.collapse-all', label: '折叠全部卡片', group: '布局', wired: false },
-  { id: 'layout.expand-all', label: '展开全部卡片', group: '布局', wired: false },
+  { id: 'view.fit', label: '适应视图', group: '视图', wired: true, action: { type: 'view.fit' } },
+  {
+    id: 'view.zoom-in',
+    label: '放大',
+    group: '视图',
+    shortcut: ['+'],
+    wired: true,
+    action: { type: 'view.zoom', factor: 1.2 },
+  },
+  {
+    id: 'view.zoom-out',
+    label: '缩小',
+    group: '视图',
+    shortcut: ['-'],
+    wired: true,
+    action: { type: 'view.zoom', factor: 1 / 1.2 },
+  },
+  {
+    id: 'view.zoom-reset',
+    label: '复位缩放（100%）',
+    group: '视图',
+    wired: true,
+    action: { type: 'view.zoom-reset' },
+  },
+  {
+    id: 'view.snap',
+    label: '切换网格吸附',
+    group: '视图',
+    wired: true,
+    action: { type: 'view.toggle-snap' },
+  },
+  {
+    id: 'scenario.presets',
+    label: '预置场景…',
+    group: '场景',
+    wired: true,
+    action: { type: 'scenario.presets' },
+  },
+  {
+    id: 'scenario.new',
+    label: '新建空场景',
+    group: '场景',
+    wired: true,
+    action: { type: 'scenario.new' },
+  },
+  {
+    id: 'scenario.import',
+    label: '导入场景…',
+    group: '场景',
+    wired: true,
+    action: { type: 'scenario.import' },
+  },
+  {
+    id: 'scenario.export',
+    label: '导出场景',
+    group: '场景',
+    wired: true,
+    action: { type: 'scenario.export' },
+  },
+  {
+    id: 'edit.undo',
+    label: '撤销',
+    group: '编辑',
+    shortcut: ['mod', 'Z'],
+    wired: true,
+    action: { type: 'edit.undo' },
+  },
+  {
+    id: 'edit.redo',
+    label: '重做',
+    group: '编辑',
+    shortcut: ['mod', '⇧', 'Z'],
+    wired: true,
+    action: { type: 'edit.redo' },
+  },
+  {
+    id: 'edit.select-all',
+    label: '全选设备',
+    group: '编辑',
+    shortcut: ['mod', 'A'],
+    wired: true,
+    action: { type: 'edit.select-all' },
+  },
+  {
+    id: 'edit.delete',
+    label: '删除选中',
+    group: '编辑',
+    shortcut: ['Delete'],
+    wired: true,
+    action: { type: 'edit.delete-selection' },
+  },
+  { id: 'diag.ping', label: '运行可达性诊断', group: '诊断', wired: true, action: { type: 'diag.run', kind: 'ping' } },
+  { id: 'diag.trace', label: '运行数据包链路', group: '诊断', wired: true, action: { type: 'diag.run', kind: 'trace' } },
+  { id: 'diag.bandwidth', label: '运行通讯速度', group: '诊断', wired: true, action: { type: 'diag.run', kind: 'bandwidth' } },
+  { id: 'diag.dns', label: '运行 DNS 解析路径', group: '诊断', wired: true, action: { type: 'diag.run', kind: 'dns' } },
+  { id: 'diag.clear-cache', label: '清空 DNS 缓存', group: '诊断', wired: true, action: { type: 'diag.clear-cache' } },
+  { id: 'layout.reset', label: '重置侧栏布局', group: '布局', wired: true, action: { type: 'layout.reset' } },
+  // 六个面板的页签切换：卡片在左 / 右哪一侧，setActiveTab 就切哪一侧的当前页
+  ...DEFAULT_CARDS.map(
+    (card): MenuCommand => ({
+      id: `layout.tab.${card.id}`,
+      label: `面板：${card.title}`,
+      group: '布局',
+      wired: true,
+      action: { type: 'layout.tab', cardId: card.id },
+    }),
+  ),
 ];
 
 export interface CommandSection {
@@ -138,7 +240,7 @@ export function flattenCommands(sections: CommandSection[]): MenuCommand[] {
   return sections.flatMap((section) => section.commands);
 }
 
-/** 未接入的命令数（面板底部据此给出提示；全部接入后提示自动消失） */
+/** 未接入的命令数（保留给测试 / 未来扩展；当前应为 0） */
 export function unwiredCount(commands: MenuCommand[] = COMMANDS): number {
   return commands.filter((command) => !command.wired).length;
 }

@@ -562,6 +562,57 @@ describe('侧栏布局与命令菜单（FR-69 / FR-70 / FR-71）', () => {
     expect(layout().left).toContain(layout().activeLeft);
   });
 
+  it('右侧栏页签：默认停在检查器，setActiveTab 同时处理左右两侧且互不影响', () => {
+    state().resetLayout();
+    expect(layout().activeRight).toBe('inspector');
+
+    state().setActiveTab('diagnostics');
+    expect(layout().activeRight).toBe('diagnostics');
+    expect(layout().activeLeft).toBe('palette');
+
+    state().setActiveTab('tree');
+    expect(layout().activeLeft).toBe('tree');
+    expect(layout().activeRight).toBe('diagnostics');
+
+    // 不在任何一侧的页面被忽略（不能把选中项写成不存在的页面）
+    state().setActiveTab('nope');
+    expect(layout().activeLeft).toBe('tree');
+    expect(layout().activeRight).toBe('diagnostics');
+  });
+
+  it('moveCard：选中的页面搬到另一侧时在新一侧继续选中；被搬空的一侧落回兜底页', () => {
+    state().resetLayout();
+
+    // 右栏选中的诊断搬到左栏 → 左栏选中诊断，右栏回到默认检查器
+    state().setActiveTab('diagnostics');
+    state().moveCard('diagnostics', 'left', layout().left.length);
+    expect(layout().left).toContain('diagnostics');
+    expect(layout().activeLeft).toBe('diagnostics');
+    expect(layout().activeRight).toBe('inspector');
+
+    // 再把选中的诊断搬回右栏 → 右栏选中诊断，左栏落回第一页
+    state().setActiveTab('diagnostics');
+    state().moveCard('diagnostics', 'right', 0);
+    expect(layout().right[0]).toBe('diagnostics');
+    expect(layout().activeRight).toBe('diagnostics');
+    expect(layout().left).toContain(layout().activeLeft);
+    expect(layout().activeLeft).not.toBe('diagnostics');
+
+    // 把右栏选中的检查器搬走 → 右栏不再有检查器，选中项退到右栏第一页
+    state().setActiveTab('inspector');
+    state().moveCard('inspector', 'left', 0);
+    expect(layout().right).not.toContain('inspector');
+    expect(layout().right).toContain(layout().activeRight);
+    expect(layout().activeRight).not.toBe('inspector');
+
+    // 同侧换位不改变选中项
+    state().resetLayout();
+    state().setActiveTab('exam');
+    state().moveCard('exam', 'right', 0);
+    expect(layout().right[0]).toBe('exam');
+    expect(layout().activeRight).toBe('exam');
+  });
+
   it('分割比例以权重形式保存（FR-60 的行为被推广）', () => {
     state().setCardWeights({ inspector: 3, diagnostics: 1 });
     expect(layout().weights).toEqual({ inspector: 3, diagnostics: 1 });
@@ -574,10 +625,12 @@ describe('侧栏布局与命令菜单（FR-69 / FR-70 / FR-71）', () => {
     state().setSidebarWidth('left', 320);
     state().moveCard('tree', 'right', 0);
     state().toggleCardCollapsed('tree');
+    state().setActiveTab('diagnostics');
     state().resetLayout();
     expect(layout().right).toEqual(['inspector', 'diagnostics', 'diff', 'exam']);
     expect(layout().left).toEqual(['palette', 'tree']);
     expect(layout().activeLeft).toBe('palette');
+    expect(layout().activeRight).toBe('inspector');
     // 重置回默认布局：场景对比恢复默认折叠
     expect(layout().collapsed).toEqual({ diff: true, exam: true });
     expect(layout().leftWidth).toBe(320);

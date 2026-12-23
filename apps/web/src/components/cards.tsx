@@ -15,7 +15,6 @@ import { NodeTree } from './NodeTree';
 import { Palette } from './Palette';
 import { ExamPanel } from './ExamPanel';
 import { ScenarioDiff } from './ScenarioDiff';
-import { useApp } from '../state/store';
 
 /** 页面内容：id → 组件；不认识的 id 明确报出一条提示，而不是"渲染成别的页面" */
 export function renderSidebarCard(cardId: string): ReactNode {
@@ -49,7 +48,7 @@ export function renderSidebarCard(cardId: string): ReactNode {
   }
 }
 
-/** 页面标题的补充说明（右栏面板标题栏右侧那行小字） */
+/** 页面标题的补充说明（侧栏页签条右侧那行小字；右栏当前页是检查器时显示） */
 export function sidebarCardHint(cardId: string): string | undefined {
   switch (cardId) {
     case 'tree':
@@ -59,22 +58,4 @@ export function sidebarCardHint(cardId: string): string | undefined {
     default:
       return undefined;
   }
-}
-
-/** 面板标题栏里的动作按钮（诊断面板：清空 DNS 缓存） */
-export function SidebarCardActions({ cardId }: { cardId: string }): ReactNode {
-  const clearDnsCache = useApp((s) => s.clearDnsCache);
-  const cacheSize = useApp((s) => s.diag.cache.size);
-
-  if (cardId !== 'diagnostics') return null;
-  return (
-    <button
-      type="button"
-      onClick={clearDnsCache}
-      title="清空后下次解析会走完整链路（教学演示用）"
-      className="rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-400 transition hover:border-sky-600 hover:text-sky-300"
-    >
-      DNS 缓存 {cacheSize} 条 · 清空
-    </button>
-  );
 }

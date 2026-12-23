@@ -2,10 +2,11 @@
  * 命令菜单的数据与过滤单测（FR-71 / 外观）
  *
  * 列表内容与过滤是纯逻辑：分组顺序稳定、过滤大小写无关、空查询给全量、
- * 没命中给空数组；外观命令已接入（wired + 带类型化 action），其余命令仍是占位。
+ * 没命中给空数组；所有命令都已接入（wired + 类型化 action），不再有占位。
  */
 
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CARDS } from '../panels';
 import { SKINS, SKIN_IDS } from '../../skins/registry';
 import {
   APPEARANCE_MODES,
@@ -46,21 +47,61 @@ describe('命令菜单数据', () => {
     }
   });
 
-  it('外观命令全部已接入（wired + action），其余命令仍是未接入占位', () => {
-    const appearance = COMMANDS.filter((command) => command.group === '外观');
-    const placeholders = COMMANDS.filter((command) => command.group !== '外观');
-
-    expect(appearance).toHaveLength(SKINS.length + APPEARANCE_MODES.length + 1);
-    expect(appearance.every((command) => command.wired)).toBe(true);
-    expect(appearance.every((command) => command.action !== undefined)).toBe(true);
-
-    expect(placeholders.length).toBeGreaterThan(0);
-    expect(placeholders.every((command) => !command.wired)).toBe(true);
-    expect(placeholders.every((command) => command.action === undefined)).toBe(true);
-
-    expect(unwiredCount()).toBe(placeholders.length);
-    expect(unwiredCount()).toBe(COMMANDS.length - appearance.length);
+  it('全部命令都已接入（wired + action），没有占位', () => {
+    expect(COMMANDS.every((command) => command.wired)).toBe(true);
+    expect(COMMANDS.every((command) => command.action !== undefined)).toBe(true);
+    expect(unwiredCount()).toBe(0);
+    expect(COMMANDS.filter((command) => command.group === '外观')).toHaveLength(
+      SKINS.length + APPEARANCE_MODES.length + 1,
+    );
+    expect(COMMANDS.filter((command) => command.group === '视图')).toHaveLength(5);
+    expect(COMMANDS.filter((command) => command.group === '场景')).toHaveLength(4);
+    expect(COMMANDS.filter((command) => command.group === '编辑')).toHaveLength(4);
+    expect(COMMANDS.filter((command) => command.group === '诊断')).toHaveLength(5);
+    // 布局 = 重置 + 每个面板一条页签切换（六个面板）
+    expect(COMMANDS.filter((command) => command.group === '布局')).toHaveLength(1 + DEFAULT_CARDS.length);
     expect(unwiredCount()).toBeLessThan(COMMANDS.length);
+  });
+
+  it('每条命令都带当前支持的动作类型（不会静默无反应）', () => {
+    const kinds = new Set(COMMANDS.map((command) => command.action?.type));
+    for (const kind of [
+      'appearance.skin',
+      'appearance.mode',
+      'open-settings',
+      'view.fit',
+      'view.zoom',
+      'view.zoom-reset',
+      'view.toggle-snap',
+      'scenario.presets',
+      'scenario.new',
+      'scenario.import',
+      'scenario.export',
+      'edit.undo',
+      'edit.redo',
+      'edit.select-all',
+      'edit.delete-selection',
+      'diag.run',
+      'diag.clear-cache',
+      'layout.reset',
+      'layout.tab',
+    ]) {
+      expect(kinds.has(kind as never)).toBe(true);
+    }
+  });
+
+  it('布局组包含六个面板的页签切换命令，覆盖全部 DEFAULT_CARDS', () => {
+    const tabs = COMMANDS.filter((command) => command.action?.type === 'layout.tab');
+    expect(tabs).toHaveLength(DEFAULT_CARDS.length);
+    for (const card of DEFAULT_CARDS) {
+      const command = COMMANDS.find((item) => item.id === `layout.tab.${card.id}`);
+      expect(command).toMatchObject({
+        group: '布局',
+        wired: true,
+        label: `面板：${card.title}`,
+        action: { type: 'layout.tab', cardId: card.id },
+      });
+    }
   });
 
   it('已接入命令都必须带 action（不会出现“已接入却点了没反应”）', () => {
@@ -124,6 +165,8 @@ describe('命令过滤与分组', () => {
       'diag.bandwidth',
       'diag.dns',
       'diag.clear-cache',
+      // 面板 id 也含 diagnostics，命令面板的搜索是 id 子串命中
+      'layout.tab.diagnostics',
     ]);
     expect(flattenCommands(filterCommands('视图')).length).toBeGreaterThanOrEqual(5);
     // 英文 id 前缀：外观组全部命中
@@ -174,8 +217,12 @@ describe('命令过滤与分组', () => {
 
   it('命中项所在分组会被保留，空分组被丢掉', () => {
     const sections = filterCommands('场景');
-    expect(sections).toHaveLength(1);
-    expect(sections[0]!.group).toBe('场景');
+    // 「场景」既命中场景组，也命中布局组的「面板：场景对比」
+    expect(sections.map((section) => section.group)).toEqual(['场景', '布局']);
+    expect(flattenCommands(sections).every((command) => command.label.includes('场景') || command.group === '场景')).toBe(true);
+    const panelOnly = filterCommands('面板');
+    expect(panelOnly.map((section) => section.group)).toEqual(['布局']);
+    expect(flattenCommands(panelOnly)).toHaveLength(DEFAULT_CARDS.length);
   });
 
   it('自定义命令集也能用（将来接入真命令时替换数据源即可）', () => {

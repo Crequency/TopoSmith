@@ -68,6 +68,75 @@
 
   --color-white: var(--skin-white);
 
+  /* ── 语义层（M4）：组件只写语义类，色阶与 --skin-* 的绑定集中在这里 ── */
+  /* 中性面（surface）、文字（ink）、描边（line）都来自 slate 色阶，但按角色命名 */
+  --color-surface-100: var(--skin-slate-100);
+  --color-surface-200: var(--skin-slate-200);
+  --color-surface-300: var(--skin-slate-300);
+  --color-surface-400: var(--skin-slate-400);
+  --color-surface-500: var(--skin-slate-500);
+  --color-surface-600: var(--skin-slate-600);
+  --color-surface-700: var(--skin-slate-700);
+  --color-surface-800: var(--skin-slate-800);
+  --color-surface-900: var(--skin-slate-900);
+  --color-surface-950: var(--skin-slate-950);
+  --color-ink-100: var(--skin-slate-100);
+  --color-ink-200: var(--skin-slate-200);
+  --color-ink-300: var(--skin-slate-300);
+  --color-ink-400: var(--skin-slate-400);
+  --color-ink-500: var(--skin-slate-500);
+  --color-ink-600: var(--skin-slate-600);
+  --color-ink-700: var(--skin-slate-700);
+  --color-ink-800: var(--skin-slate-800);
+  --color-ink-900: var(--skin-slate-900);
+  --color-ink-950: var(--skin-slate-950);
+  --color-line-100: var(--skin-slate-100);
+  --color-line-200: var(--skin-slate-200);
+  --color-line-300: var(--skin-slate-300);
+  --color-line-400: var(--skin-slate-400);
+  --color-line-500: var(--skin-slate-500);
+  --color-line-600: var(--skin-slate-600);
+  --color-line-700: var(--skin-slate-700);
+  --color-line-800: var(--skin-slate-800);
+  --color-line-900: var(--skin-slate-900);
+  --color-line-950: var(--skin-slate-950);
+
+  /* 语义色：sky → primary / emerald → success / amber → warning / rose → danger */
+  --color-primary-100: var(--skin-sky-100);
+  --color-primary-200: var(--skin-sky-200);
+  --color-primary-300: var(--skin-sky-300);
+  --color-primary-400: var(--skin-sky-400);
+  --color-primary-500: var(--skin-sky-500);
+  --color-primary-600: var(--skin-sky-600);
+  --color-primary-700: var(--skin-sky-700);
+  --color-primary-800: var(--skin-sky-800);
+  --color-success-200: var(--skin-emerald-200);
+  --color-success-300: var(--skin-emerald-300);
+  --color-success-400: var(--skin-emerald-400);
+  --color-success-500: var(--skin-emerald-500);
+  --color-success-700: var(--skin-emerald-700);
+  --color-success-900: var(--skin-emerald-900);
+  --color-success-950: var(--skin-emerald-950);
+  --color-warning-100: var(--skin-amber-100);
+  --color-warning-200: var(--skin-amber-200);
+  --color-warning-300: var(--skin-amber-300);
+  --color-warning-400: var(--skin-amber-400);
+  --color-warning-500: var(--skin-amber-500);
+  --color-warning-600: var(--skin-amber-600);
+  --color-warning-700: var(--skin-amber-700);
+  --color-warning-800: var(--skin-amber-800);
+  --color-danger-50: var(--skin-rose-50);
+  --color-danger-100: var(--skin-rose-100);
+  --color-danger-200: var(--skin-rose-200);
+  --color-danger-300: var(--skin-rose-300);
+  --color-danger-400: var(--skin-rose-400);
+  --color-danger-500: var(--skin-rose-500);
+  --color-danger-600: var(--skin-rose-600);
+  --color-danger-700: var(--skin-rose-700);
+  --color-danger-800: var(--skin-rose-800);
+
+  /* 落在实色上的文字 / 图标（白） */
+  --color-on-emphasis: var(--skin-white);
   --radius: var(--skin-radius-base);
   --radius-sm: var(--skin-radius-sm);
   --radius-md: var(--skin-radius-md);
@@ -149,4 +218,14 @@ canvas {
 
 ::-webkit-scrollbar-corner {
   background-color: var(--skin-scrollbar-track, #0b1220);
+}
+
+/*
+ * 按住空格平移画布：整块画布（含画布上的 DOM 浮层 / 按钮）切换成「手型」光标。
+ * 光标属于交互状态而不是皮肤，所以放在全局基线；`!important` 用来盖住
+ * 浮层自己的 cursor 类。松开空格后 data-space-held 消失，一切恢复。
+ */
+[data-space-held='true'],
+[data-space-held='true'] * {
+  cursor: grab !important;
 }

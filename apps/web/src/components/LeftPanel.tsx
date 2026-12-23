@@ -6,7 +6,7 @@
  * 整页滚动；节点树一页列全部节点、整页滚动。
  *
  * 页签就是页面的标题，也是**拖拽手柄**：在页签条内拖动换位、拖到右侧栏即把这一页搬走
- * （在那边按堆叠面板呈现），右侧栏的面板标题也能拖回来变成页签。
+ * （在那边也是页签），右侧栏的页签也能拖回来。
  */
 
 import { renderSidebarCard } from './cards';
@@ -23,7 +23,7 @@ export function LeftPanel() {
         style={{ width }}
         className="flex min-h-0 shrink-0 flex-col bg-slate-900"
       >
-        <SidebarTabs renderPage={renderSidebarCard} />
+        <SidebarTabs side="left" renderPage={renderSidebarCard} />
         <div className="shrink-0 border-t border-slate-800 px-3 py-1.5 text-[10px] leading-snug text-slate-600">
           拖设备到画布，或点设备卡片在视口内添加 · 拖动页签可换位 / 换栏
         </div>

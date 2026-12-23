@@ -2,9 +2,8 @@
  * 命令菜单（FR-71）
  *
  * `Ctrl/Cmd + Shift + P` 打开 —— 与 VSCode 同一个快捷键（mac 上是 ⌘⇧P）。
- * 面板、搜索框、分组列表、键盘导航都到位。外观（皮肤 / 模式 / 打开设置）已接入，
- * 选中后真正调用 store 并给出提示；其余命令仍是占位，界面上如实标注"未接入"
- *（见 lib/command-menu.ts 的说明）。
+ * 所有命令都已接入：皮肤 / 模式 / 设置、视图、场景、编辑、诊断、布局；
+ * 选中后真正调用 store 或浏览器 I/O，并在必要时给出提示。
  *
  * 交互按 VSCode 的习惯来，几条容易漏的：
  *  · 打开即聚焦输入框，Esc 关闭并把焦点还给打开它的地方；
@@ -18,13 +17,13 @@ import {
   APPEARANCE_MODE_LABELS,
   filterCommands,
   flattenCommands,
-  unwiredCount,
   type MenuCommand,
   type MenuCommandAction,
 } from '../lib/command-menu';
 import { Icon, uiIcon } from '../lib/icons';
+import { downloadScenarioJson, pickScenarioJsonFile } from '../lib/scenario-io';
 import { skinMetaOf } from '../skins/registry';
-import { useApp } from '../state/store';
+import { selectionCount, useApp } from '../state/store';
 
 /** 与 ShortcutDialog 同一套平台判断：mac 上显示 ⌘ */
 const isMac =
@@ -77,30 +76,113 @@ export function CommandPalette() {
 
   if (!open) return null;
 
-  /** 已接入命令：调用 store 真正执行，关闭面板并给出结果提示 */
+  /** 执行命令：调用真实 store / 浏览器 I/O，关闭面板并给出结果提示 */
   const runAction = (action: MenuCommandAction, label: string) => {
+    const state = useApp.getState();
+    /** 居中缩放锚点：与工具栏的 400×300 固定值不同，这里以画布中心为准 */
+    const centerX = state.canvasSize.width / 2;
+    const centerY = state.canvasSize.height / 2;
     switch (action.type) {
-      case 'appearance.skin': {
+      case 'appearance.skin':
         setAppearance({ skin: action.skin });
         close();
         showToast(`外观：${skinMetaOf(action.skin).label}`, 'info');
         break;
-      }
-      case 'appearance.mode': {
+      case 'appearance.mode':
         setAppearance({ mode: action.mode });
         close();
         showToast(`外观模式：${APPEARANCE_MODE_LABELS[action.mode]}`, 'info');
         break;
-      }
-      case 'open-settings': {
+      case 'open-settings':
         close();
         openSettings();
         showToast('已打开用户设置', 'info');
         break;
+      case 'view.fit':
+        close();
+        state.fitView();
+        showToast('已适应视图', 'info');
+        break;
+      case 'view.zoom':
+        close();
+        state.zoomAt(action.factor, centerX, centerY);
+        showToast(action.factor >= 1 ? '已放大' : '已缩小', 'info');
+        break;
+      case 'view.zoom-reset':
+        close();
+        state.zoomAt(1 / state.viewport.k, centerX, centerY);
+        showToast('缩放已复位到 100%', 'info');
+        break;
+      case 'view.toggle-snap': {
+        const next = !state.snapEnabled;
+        state.setSnapEnabled(next);
+        close();
+        showToast(`网格吸附已${next ? '开启' : '关闭'}`, 'info');
+        break;
       }
-      default:
-        // 兜底：将来新增 action 时至少不会静默无反应
-        showToast(`执行「${label}」`, 'info');
+      case 'scenario.presets':
+        close();
+        state.openPresetDialog();
+        break;
+      case 'scenario.new':
+        close();
+        state.clearScenario();
+        break;
+      case 'scenario.import':
+        close();
+        void (async () => {
+          const text = await pickScenarioJsonFile();
+          if (text === null) return;
+          const error = state.importJson(text);
+          if (error) showToast(`导入失败：\n${error}`, 'error');
+        })();
+        break;
+      case 'scenario.export':
+        close();
+        downloadScenarioJson(state.exportJson(), state.scenario.id || 'toposmith');
+        showToast('已导出场景 JSON。', 'info');
+        break;
+      case 'edit.undo':
+        close();
+        state.undo();
+        break;
+      case 'edit.redo':
+        close();
+        state.redo();
+        break;
+      case 'edit.select-all': {
+        const ids = state.world.ordered.map((device) => device.id);
+        close();
+        state.selectManyDevices(ids);
+        showToast(`已全选 ${ids.length} 台设备`, ids.length > 0 ? 'info' : 'warn');
+        break;
+      }
+      case 'edit.delete-selection':
+        close();
+        if (selectionCount(state.selection) === 0) {
+          showToast('没有选中的设备或线缆。', 'warn');
+        } else {
+          state.deleteSelection();
+        }
+        break;
+      case 'diag.run':
+        close();
+        state.runDiag(action.kind);
+        if (useApp.getState().diag.result) showToast(`已运行：${label}`, 'info');
+        break;
+      case 'diag.clear-cache':
+        close();
+        state.clearDnsCache();
+        break;
+      case 'layout.reset':
+        close();
+        state.resetLayout();
+        showToast('已重置侧栏布局', 'info');
+        break;
+      case 'layout.tab':
+        close();
+        state.setActiveTab(action.cardId);
+        showToast(`已切换到：${label.replace(/^面板：/, '')}`, 'info');
         break;
     }
   };
@@ -111,12 +193,7 @@ export function CommandPalette() {
       runAction(command.action, command.label);
       return;
     }
-    showToast(
-      command.wired
-        ? `执行「${command.label}」`
-        : `「${command.label}」尚未接入：当前版本只提供命令面板的界面`,
-      'info',
-    );
+    showToast(`「${command.label}」没有可执行的动作`, 'warn');
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -141,7 +218,6 @@ export function CommandPalette() {
     }
   };
 
-  const pending = unwiredCount();
   let cursor = -1;
 
   return (
@@ -207,11 +283,7 @@ export function CommandPalette() {
                       }`}
                     >
                       <span className="min-w-0 flex-1 truncate">{command.label}</span>
-                      {command.wired ? null : (
-                        <span className="shrink-0 rounded bg-slate-800 px-1 py-0.5 text-[9px] text-slate-500">
-                          未接入
-                        </span>
-                      )}
+                      {/* 所有命令都已接入，不再显示「未接入」占位徽标 */}
                       {command.shortcut && (
                         <span className="flex shrink-0 items-center gap-0.5">
                           {command.shortcut.map((key) => (
@@ -228,12 +300,8 @@ export function CommandPalette() {
         </div>
 
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-800 px-3 py-1.5 text-[10px] text-slate-500">
-          <span>
-            {pending === 0
-              ? '↑↓ 选择 · Enter 执行 · Esc 关闭'
-              : `外观命令已接入；其余 ${pending} 条命令尚未接入，点按不会执行操作`}
-          </span>
-          <span className="shrink-0">↑↓ 选择 · Enter 执行 · Esc 关闭</span>
+          <span>↑↓ 选择 · Enter 执行 · Esc 关闭</span>
+          <span className="shrink-0">{flat.length} 条命令</span>
         </footer>
       </div>
     </div>

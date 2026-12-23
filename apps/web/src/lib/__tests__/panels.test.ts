@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CARD_IDS,
+  DEFAULT_ACTIVE_RIGHT,
   DEFAULT_ACTIVE_LEFT,
   DEFAULT_LEFT_W,
   DEFAULT_RIGHT_W,
@@ -23,6 +24,7 @@ import {
   SIDEBAR_MIN_W,
   clampSidebarWidth,
   defaultLayout,
+  horizontalInsertionIndex,
   insertionIndex,
   moveCardIds,
   normalizeLayout,
@@ -63,23 +65,47 @@ describe('卡片顺序调整', () => {
     expect(insertionIndex(400, boxes)).toBe(3);
     expect(insertionIndex(50, [])).toBe(0);
   });
+
+  it('横向页签条的插入位按 X 中线判断：首签左侧是 0，末签右侧是 n', () => {
+    const boxes = [
+      { left: 0, width: 80 },
+      { left: 80, width: 80 },
+      { left: 160, width: 80 },
+    ];
+    expect(horizontalInsertionIndex(-10, boxes)).toBe(0);
+    expect(horizontalInsertionIndex(39, boxes)).toBe(0);
+    expect(horizontalInsertionIndex(41, boxes)).toBe(1);
+    // 正好落在中线上不算越过（与纵向版本一致）
+    expect(horizontalInsertionIndex(120, boxes)).toBe(1);
+    expect(horizontalInsertionIndex(121, boxes)).toBe(2);
+    expect(horizontalInsertionIndex(240, boxes)).toBe(3);
+    expect(horizontalInsertionIndex(50, [])).toBe(0);
+  });
 });
 
 describe('侧栏宽度夹取', () => {
   it('低于下限 / 高于上限都被夹住', () => {
-    expect(clampSidebarWidth(10, { windowPx: 1920, oppositePx: 380 })).toBe(SIDEBAR_MIN_W);
-    expect(clampSidebarWidth(9999, { windowPx: 1920, oppositePx: 380 })).toBe(SIDEBAR_MAX_W);
-    expect(clampSidebarWidth(300, { windowPx: 1920, oppositePx: 380 })).toBe(300);
+    expect(clampSidebarWidth(10, { windowPx: 1920, oppositePx: 560 })).toBe(SIDEBAR_MIN_W);
+    expect(clampSidebarWidth(9999, { windowPx: 1920, oppositePx: 560 })).toBe(SIDEBAR_MAX_W);
+    expect(clampSidebarWidth(300, { windowPx: 1920, oppositePx: 560 })).toBe(300);
   });
 
   it('窗口变窄时，上限跟着收，画布保住下限', () => {
-    // 1280 宽、另一侧 380 → 可用 = 1280 - 380 - 360 = 540
-    const max = sidebarMaxWidth({ windowPx: 1280, oppositePx: 380 });
-    expect(max).toBe(1280 - 380 - MIN_CANVAS_W);
-    expect(clampSidebarWidth(520, { windowPx: 1280, oppositePx: 380 })).toBe(520);
-    expect(clampSidebarWidth(600, { windowPx: 1280, oppositePx: 380 })).toBe(max);
+    // 1280 宽、另一侧 560 → 可用 = 1280 - 560 - 360 = 360
+    const max = sidebarMaxWidth({ windowPx: 1280, oppositePx: 560 });
+    expect(max).toBe(1280 - 560 - MIN_CANVAS_W);
+    expect(clampSidebarWidth(300, { windowPx: 1280, oppositePx: 560 })).toBe(300);
+    expect(clampSidebarWidth(600, { windowPx: 1280, oppositePx: 560 })).toBe(max);
     // 极窄窗口：合法区间为空时退化为下限（宁可挤画布，也不能让侧栏消失）
     expect(clampSidebarWidth(400, { windowPx: 500, oppositePx: 380 })).toBe(SIDEBAR_MIN_W);
+  });
+
+  it('默认右宽 560 在宽窗口下成立，1024 窗口下按画布下限夹到 424', () => {
+    expect(DEFAULT_RIGHT_W).toBe(SIDEBAR_MAX_W);
+    expect(clampSidebarWidth(DEFAULT_RIGHT_W, { windowPx: 1600, oppositePx: 240 })).toBe(560);
+    // 1024 - 左栏 240 - 画布下限 360 = 424
+    expect(clampSidebarWidth(DEFAULT_RIGHT_W, { windowPx: 1024, oppositePx: 240 })).toBe(424);
+    expect(sidebarMaxWidth({ windowPx: 1024, oppositePx: 240 })).toBe(424);
   });
 
   it('窗口宽度未知（服务端 / 单测环境）时只做固定上下限夹取', () => {
@@ -114,15 +140,18 @@ describe('上下两块的高度比例（FR-60 的推广）', () => {
 });
 
 describe('布局读写与容错', () => {
-  it('默认布局：页面按登记表归位，左栏默认停在设备目录，右栏两块都不折叠', () => {
+  it('默认布局：页面按登记表归位，左栏停在设备目录、右栏停在检查器，宽度 240 / 560', () => {
     const layout = defaultLayout();
     expect(layout.left).toEqual(['palette', 'tree']);
     expect(layout.right).toEqual(['inspector', 'diagnostics', 'diff', 'exam']);
     expect(layout.activeLeft).toBe('palette');
+    expect(layout.activeRight).toBe(DEFAULT_ACTIVE_RIGHT);
+    expect(layout.activeRight).toBe('inspector');
     // 「场景对比」是低频工具，默认收起（见 panels.ts 的 DEFAULT_COLLAPSED）
     expect(layout.collapsed).toEqual({ diff: true, exam: true });
     expect(layout.leftWidth).toBe(DEFAULT_LEFT_W);
     expect(layout.rightWidth).toBe(DEFAULT_RIGHT_W);
+    expect(layout.rightWidth).toBe(560);
     expect(layout.weights).toEqual(DEFAULT_RIGHT_WEIGHTS);
     expect([...layout.left, ...layout.right].sort()).toEqual([...CARD_IDS].sort());
     expect(layout.left).toContain('tree');
@@ -144,6 +173,8 @@ describe('布局读写与容错', () => {
     // 存档给了 collapsed（哪怕没提 diff），就以存档为准：不再合并默认折叠
     expect(layout.collapsed).toEqual({ tree: true });
     expect(layout.activeLeft).toBe('tree');
+    // 坏存档没给 activeRight → 迁移到默认的检查器
+    expect(layout.activeRight).toBe('inspector');
     // 非法权重被忽略、合法权重保留
     expect(layout.weights['inspector']).toBe(3);
     expect(layout.weights['diagnostics']).toBe(DEFAULT_RIGHT_WEIGHTS['diagnostics']);
@@ -175,6 +206,40 @@ describe('布局读写与容错', () => {
     expect(normalizeLayout({ left: ['palette', 'tree'], activeLeft: 'tree' }).activeLeft).toBe('tree');
   });
 
+  it('右侧页签的选中项：缺 activeRight 的旧存档迁到检查器，检查器不在右栏时退到第一页', () => {
+    // 旧存档（页签化之前没有 activeRight）→ 默认检查器
+    expect(
+      normalizeLayout({ left: ['palette', 'tree'], right: ['inspector', 'diagnostics', 'diff', 'exam'] })
+        .activeRight,
+    ).toBe('inspector');
+    // 旧存档里检查器已经被搬到左栏 → 右栏第一页（诊断）
+    expect(normalizeLayout({ left: ['palette', 'inspector'], right: ['diagnostics', 'tree'] }).activeRight).toBe(
+      'diagnostics',
+    );
+    // 指向左栏页面 / 未知页面 → 回到默认检查器
+    expect(
+      normalizeLayout({
+        left: ['palette', 'tree'],
+        right: ['diagnostics', 'diff', 'inspector', 'exam'],
+        activeRight: 'palette',
+      }).activeRight,
+    ).toBe('inspector');
+    expect(
+      normalizeLayout({ left: ['palette', 'tree'], right: ['inspector', 'diagnostics', 'diff', 'exam'], activeRight: 'nope' })
+        .activeRight,
+    ).toBe('inspector');
+    // 合法选中项原样保留
+    expect(
+      normalizeLayout({ left: ['palette', 'tree'], right: ['inspector', 'diagnostics', 'diff', 'exam'], activeRight: 'exam' })
+        .activeRight,
+    ).toBe('exam');
+    // 右栏被搬空 → 空串（渲染为空，不硬塞一个不在右栏的页面）
+    expect(
+      normalizeLayout({ left: ['palette', 'tree', 'inspector', 'diagnostics', 'diff', 'exam'], right: [] })
+        .activeRight,
+    ).toBe('');
+  });
+
   it('跨栏移动过的页面不会被"补回默认那一侧"', () => {
     // 用户把检查器拖到了左栏：它必须留在左栏，而不是因为"默认在右侧"被补回去
     const layout = normalizeLayout({ left: ['inspector', 'palette'], right: ['tree'] });
@@ -194,4 +259,3 @@ describe('布局读写与容错', () => {
     expect(LEGACY_SPLIT_KEY).toBe('toposmith.ui.sidebarSplit');
   });
 });
-

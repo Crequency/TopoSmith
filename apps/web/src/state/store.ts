@@ -46,10 +46,12 @@ export interface DiffResult {
   impact: ReachabilityImpact;
 }
 import {
+  DEFAULT_ACTIVE_RIGHT,
   LAYOUT_STORAGE_KEY,
   LEGACY_SPLIT_KEY,
   clampSidebarWidth,
   defaultLayout,
+  fallbackActiveTab,
   moveCardIds,
   normalizeLayout,
   type SidebarSide,
@@ -299,6 +301,8 @@ interface AppState {
   settings: UserSettings;
   /** 设置弹窗是否打开 */
   settingsOpen: boolean;
+  /** 预置场景弹窗是否打开（工具栏与命令面板共用） */
+  presetOpen: boolean;
 
   /* 视图与选择 */
   select: (selection: Selection) => void;
@@ -322,6 +326,8 @@ interface AppState {
   resetSettings: () => void;
   openSettings: () => void;
   closeSettings: () => void;
+  openPresetDialog: () => void;
+  closePresetDialog: () => void;
   /* 命令菜单（FR-71） */
   openPalette: () => void;
   closePalette: () => void;
@@ -365,9 +371,10 @@ interface AppState {
    */
   setBonded: (cableId: string, bonded: boolean) => void;
   /**
-   * 切换左侧栏的当前页面（点页签）。
+   * 切换当前页签（左、右两侧都走这里）：页面在左栏就更新 `activeLeft`，
+   * 在右栏就更新 `activeRight`。
    *
-   * 只接受左栏里真实存在的页面：页签会被拖到右侧栏去，落盘的选中项可能指着
+   * 只接受某一侧真实存在的页面：页签会被拖到另一侧，落盘的选中项可能指着
    * 一个已经搬走的页面（那种情况下保持原选中，渲染时会兜底挑第一页）。
    */
   setActiveTab: (cardId: string) => void;
@@ -713,6 +720,7 @@ export const useApp = create<AppState>((set, get) => {
     linkDraft: null,
     settings: loadStoredSettings(),
     settingsOpen: false,
+    presetOpen: false,
     cableDefaults: { type: 'cat6', lengthM: DEFAULT_LENGTH.cat6 },
     diag: initialDiag(initialWorld),
     batch: initialBatch(initialWorld),
@@ -736,8 +744,13 @@ export const useApp = create<AppState>((set, get) => {
 
     setActiveTab: (cardId) => {
       const current = get().uiLayout;
-      if (!current.left.includes(cardId) || current.activeLeft === cardId) return;
-      const next: UiLayout = { ...current, activeLeft: cardId };
+      let next: UiLayout | null = null;
+      if (current.left.includes(cardId)) {
+        if (current.activeLeft !== cardId) next = { ...current, activeLeft: cardId };
+      } else if (current.right.includes(cardId)) {
+        if (current.activeRight !== cardId) next = { ...current, activeRight: cardId };
+      }
+      if (!next) return;
       layoutState = next;
       persistLayout(next);
       set({ uiLayout: next });
@@ -766,12 +779,23 @@ export const useApp = create<AppState>((set, get) => {
       // 插入位按"移走自己之后"的列表算：同一列表里往下拖不会差一格（见 lib/panels）
       const inserted = moveCardIds(targetList, cardId, index);
       const left = side === 'left' ? inserted : current.left.filter((id) => id !== cardId);
+      const right = side === 'right' ? inserted : current.right.filter((id) => id !== cardId);
+      const wasActiveLeft = current.activeLeft === cardId;
+      const wasActiveRight = current.activeRight === cardId;
+      // 被搬走 / 换位后，选中项必须还落在各自的列表里；落空时右栏优先回到默认的检查器
+      let activeLeft = left.includes(current.activeLeft) ? current.activeLeft : (left[0] ?? '');
+      let activeRight = right.includes(current.activeRight)
+        ? current.activeRight
+        : fallbackActiveTab(right, DEFAULT_ACTIVE_RIGHT);
+      // 把当前选中的页面搬到另一侧：它在新一侧继续选中（"选中跟着页面走"）
+      if (side === 'right' && wasActiveLeft) activeRight = cardId;
+      if (side === 'left' && wasActiveRight) activeLeft = cardId;
       const next: UiLayout = {
         ...current,
         left,
-        right: side === 'right' ? inserted : current.right.filter((id) => id !== cardId),
-        // 选中的页签被搬走 / 被换位后要重新落定，不能指着不在左栏的页面
-        activeLeft: left.includes(current.activeLeft) ? current.activeLeft : (left[0] ?? ''),
+        right,
+        activeLeft,
+        activeRight,
       };
       layoutState = next;
       persistLayout(next);
@@ -932,6 +956,8 @@ export const useApp = create<AppState>((set, get) => {
 
     openSettings: () => set({ settingsOpen: true }),
     closeSettings: () => set({ settingsOpen: false }),
+    openPresetDialog: () => set({ presetOpen: true }),
+    closePresetDialog: () => set({ presetOpen: false }),
 
     /* ── 连线 ── */
     setLinkMode: (on) => set({ linkMode: on, linkDraft: null }),
