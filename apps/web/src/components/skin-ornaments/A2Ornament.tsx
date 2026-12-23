@@ -18,15 +18,15 @@ export function A2Ornament(): ReactNode {
     <>
       {/* 左上：瑞士网格图版标签（反相墨块；A2 浅色 = 黑底白字，深色 = 纸白底黑字） */}
       <div
-        className={`pointer-events-none absolute top-4 left-4 hidden max-w-[min(380px,calc(100%_-_17rem))] items-stretch bg-slate-100 text-slate-950 ${
+        className={`pointer-events-none absolute top-4 left-4 hidden max-w-[min(380px,calc(100%_-_17rem))] items-stretch bg-surface-100 text-ink-950 ${
           linkMode ? '' : 'xl:flex'
         }`}
       >
         <span className="flex shrink-0 items-center gap-1.5 py-1 pl-2 pr-2 font-mono text-[10px] leading-none font-bold tracking-[0.12em]">
-          <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 bg-rose-500" />
+          <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 bg-danger-500" />
           FIG. 01
         </span>
-        <span className="flex min-w-0 flex-1 items-center gap-2 border-l border-slate-950/25 py-1 pr-2 pl-2.5">
+        <span className="flex min-w-0 flex-1 items-center gap-2 border-l border-line-950/25 py-1 pr-2 pl-2.5">
           <span className="min-w-0 truncate text-[11px] leading-none font-semibold tracking-[0.01em]">
             {scenarioName}
           </span>
@@ -39,7 +39,7 @@ export function A2Ornament(): ReactNode {
       {/* 左下：巨型图版号（低对比；bottom-14 让开最低 44px 的流向控制条） */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-14 left-4 hidden font-sans text-[200px] leading-none font-bold tracking-[-0.06em] text-slate-500 opacity-[0.13] select-none lg:block xl:text-[220px]"
+        className="pointer-events-none absolute bottom-14 left-4 hidden font-sans text-[200px] leading-none font-bold tracking-[-0.06em] text-ink-500 opacity-[0.13] select-none lg:block xl:text-[220px]"
       >
         01
       </div>

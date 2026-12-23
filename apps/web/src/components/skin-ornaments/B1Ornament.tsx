@@ -41,51 +41,51 @@ export function B1Ornament(): ReactNode {
         <span
           key={position}
           aria-hidden="true"
-          className={`pointer-events-none absolute h-[5px] w-[5px] rounded-full border border-slate-600/70 bg-slate-800/70 shadow-[inset_0_0_0_1px_var(--skin-slate-950)] ${position}`}
+          className={`pointer-events-none absolute h-[5px] w-[5px] rounded-full border border-line-600/70 bg-surface-800/70 shadow-[inset_0_0_0_1px_var(--skin-slate-950)] ${position}`}
         />
       ))}
 
       {/*
-       * 读数窗。主画布在 <1152px 视口只剩 ~520px 以下（左栏 246 + 右栏 386），
-       * 258px 的窗会贴上右上角图例，因此更窄时整体隐藏。
+       * 读数窗。右栏默认宽度为 560px：视口 <1500px 时画布不足 ~700px，
+       * 居中的 258px 读数窗会贴上右上角图例，因此更窄时整体隐藏（扫描线与螺丝保留）。
        * 连线模式的提示条在 left-3 top-3（高约 32px），此时窗下移到 top-[52px]。
        */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute left-1/2 hidden w-[258px] -translate-x-1/2 min-[1152px]:block ${
+        className={`pointer-events-none absolute left-1/2 hidden w-[258px] -translate-x-1/2 min-[1500px]:block ${
           linkMode ? 'top-[52px]' : 'top-3'
         }`}
       >
         {/* 四角括号（bezel） */}
-        <span className="absolute -left-[3px] -top-[3px] h-[9px] w-[9px] border-l-2 border-t-2 border-emerald-500/70" />
-        <span className="absolute -right-[3px] -top-[3px] h-[9px] w-[9px] border-r-2 border-t-2 border-emerald-500/70" />
-        <span className="absolute -bottom-[3px] -left-[3px] h-[9px] w-[9px] border-b-2 border-l-2 border-emerald-500/70" />
-        <span className="absolute -bottom-[3px] -right-[3px] h-[9px] w-[9px] border-b-2 border-r-2 border-emerald-500/70" />
+        <span className="absolute -left-[3px] -top-[3px] h-[9px] w-[9px] border-l-2 border-t-2 border-success-500/70" />
+        <span className="absolute -right-[3px] -top-[3px] h-[9px] w-[9px] border-r-2 border-t-2 border-success-500/70" />
+        <span className="absolute -bottom-[3px] -left-[3px] h-[9px] w-[9px] border-b-2 border-l-2 border-success-500/70" />
+        <span className="absolute -bottom-[3px] -right-[3px] h-[9px] w-[9px] border-b-2 border-r-2 border-success-500/70" />
 
-        <div className="overflow-hidden rounded-[3px] border border-slate-700 bg-slate-900/90 shadow-lg">
+        <div className="overflow-hidden rounded-[3px] border border-line-700 bg-surface-900/90 shadow-lg">
           {/* 表头：通道 / 链路 + 触发方式 */}
-          <div className="flex items-center justify-between gap-2 border-b border-slate-700/80 px-2.5 py-[5px]">
+          <div className="flex items-center justify-between gap-2 border-b border-line-700/80 px-2.5 py-[5px]">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-emerald-400 shadow-[0_0_5px_var(--skin-emerald-500)]" />
-              <span className="truncate font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-300">
-                CH 01 <span className="text-emerald-300/60">·</span> LINK
+              <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-success-400 shadow-[0_0_5px_var(--skin-emerald-500)]" />
+              <span className="truncate font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-success-300">
+                CH 01 <span className="text-success-300/60">·</span> LINK
               </span>
             </div>
-            <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-emerald-300/80">
+            <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-success-300/80">
               TRIG AUTO
             </span>
           </div>
 
           {/* 波形窗：网格 + 点线参考迹 + 主迹 + 触发标记（装饰，不表达数据） */}
           <div className="px-2.5 pt-1.5">
-            <div className="flex items-center justify-between font-mono text-[9px] tracking-[0.08em] text-emerald-300/70">
+            <div className="flex items-center justify-between font-mono text-[9px] tracking-[0.08em] text-success-300/70">
               <span>CH1 500mV</span>
               <span>2.5ms</span>
             </div>
             <svg
               viewBox="0 0 236 44"
               preserveAspectRatio="none"
-              className="mt-1 block h-[44px] w-full text-emerald-300"
+              className="mt-1 block h-[44px] w-full text-success-300"
               fill="none"
               aria-hidden="true"
             >
@@ -108,19 +108,19 @@ export function B1Ornament(): ReactNode {
                 strokeLinecap="round"
               />
               {/* 触发点标记（琥珀，与 TRIG AUTO 呼应） */}
-              <path d="M63 0 L66 4.2 L60 4.2 Z" className="text-amber-400" fill="currentColor" />
+              <path d="M63 0 L66 4.2 L60 4.2 Z" className="text-warning-400" fill="currentColor" />
             </svg>
           </div>
 
           {/* 读数：真实节点 / 链路数 + 当前缩放 */}
-          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-slate-700/80 px-2.5 py-[5px] font-mono text-[9px] tracking-[0.06em] text-emerald-300/80">
+          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line-700/80 px-2.5 py-[5px] font-mono text-[9px] tracking-[0.06em] text-success-300/80">
             <span className="whitespace-nowrap">
-              NODES <span className="font-semibold text-emerald-300">{nodes}</span>
-              <span className="mx-1 text-emerald-300/50">·</span>
-              LINKS <span className="font-semibold text-emerald-300">{links}</span>
+              NODES <span className="font-semibold text-success-300">{nodes}</span>
+              <span className="mx-1 text-success-300/50">·</span>
+              LINKS <span className="font-semibold text-success-300">{links}</span>
             </span>
             <span className="whitespace-nowrap">
-              ZOOM <span className="font-semibold text-emerald-300">{zoomPct}%</span>
+              ZOOM <span className="font-semibold text-success-300">{zoomPct}%</span>
             </span>
           </div>
 

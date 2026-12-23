@@ -5,18 +5,19 @@
  * 全局基线。
  *
  * 项目约定（用户指定）：样式一律写在 className 上，不新增语义化 CSS 类。
- * 这里只保留无法用 Tailwind 类表达的基线规则，以及字体族声明。
+ * 这里只保留无法用 Tailwind 类表达的基线规则（滚动条、空格平移光标），以及字体族声明。
  *
- * Skin 系统（2026-12）：唯一的例外是 `skins.css` —— 那里只声明 CSS 自定义属性
- * （12 套设计令牌），不写任何选择器样式；组件仍然只用 Tailwind 类。@theme inline
- * 把现有色阶 / 圆角 / 阴影 / 模糊 / 字体映射到 --skin-*，于是所有既有类名随皮肤变化，
- * 不需要给 JSX 加分支。
+ * Skin 系统（2026-12）：`skins.css` 只声明 --skin-* 自定义属性（12 套设计令牌），
+ * 不写选择器样式；组件只用 Tailwind 类。@theme inline 把 --skin-* 映射为语义色族
+ * （surface / ink / line / primary / success / warning / danger / on-emphasis）与旧色阶
+ * 兼容层，于是所有类名随皮肤变化，不需要给 JSX 加分支（M4 起组件只用语义类，见 D-75）。
  */
 
 /*
- * 兼容层：现有界面里 43 个颜色色阶、圆角、阴影、模糊、字体全部映射到 --skin-*。
+ * 语义层 + 兼容层：43 个颜色色阶、圆角、阴影、模糊、字体全部映射到 --skin-*。
  * 每个皮肤块（:root[data-skin][data-mode]）只覆盖 --skin-* 的值；:root 里有 A1 浅色兜底。
- * 保持这里与 skins.css 的 token 清单同步（scripts/check-skins.mjs 会校验完整性）。
+ * 组件使用语义色族（surface / ink / line / primary / success / warning / danger / on-emphasis）；
+ * 旧色阶名只保留给兼容与历史文档（`scripts/check-semantic.mjs` 禁止组件重新使用它们）。
  */
 @theme inline {
   --color-slate-100: var(--skin-slate-100);

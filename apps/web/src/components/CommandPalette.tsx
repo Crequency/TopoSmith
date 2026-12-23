@@ -32,7 +32,7 @@ const mod = isMac ? '⌘' : 'Ctrl';
 
 function Kbd({ children }: { children: string }) {
   return (
-    <kbd className="inline-flex min-w-[1.5rem] items-center justify-center rounded border border-slate-600 border-b-2 border-b-slate-500 bg-slate-800 px-1 py-0.5 font-mono text-[10px] font-semibold text-slate-300">
+    <kbd className="inline-flex min-w-[1.5rem] items-center justify-center rounded border border-line-600 border-b-2 border-b-line-500 bg-surface-800 px-1 py-0.5 font-mono text-[10px] font-semibold text-ink-300">
       {children}
     </kbd>
   );
@@ -222,7 +222,7 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 px-4 pt-[10vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-surface-950/60 px-4 pt-[10vh] backdrop-blur-sm"
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) close();
       }}
@@ -231,12 +231,12 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="命令菜单"
-        className="flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-slate-700 bg-slate-900 shadow-2xl"
+        className="flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-line-700 bg-surface-900 shadow-2xl"
         onKeyDown={onKeyDown}
       >
-        <div className="flex shrink-0 items-center gap-2 border-b border-slate-800 px-3 py-2.5">
-          <Icon node={uiIcon('search')} size={14} className="shrink-0 text-slate-500" />
-          <span aria-hidden className="shrink-0 font-mono text-xs text-sky-400">
+        <div className="flex shrink-0 items-center gap-2 border-b border-line-800 px-3 py-2.5">
+          <Icon node={uiIcon('search')} size={14} className="shrink-0 text-ink-500" />
+          <span aria-hidden className="shrink-0 font-mono text-xs text-primary-400">
             &gt;
           </span>
           <input
@@ -246,7 +246,7 @@ export function CommandPalette() {
             aria-label="命令搜索"
             placeholder="输入命令名称…"
             onChange={(event) => setQuery(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-500"
+            className="min-w-0 flex-1 bg-transparent text-xs text-ink-100 outline-none placeholder:text-ink-500"
           />
           <span className="flex shrink-0 items-center gap-1" title="再按一次可关闭">
             <Kbd>{mod}</Kbd>
@@ -257,13 +257,13 @@ export function CommandPalette() {
 
         <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-1">
           {flat.length === 0 ? (
-            <p className="px-3 py-6 text-center text-[11px] text-slate-500">
+            <p className="px-3 py-6 text-center text-[11px] text-ink-500">
               没有匹配「{query.trim()}」的命令
             </p>
           ) : (
             sections.map((section) => (
               <section key={section.group} className="flex flex-col py-0.5">
-                <h3 className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                <h3 className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-500">
                   {section.group}
                 </h3>
                 {section.commands.map((command) => {
@@ -279,7 +279,7 @@ export function CommandPalette() {
                       onMouseMove={() => setActive(index)}
                       onClick={() => activate(command)}
                       className={`flex items-center gap-2 px-3 py-1.5 text-left text-[11px] transition ${
-                        isActive ? 'bg-sky-500/20 text-slate-100' : 'text-slate-300 hover:bg-slate-800/60'
+                        isActive ? 'bg-primary-500/20 text-ink-100' : 'text-ink-300 hover:bg-surface-800/60'
                       }`}
                     >
                       <span className="min-w-0 flex-1 truncate">{command.label}</span>
@@ -299,7 +299,7 @@ export function CommandPalette() {
           )}
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-800 px-3 py-1.5 text-[10px] text-slate-500">
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-line-800 px-3 py-1.5 text-[10px] text-ink-500">
           <span>↑↓ 选择 · Enter 执行 · Esc 关闭</span>
           <span className="shrink-0">{flat.length} 条命令</span>
         </footer>

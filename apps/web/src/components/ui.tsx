@@ -14,15 +14,15 @@ export function Field({
 }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium text-slate-400">{label}</span>
+      <span className="text-[11px] font-medium text-ink-400">{label}</span>
       {children}
-      {hint && <span className="text-[10px] leading-snug text-slate-500">{hint}</span>}
+      {hint && <span className="text-[10px] leading-snug text-ink-500">{hint}</span>}
     </label>
   );
 }
 
 const inputClass =
-  'w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-slate-100 outline-none transition focus:border-sky-500 disabled:opacity-50';
+  'w-full rounded-md border border-line-700 bg-surface-950 px-2 py-1.5 text-xs text-ink-100 outline-none transition focus:border-primary-500 disabled:opacity-50';
 
 export function TextInput({
   value,
@@ -156,14 +156,14 @@ export function Checkbox({
 }) {
   return (
     <label
-      className={`flex items-center gap-2 text-xs text-slate-300 ${
+      className={`flex items-center gap-2 text-xs text-ink-300 ${
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
       }`}
       title={title}
     >
       <input
         type="checkbox"
-        className="size-3.5 accent-sky-500"
+        className="size-3.5 accent-primary-500"
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
@@ -176,10 +176,10 @@ export function Checkbox({
 type ButtonVariant = 'primary' | 'default' | 'danger' | 'ghost';
 
 const BUTTON_CLASS: Record<ButtonVariant, string> = {
-  primary: 'bg-sky-600 text-white hover:bg-sky-500 border-sky-500',
-  default: 'bg-slate-800 text-slate-100 hover:bg-slate-700 border-slate-700',
-  danger: 'bg-rose-600/90 text-white hover:bg-rose-500 border-rose-500',
-  ghost: 'bg-transparent text-slate-300 hover:bg-slate-800 border-transparent',
+  primary: 'bg-primary-600 text-on-emphasis hover:bg-primary-500 border-primary-500',
+  default: 'bg-surface-800 text-ink-100 hover:bg-surface-700 border-line-700',
+  danger: 'bg-danger-600/90 text-on-emphasis hover:bg-danger-500 border-danger-500',
+  ghost: 'bg-transparent text-ink-300 hover:bg-surface-800 border-transparent',
 };
 
 export function Button({
@@ -206,7 +206,7 @@ export function Button({
       // whitespace-nowrap：工具栏是 flex-wrap 的，按钮允许收缩时中文标签会被折成两行
       // （"连线"曾因此变成上下两个字）—— 按钮的标签是原子内容，不该换行
       className={`whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
-        active ? 'border-amber-400 bg-amber-500/20 text-amber-200' : BUTTON_CLASS[variant]
+        active ? 'border-warning-400 bg-warning-500/20 text-warning-200' : BUTTON_CLASS[variant]
       }`}
     >
       {children}
@@ -225,8 +225,8 @@ export function Panel({
 }) {
   return (
     <section className="flex min-h-0 flex-col">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/80 px-3 py-2">
-        <h2 className="text-xs font-semibold tracking-wide text-slate-300">{title}</h2>
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line-800 bg-surface-900/80 px-3 py-2">
+        <h2 className="text-xs font-semibold tracking-wide text-ink-300">{title}</h2>
         <div className="flex items-center gap-1.5">{actions}</div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>

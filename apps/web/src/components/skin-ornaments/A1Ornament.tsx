@@ -34,7 +34,7 @@ function RowMark({ n }: { n: 1 | 2 | 3 }): ReactNode {
   return (
     <span
       aria-hidden="true"
-      className="flex h-[11px] w-[11px] shrink-0 items-center justify-center rounded-full bg-rose-500 font-mono text-[7px] leading-none text-white"
+      className="flex h-[11px] w-[11px] shrink-0 items-center justify-center rounded-full bg-danger-500 font-mono text-[7px] leading-none text-on-emphasis"
     >
       {n}
     </span>
@@ -45,13 +45,13 @@ function RowMark({ n }: { n: 1 | 2 | 3 }): ReactNode {
 function SheetFrame(): ReactNode {
   return (
     <>
-      <div className="pointer-events-none absolute inset-[7px] border border-slate-300/40" />
-      <div className="pointer-events-none absolute inset-[11px] border border-slate-300/20" />
+      <div className="pointer-events-none absolute inset-[7px] border border-line-300/40" />
+      <div className="pointer-events-none absolute inset-[11px] border border-line-300/20" />
       {CORNER_MARKS.map((position) => (
         <span
           key={position}
           aria-hidden="true"
-          className={`pointer-events-none absolute h-[6px] w-[6px] border-rose-500/75 ${position}`}
+          className={`pointer-events-none absolute h-[6px] w-[6px] border-danger-500/75 ${position}`}
         />
       ))}
     </>
@@ -63,13 +63,13 @@ function TopRuler(): ReactNode {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute top-[11px] left-[11px] hidden h-[19px] overflow-hidden border-b border-r border-slate-300/45 bg-no-repeat font-mono text-[8px] leading-none text-slate-500/70 lg:block [background-image:repeating-linear-gradient(to_right,currentColor_0_1px,transparent_1px_10px),repeating-linear-gradient(to_right,currentColor_0_1px,transparent_1px_50px)] [background-position:0_100%,0_100%] [background-size:100%_5px,100%_9px]"
+      className="pointer-events-none absolute top-[11px] left-[11px] hidden h-[19px] overflow-hidden border-b border-r border-line-300/45 bg-no-repeat font-mono text-[8px] leading-none text-ink-500/70 lg:block [background-image:repeating-linear-gradient(to_right,currentColor_0_1px,transparent_1px_10px),repeating-linear-gradient(to_right,currentColor_0_1px,transparent_1px_50px)] [background-position:0_100%,0_100%] [background-size:100%_5px,100%_9px]"
       style={{ right: TOP_RESERVE }}
     >
       {RULER_LABELS.map((label, index) => (
         <span
           key={label}
-          className="absolute top-[1px] text-slate-500 tabular-nums"
+          className="absolute top-[1px] text-ink-500 tabular-nums"
           style={{ left: index * 100 + 4 }}
         >
           {label}
@@ -84,13 +84,13 @@ function LeftRuler(): ReactNode {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute top-[30px] left-[11px] hidden w-[19px] overflow-hidden border-b border-r border-slate-300/45 bg-no-repeat font-mono text-[8px] leading-none text-slate-500/70 lg:block [background-image:repeating-linear-gradient(to_bottom,currentColor_0_1px,transparent_1px_10px),repeating-linear-gradient(to_bottom,currentColor_0_1px,transparent_1px_50px)] [background-position:100%_0,100%_0] [background-size:5px_100%,9px_100%]"
+      className="pointer-events-none absolute top-[30px] left-[11px] hidden w-[19px] overflow-hidden border-b border-r border-line-300/45 bg-no-repeat font-mono text-[8px] leading-none text-ink-500/70 lg:block [background-image:repeating-linear-gradient(to_bottom,currentColor_0_1px,transparent_1px_10px),repeating-linear-gradient(to_bottom,currentColor_0_1px,transparent_1px_50px)] [background-position:100%_0,100%_0] [background-size:5px_100%,9px_100%]"
       style={{ bottom: LEFT_RESERVE }}
     >
       {RULER_LABELS.map((label, index) => (
         <span
           key={label}
-          className="absolute left-[2px] text-slate-500 tabular-nums [writing-mode:vertical-rl]"
+          className="absolute left-[2px] text-ink-500 tabular-nums [writing-mode:vertical-rl]"
           style={{ top: index * 100 + 4 }}
         >
           {label}
@@ -106,46 +106,46 @@ function TitleBlock(): ReactNode {
   const zoomPercent = useApp((s) => Math.round(s.viewport.k * 100));
 
   return (
-    <div className="pointer-events-none absolute bottom-16 left-4 hidden w-[272px] flex-col border border-slate-700 border-t-2 border-t-sky-500 bg-slate-900/95 text-slate-200 2xl:w-[316px] xl:flex">
-      <div className="flex h-[19px] items-center gap-1.5 border-b border-slate-700/80 bg-slate-800/60 px-2">
-        <span aria-hidden="true" className="h-[5px] w-[5px] shrink-0 bg-rose-500" />
-        <span className="font-mono text-[8px] leading-none tracking-[0.14em] text-slate-300">
+    <div className="pointer-events-none absolute bottom-16 left-4 hidden w-[272px] flex-col border border-line-700 border-t-2 border-t-primary-500 bg-surface-900/95 text-ink-200 2xl:w-[316px] xl:flex">
+      <div className="flex h-[19px] items-center gap-1.5 border-b border-line-700/80 bg-surface-800/60 px-2">
+        <span aria-hidden="true" className="h-[5px] w-[5px] shrink-0 bg-danger-500" />
+        <span className="font-mono text-[8px] leading-none tracking-[0.14em] text-ink-300">
           A1 测绘图
         </span>
-        <span className="ml-auto font-mono text-[7px] leading-none tracking-[0.16em] text-slate-500">
+        <span className="ml-auto font-mono text-[7px] leading-none tracking-[0.16em] text-ink-500">
           SURVEY DRAFT
         </span>
       </div>
-      <div className="flex h-6 items-center gap-1.5 border-b border-slate-700/70 px-2">
+      <div className="flex h-6 items-center gap-1.5 border-b border-line-700/70 px-2">
         <RowMark n={1} />
-        <span className="w-7 shrink-0 font-mono text-[8px] leading-none tracking-[0.1em] text-slate-500">
+        <span className="w-7 shrink-0 font-mono text-[8px] leading-none tracking-[0.1em] text-ink-500">
           图名
         </span>
-        <span className="min-w-0 flex-1 truncate text-[10px] leading-none font-medium text-slate-100">
+        <span className="min-w-0 flex-1 truncate text-[10px] leading-none font-medium text-ink-100">
           {scenarioName}
         </span>
       </div>
-      <div className="flex h-6 items-center gap-1.5 border-b border-slate-700/70 px-2">
+      <div className="flex h-6 items-center gap-1.5 border-b border-line-700/70 px-2">
         <RowMark n={2} />
-        <span className="w-7 shrink-0 font-mono text-[8px] leading-none tracking-[0.1em] text-slate-500">
+        <span className="w-7 shrink-0 font-mono text-[8px] leading-none tracking-[0.1em] text-ink-500">
           图号
         </span>
-        <span className="font-mono text-[9px] leading-none tracking-[0.03em] text-sky-500">
+        <span className="font-mono text-[9px] leading-none tracking-[0.03em] text-primary-500">
           TS-A1-01
         </span>
-        <span className="ml-auto font-mono text-[8px] leading-none tracking-[0.1em] text-slate-500">
+        <span className="ml-auto font-mono text-[8px] leading-none tracking-[0.1em] text-ink-500">
           比例
         </span>
-        <span className="w-[34px] text-right font-mono text-[9px] leading-none text-rose-500 tabular-nums">
+        <span className="w-[34px] text-right font-mono text-[9px] leading-none text-danger-500 tabular-nums">
           {zoomPercent}%
         </span>
       </div>
       <div className="flex h-6 items-center gap-1.5 px-2">
         <RowMark n={3} />
-        <span className="w-7 shrink-0 font-mono text-[8px] leading-none tracking-[0.1em] text-slate-500">
+        <span className="w-7 shrink-0 font-mono text-[8px] leading-none tracking-[0.1em] text-ink-500">
           引擎
         </span>
-        <span className="min-w-0 flex-1 truncate text-[10px] leading-none text-slate-200">
+        <span className="min-w-0 flex-1 truncate text-[10px] leading-none text-ink-200">
           确定性引擎 · 证据链
         </span>
       </div>

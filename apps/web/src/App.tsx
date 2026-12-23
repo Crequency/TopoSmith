@@ -66,7 +66,7 @@ export default function App() {
 
   return (
     <div
-      className="flex h-full w-full flex-col overflow-hidden bg-slate-950 text-slate-100"
+      className="flex h-full w-full flex-col overflow-hidden bg-surface-950 text-ink-100"
       /*
        * 拦截浏览器原生右键菜单（FR-81）。
        *
@@ -97,9 +97,9 @@ export default function App() {
 
           {!hasStored && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-6 text-center">
-                <h2 className="text-sm font-semibold text-slate-200">画布是空的</h2>
-                <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-400">
+              <div className="rounded-xl border border-line-800 bg-surface-900/90 p-6 text-center">
+                <h2 className="text-sm font-semibold text-ink-200">画布是空的</h2>
+                <p className="mt-1 max-w-sm text-xs leading-relaxed text-ink-400">
                   从左侧设备目录拖入设备，用「连线」按钮连接端口；
                   或者直接加载预置的家庭网络场景看四类诊断怎么工作。
                 </p>
@@ -107,7 +107,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={resetScenario}
-                    className="rounded-md border border-sky-500 bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500"
+                    className="rounded-md border border-primary-500 bg-primary-600 px-3 py-1.5 text-xs font-medium text-on-emphasis hover:bg-primary-500"
                   >
                     加载预置场景
                   </button>

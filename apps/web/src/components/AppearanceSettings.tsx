@@ -53,7 +53,7 @@ function SkinPreview({ preview }: { preview: SkinPreview }): ReactNode {
   return (
     <span
       aria-hidden="true"
-      className="block overflow-hidden rounded-md border border-slate-800"
+      className="block overflow-hidden rounded-md border border-line-800"
     >
       <svg viewBox="0 0 160 100" className="block aspect-[16/10] h-auto w-full">
         {/* 页面底 + 左栏 */}
@@ -123,39 +123,39 @@ function SkinCard({
       tabIndex={tabIndex}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      className={`flex flex-col gap-2 rounded-lg border p-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 ${
+      className={`flex flex-col gap-2 rounded-lg border p-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-line-900 ${
         checked
-          ? 'border-sky-500 bg-sky-500/10 hover:border-sky-400'
-          : 'border-slate-800 bg-slate-950/40 hover:border-slate-600 hover:bg-slate-800/40'
+          ? 'border-primary-500 bg-primary-500/10 hover:border-primary-400'
+          : 'border-line-800 bg-surface-950/40 hover:border-line-600 hover:bg-surface-800/40'
       }`}
     >
       <SkinPreview preview={preview} />
       <span className="flex min-w-0 flex-col gap-1">
         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-          <span className="text-xs font-semibold text-slate-100">{meta.label}</span>
-          <span className="text-[10px] tracking-wide text-slate-500">{meta.labelEn}</span>
+          <span className="text-xs font-semibold text-ink-100">{meta.label}</span>
+          <span className="text-[10px] tracking-wide text-ink-500">{meta.labelEn}</span>
           <span
             className={`rounded border px-1 py-px text-[10px] leading-none ${
               meta.tag === '主推'
-                ? 'border-sky-500/60 bg-sky-500/10 text-sky-300'
-                : 'border-slate-700 bg-slate-800/60 text-slate-400'
+                ? 'border-primary-500/60 bg-primary-500/10 text-primary-300'
+                : 'border-line-700 bg-surface-800/60 text-ink-400'
             }`}
           >
             {meta.tag}
           </span>
           {checked && (
-            <span className="ml-auto inline-flex items-center gap-0.5 rounded bg-sky-500/20 px-1 py-px text-[10px] font-medium leading-none text-sky-200">
+            <span className="ml-auto inline-flex items-center gap-0.5 rounded bg-primary-500/20 px-1 py-px text-[10px] font-medium leading-none text-primary-200">
               <span aria-hidden="true">✓</span>
               已选
             </span>
           )}
         </span>
-        <span className="text-[10px] leading-snug text-slate-400">{meta.blurb}</span>
+        <span className="text-[10px] leading-snug text-ink-400">{meta.blurb}</span>
         <span className="flex items-center gap-1" aria-hidden="true">
           {meta.swatches.map((color) => (
             <span
               key={color}
-              className="h-3 w-3 rounded-sm border border-slate-700"
+              className="h-3 w-3 rounded-sm border border-line-700"
               style={{ backgroundColor: color }}
             />
           ))}
@@ -201,17 +201,17 @@ export function AppearanceSettings(): ReactNode {
             {currentMeta.swatches.map((color) => (
               <span
                 key={color}
-                className="h-2 w-2 rounded-sm border border-slate-600"
+                className="h-2 w-2 rounded-sm border border-line-600"
                 style={{ backgroundColor: color }}
               />
             ))}
           </span>
-          <h3 id="appearance-settings-title" className="text-xs font-semibold text-slate-200">
+          <h3 id="appearance-settings-title" className="text-xs font-semibold text-ink-200">
             外观（Skin）
           </h3>
-          <span className="text-[10px] text-slate-500">六种设计语言 × 浅 / 深</span>
+          <span className="text-[10px] text-ink-500">六种设计语言 × 浅 / 深</span>
         </div>
-        <p className="text-[10px] leading-snug text-slate-500">
+        <p className="text-[10px] leading-snug text-ink-500">
           切换即时生效，只保存在本机（不同设备各自独立），不会写入场景文件或分享链接；画布的几何、物理与布局都不变，Logo 为 Gate。
         </p>
       </div>
@@ -221,11 +221,11 @@ export function AppearanceSettings(): ReactNode {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
             id="appearance-skin-group-label"
-            className="text-[10px] font-semibold tracking-wide text-slate-400"
+            className="text-[10px] font-semibold tracking-wide text-ink-400"
           >
             皮肤
           </span>
-          <span className="text-[10px] text-slate-500">当前预览：{resolvedModeLabel}</span>
+          <span className="text-[10px] text-ink-500">当前预览：{resolvedModeLabel}</span>
         </div>
         <div
           role="radiogroup"
@@ -254,14 +254,14 @@ export function AppearanceSettings(): ReactNode {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
             id="appearance-mode-group-label"
-            className="text-[10px] font-semibold tracking-wide text-slate-400"
+            className="text-[10px] font-semibold tracking-wide text-ink-400"
           >
             浅 / 深模式
           </span>
           <span
             data-testid="appearance-effective-mode"
             data-effective-mode={resolved.mode}
-            className="text-[10px] text-slate-500"
+            className="text-[10px] text-ink-500"
           >
             当前：{resolvedModeLabel}（{appearance.mode === 'auto' ? '跟随系统' : '已固定'}）
           </span>
@@ -269,7 +269,7 @@ export function AppearanceSettings(): ReactNode {
         <div
           role="radiogroup"
           aria-labelledby="appearance-mode-group-label"
-          className="grid w-full grid-cols-3 gap-1 rounded-md border border-slate-700 bg-slate-950/40 p-1 sm:w-72"
+          className="grid w-full grid-cols-3 gap-1 rounded-md border border-line-700 bg-surface-950/40 p-1 sm:w-72"
         >
           {APPEARANCE_MODES.map((mode, index) => {
             const checked = appearance.mode === mode;
@@ -286,10 +286,10 @@ export function AppearanceSettings(): ReactNode {
                 tabIndex={checked ? 0 : -1}
                 onClick={() => setAppearance({ mode })}
                 onKeyDown={(event) => onModeKeyDown(event, index)}
-                className={`rounded px-3 py-1.5 text-[11px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                className={`rounded px-3 py-1.5 text-[11px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
                   checked
-                    ? 'bg-sky-500/20 font-semibold text-sky-200 ring-1 ring-inset ring-sky-500/60'
-                    : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+                    ? 'bg-primary-500/20 font-semibold text-primary-200 ring-1 ring-inset ring-primary-500/60'
+                    : 'text-ink-400 hover:bg-surface-800/60 hover:text-ink-200'
                 }`}
               >
                 {APPEARANCE_MODE_LABELS[mode]}
@@ -300,14 +300,14 @@ export function AppearanceSettings(): ReactNode {
       </div>
 
       {/* 只恢复外观：全局「恢复默认」仍由 SettingsDialog 提供 */}
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2">
-        <span className="text-[10px] leading-snug text-slate-500">
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-line-800 bg-surface-950/40 px-3 py-2">
+        <span className="text-[10px] leading-snug text-ink-500">
           恢复默认只改本机外观偏好（A1 测绘图 · 跟随系统），不会影响拓扑与场景。
         </span>
         <button
           type="button"
           onClick={() => setAppearance(DEFAULT_APPEARANCE)}
-          className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-[11px] text-slate-300 transition hover:border-slate-500 hover:text-slate-100"
+          className="shrink-0 rounded-md border border-line-700 px-2 py-1 text-[11px] text-ink-300 transition hover:border-line-500 hover:text-ink-100"
         >
           恢复默认外观（A1 · 跟随系统）
         </button>

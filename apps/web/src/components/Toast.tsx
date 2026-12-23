@@ -4,9 +4,9 @@ import { useEffect } from 'react';
 import { useApp } from '../state/store';
 
 const LEVEL_CLASS = {
-  info: 'border-sky-700 bg-sky-500/15 text-sky-100',
-  warn: 'border-amber-600 bg-amber-500/15 text-amber-100',
-  error: 'border-rose-700 bg-rose-500/15 text-rose-100',
+  info: 'border-primary-700 bg-primary-500/15 text-primary-100',
+  warn: 'border-warning-600 bg-warning-500/15 text-warning-100',
+  error: 'border-danger-700 bg-danger-500/15 text-danger-100',
 } as const;
 
 export function Toast() {
@@ -30,7 +30,7 @@ export function Toast() {
         <button
           type="button"
           onClick={dismissToast}
-          className="ml-auto shrink-0 rounded px-1 text-slate-300 hover:bg-white/10"
+          className="ml-auto shrink-0 rounded px-1 text-ink-300 hover:bg-on-emphasis/10"
           aria-label="关闭提示"
         >
           ×

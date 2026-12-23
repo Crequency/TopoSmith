@@ -1601,7 +1601,7 @@ export function TopologyCanvas() {
       ref={containerRef}
       data-space-held={spaceHeld ? 'true' : undefined}
       onPointerDownCapture={onPanPointerDownCapture}
-      className="relative h-full w-full overflow-hidden bg-slate-950"
+      className="relative h-full w-full overflow-hidden bg-surface-950"
       style={{ backgroundColor: palette.canvasBg }}
     >
       <canvas
@@ -1674,7 +1674,7 @@ export function TopologyCanvas() {
 
       {/* 左上角：模式提示 */}
       {linkMode && (
-        <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+        <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-warning-500/40 bg-warning-500/10 px-3 py-2 text-xs text-warning-200">
           {linkDraft
             ? '已选择起点端口，请点击目标设备的端口完成连线（Esc 取消）'
             : '连线模式：点击设备底部的小方块选择端口（Esc 退出）'}
@@ -1683,15 +1683,15 @@ export function TopologyCanvas() {
 
       {/* 右上角：规模与选择状态 */}
       <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-1 text-[11px]">
-        <div className="rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-1.5 text-slate-400">
+        <div className="rounded-lg border border-line-800 bg-surface-900/80 px-3 py-1.5 text-ink-400">
           {world.ordered.length} 台设备 · {world.links.length} 条链路 · 缩放{' '}
           {Math.round(viewport.k * 100)}%
         </div>
-        <div className="pointer-events-auto rounded-lg border border-slate-800 bg-slate-900/85 px-3 py-2">
+        <div className="pointer-events-auto rounded-lg border border-line-800 bg-surface-900/85 px-3 py-2">
           <SpeedLegend compact />
         </div>
         {(deviceCount > 0 || cableCount > 0 || portSelection) && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-amber-200">
+          <div className="rounded-lg border border-warning-500/30 bg-warning-500/10 px-3 py-1 text-warning-200">
             {portSelection
               ? `端口 ${portSelection.name}`
               : `已选 ${deviceCount > 0 ? `${deviceCount} 台设备` : ''}${
@@ -1712,7 +1712,7 @@ export function TopologyCanvas() {
           onClick={() => setShortcutsOpen(true)}
           title="按键与鼠标操作（点击查看）"
           aria-label="按键与鼠标操作"
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-700 bg-slate-900/90 text-slate-400 shadow-lg transition hover:border-sky-500 hover:text-sky-300"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-line-700 bg-surface-900/90 text-ink-400 shadow-lg transition hover:border-primary-500 hover:text-primary-300"
         >
           <Icon node={uiIcon('help')} size={16} />
         </button>
@@ -1726,11 +1726,11 @@ export function TopologyCanvas() {
 
       {/* 流向动画控制条 */}
       {flowPath && (
-        <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/90 px-2 py-1.5 shadow-lg">
+        <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-lg border border-line-800 bg-surface-900/90 px-2 py-1.5 shadow-lg">
           <button
             type="button"
             onClick={useApp.getState().toggleFlow}
-            className="flex items-center gap-1 rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-200 hover:border-sky-600 hover:text-sky-300"
+            className="flex items-center gap-1 rounded border border-line-700 px-2 py-1 text-[11px] text-ink-200 hover:border-primary-600 hover:text-primary-300"
           >
             <Icon node={uiIcon(animation.playing ? 'pause' : 'play')} size={12} />
             {animation.playing ? '暂停' : '播放'}
@@ -1738,7 +1738,7 @@ export function TopologyCanvas() {
           <button
             type="button"
             onClick={useApp.getState().replayFlow}
-            className="flex items-center gap-1 rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-200 hover:border-sky-600 hover:text-sky-300"
+            className="flex items-center gap-1 rounded border border-line-700 px-2 py-1 text-[11px] text-ink-200 hover:border-primary-600 hover:text-primary-300"
           >
             <Icon node={uiIcon('replay')} size={12} />
             重放
@@ -1746,7 +1746,7 @@ export function TopologyCanvas() {
           <select
             value={String(animation.rate)}
             onChange={(event) => useApp.getState().setFlowRate(Number(event.target.value))}
-            className="rounded border border-slate-700 bg-slate-950 px-1 py-1 text-[11px] text-slate-200"
+            className="rounded border border-line-700 bg-surface-950 px-1 py-1 text-[11px] text-ink-200"
             title="播放倍率"
           >
             {[0.5, 1, 2, 4].map((rate) => (
@@ -1755,7 +1755,7 @@ export function TopologyCanvas() {
               </option>
             ))}
           </select>
-          <span className="text-[10px] text-slate-500">
+          <span className="text-[10px] text-ink-500">
             {flowPath.kind === 'failed'
               ? '数据在阻断点停止'
               : `最慢一跳 ${formatSpeed(flowPath.minSpeedMbps)}`}

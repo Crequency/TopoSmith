@@ -8,7 +8,7 @@
  * 不参与布局、命中测试或几何计算。
  *
  * 让位规则：
- *  - 视口 < 1280（xl）时隐藏：画布变窄后，左上角面牌会与右上角规模/速率图例横向相撞；
+ *  - 视口 < 1400px 时隐藏：右栏默认 560px 后画布变窄，左上角面牌会与右上角规模/速率图例横向相撞；
  *  - 连线模式（linkMode）时隐藏：此时画布左上角会显示连线操作提示，面牌让位不遮挡。
  */
 import type { ReactNode } from 'react';
@@ -48,7 +48,7 @@ export function B2Ornament(): ReactNode {
   return (
     <div
       data-b2-ornament="work-order"
-      className="pointer-events-none absolute top-3 left-4 z-20 hidden h-[34px] w-[360px] max-w-[calc(100%-24px)] items-stretch rounded-[2px] border border-[#3A3D40] bg-[#1A1D20] text-[#F2F1EC] select-none xl:flex"
+      className="pointer-events-none absolute top-3 left-4 z-20 hidden h-[34px] w-[360px] max-w-[calc(100%-24px)] items-stretch rounded-[2px] border border-[#3A3D40] bg-[#1A1D20] text-[#F2F1EC] select-none min-[1400px]:flex"
       style={{
         boxShadow: '0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(242, 241, 236, 0.06)',
         // 若隐若现的拉丝竖纹，给黑面板一点金属质感（不抢文字）

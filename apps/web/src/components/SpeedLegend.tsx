@@ -23,18 +23,18 @@ export function SpeedLegend({ compact = false }: { compact?: boolean }) {
   return (
     <div className={compact ? 'w-40' : 'w-52'}>
       <div className="mb-1 flex items-baseline justify-between">
-        <span className="text-[10px] font-medium text-slate-400">链路速率配色</span>
-        <span className="text-[9px] text-slate-600">越高越绿</span>
+        <span className="text-[10px] font-medium text-ink-400">链路速率配色</span>
+        <span className="text-[9px] text-ink-600">越高越绿</span>
       </div>
       <div
-        className="h-2 w-full rounded-full border border-slate-700/60"
+        className="h-2 w-full rounded-full border border-line-700/60"
         style={{ background: `linear-gradient(90deg, ${gradient})` }}
       />
       <div className="relative mt-0.5 h-3">
         {SPEED_LEGEND_STOPS.map((speed) => (
           <span
             key={speed}
-            className="absolute -translate-x-1/2 font-mono text-[9px] text-slate-500"
+            className="absolute -translate-x-1/2 font-mono text-[9px] text-ink-500"
             style={{ left: `${stopPercent(speed)}%` }}
           >
             {legendLabel(speed)}

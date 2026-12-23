@@ -44,5 +44,6 @@ pnpm skins          # node scripts/build-skins.mjs：重写 skins.css，输出�
 - **M1（已完成）**：12 套 token 可即时切换、外观选择器、命令面板、持久化、无闪烁、Canvas/SVG/内联/原生表面、设置恢复默认、与门 Gate 品牌资产。
 - **M2（已完成）**：区域材质（B2 黑色右栏 / A2 黑页签+黄选中 / B4 蓝墨标题条）；覆盖填充在浅色画布减淡；A2/B1/B4 走现役 Canvas + token，不再另造 mockup 几何（几何探针 12 套 0 差异）。
 - **M3（已完成）**：签名装饰通过 `components/SkinOrnaments.tsx` + `components/skin-ornaments/*`（按皮肤懒加载、pointer-events-none）：A1 图框/标尺/图签、C1 标尺/坐标 HUD、B2 工单条、B4 蓝图图框/校核单/章、A2 FIG.01 + 巨型 01、B1 CH 读数窗/扫描线/螺丝。
-- **构建**：弹窗与六套装饰都按需加载；2026-12-24 实测单包 578.33 kB（gzip 181.11 kB），初始另加载 jsx-runtime 8.77 kB + 当前皮肤装饰（A1 4.62 kB），合计约 592 kB；CSS 116.52 kB（gzip 19.17 kB）。
-- 默认皮肤、语义色政策等决策见 `docs/DECISIONS.md` 的 D-73。
+- **M4（已完成）**：组件 className 全量迁移到语义色族（surface / ink / line / primary / success / warning / danger / on-emphasis），旧色阶类仅保留在 `@theme` 兼容层；`scripts/check-semantic.mjs` 接入 `pnpm check`，回退即失败（详见 `docs/DECISIONS.md` D-75）。
+- **构建**：弹窗与六套装饰都按需加载；2026-12-24 M4 实测单包 576.85 kB（gzip 180.75 kB），初始另加载 jsx-runtime 8.77 kB + 当前皮肤装饰（A1 4.61 kB），合计约 590 kB；CSS 118.67 kB（gzip 19.47 kB）。
+- 默认皮肤、语义色政策等决策见 `docs/DECISIONS.md` 的 D-73 / D-75。

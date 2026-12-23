@@ -81,16 +81,16 @@ export function BatchMatrix() {
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
-          className="flex items-center gap-1 rounded px-1 py-0.5 text-[11px] font-semibold text-slate-300 hover:bg-slate-800/60"
+          className="flex items-center gap-1 rounded px-1 py-0.5 text-[11px] font-semibold text-ink-300 hover:bg-surface-800/60"
         >
-          <span className="w-3 text-slate-500">{open ? '▾' : '▸'}</span>
+          <span className="w-3 text-ink-500">{open ? '▾' : '▸'}</span>
           批量可达性
         </button>
-        <span className="text-[10px] text-slate-500">源 × 目标矩阵</span>
+        <span className="text-[10px] text-ink-500">源 × 目标矩阵</span>
         {batch.result && (
           <span
             className={`ml-auto shrink-0 text-[10px] ${
-              batch.result.failCount > 0 ? 'text-rose-300' : 'text-emerald-300'
+              batch.result.failCount > 0 ? 'text-danger-300' : 'text-success-300'
             }`}
           >
             通 {batch.result.okCount} / 不通 {batch.result.failCount}
@@ -129,32 +129,32 @@ export function BatchMatrix() {
             >
               导出 CSV
             </Button>
-            <span className={`ml-auto text-[10px] ${overLimit ? 'text-rose-300' : 'text-slate-500'}`}>
+            <span className={`ml-auto text-[10px] ${overLimit ? 'text-danger-300' : 'text-ink-500'}`}>
               {srcCount} × {dstCount} = {pairCount} 对
               {overLimit ? `（上限 ${MAX_BATCH_PAIRS}）` : ''}
             </span>
           </div>
 
           {overLimit && (
-            <p className="rounded border border-rose-800 bg-rose-500/10 px-2 py-1 text-[10px] leading-snug text-rose-200">
+            <p className="rounded border border-danger-800 bg-danger-500/10 px-2 py-1 text-[10px] leading-snug text-danger-200">
               已超过 {MAX_BATCH_PAIRS} 对上限，运行会被拒绝。请用搜索缩小源 / 目标范围（按机房、网段或设备名前缀筛）。
             </p>
           )}
 
           {batch.running && (
-            <p className="rounded border border-sky-800 bg-sky-500/10 px-2 py-1 text-[10px] leading-snug text-sky-200">
+            <p className="rounded border border-primary-800 bg-primary-500/10 px-2 py-1 text-[10px] leading-snug text-primary-200">
               正在计算 {pairCount} 对（同步计算，期间界面无响应；810 台场景 400 对约 2–3 秒）。
             </p>
           )}
 
           {batch.rejected && (
-            <p className="rounded border border-amber-800 bg-amber-500/10 px-2 py-1 text-[10px] leading-snug text-amber-200">
+            <p className="rounded border border-warning-800 bg-warning-500/10 px-2 py-1 text-[10px] leading-snug text-warning-200">
               上次运行被拒绝：{batch.rejected.pairCount} 对超过上限 {batch.rejected.maxPairs}。请缩小范围后重跑。
             </p>
           )}
 
           {stale && (
-            <p className="rounded border border-amber-800 bg-amber-500/10 px-2 py-1 text-[10px] leading-snug text-amber-200">
+            <p className="rounded border border-warning-800 bg-warning-500/10 px-2 py-1 text-[10px] leading-snug text-warning-200">
               拓扑已改动，下方矩阵来自改动之前 —— 请重新运行。
             </p>
           )}
@@ -167,21 +167,21 @@ export function BatchMatrix() {
               onPick={pick}
             />
           ) : (
-            <p className="text-[10px] leading-snug text-slate-500">
+            <p className="text-[10px] leading-snug text-ink-500">
               选好源与目标后点「运行矩阵」。失败会按原因码聚合，点任一单元格可展开该对的完整证据链。
             </p>
           )}
 
           {selectedCell && selectedPair && (
-            <div className="overflow-hidden rounded-lg border border-slate-800 bg-slate-950/40">
-              <div className="flex items-center gap-2 border-b border-slate-800 px-2 py-1.5">
-                <span className="min-w-0 truncate text-[10px] text-slate-400">
+            <div className="overflow-hidden rounded-lg border border-line-800 bg-surface-950/40">
+              <div className="flex items-center gap-2 border-b border-line-800 px-2 py-1.5">
+                <span className="min-w-0 truncate text-[10px] text-ink-400">
                   证据链：{selectedCell.srcName} → {selectedCell.dstName}
                   {selectedCell.dstIp ? `（${selectedCell.dstIp}）` : '（无地址）'}
                 </span>
                 <code
                   className={`ml-auto shrink-0 font-mono text-[10px] ${
-                    selectedCell.ok ? 'text-emerald-300' : 'text-rose-300'
+                    selectedCell.ok ? 'text-success-300' : 'text-danger-300'
                   }`}
                 >
                   {selectedCell.reason}
@@ -189,7 +189,7 @@ export function BatchMatrix() {
                 <button
                   type="button"
                   onClick={() => setSelectedPair(null)}
-                  className="shrink-0 rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-400 hover:border-sky-600 hover:text-sky-300"
+                  className="shrink-0 rounded border border-line-700 px-1.5 py-0.5 text-[10px] text-ink-400 hover:border-primary-600 hover:text-primary-300"
                 >
                   关闭
                 </button>
@@ -252,27 +252,27 @@ function DevicePicker({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1.5">
-        <span className="text-[11px] font-medium text-slate-400">{label}</span>
-        <span className="text-[10px] text-slate-500">已选 {selectedIds.length} 台</span>
+        <span className="text-[11px] font-medium text-ink-400">{label}</span>
+        <span className="text-[10px] text-ink-500">已选 {selectedIds.length} 台</span>
         <button
           type="button"
           aria-label={`选择${label}`}
           onClick={() => setExpanded((value) => !value)}
-          className="ml-auto rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-400 hover:border-sky-600 hover:text-sky-300"
+          className="ml-auto rounded border border-line-700 px-1.5 py-0.5 text-[10px] text-ink-400 hover:border-primary-600 hover:text-primary-300"
         >
           {expanded ? '收起' : '选择'}
         </button>
       </div>
 
       {expanded && (
-        <div className="rounded border border-slate-800 bg-slate-950/60 p-1.5">
+        <div className="rounded border border-line-800 bg-surface-950/60 p-1.5">
           <input
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="搜索名称 / id / IP"
             aria-label={`搜索${label}`}
-            className="w-full rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-[11px] text-slate-100 outline-none focus:border-sky-500"
+            className="w-full rounded border border-line-700 bg-surface-950 px-1.5 py-1 text-[11px] text-ink-100 outline-none focus:border-primary-500"
           />
           <div className="mt-1 flex flex-wrap gap-1">
             <MiniButton onClick={() => union(matches.map((device) => device.id))}>
@@ -290,28 +290,28 @@ function DevicePicker({
               return (
                 <label
                   key={device.id}
-                  className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 hover:bg-slate-800/60"
+                  className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 hover:bg-surface-800/60"
                 >
                   <input
                     type="checkbox"
-                    className="size-3 shrink-0 accent-sky-500"
+                    className="size-3 shrink-0 accent-primary-500"
                     checked={selectedSet.has(device.id)}
                     onChange={() => setAll([device.id], !selectedSet.has(device.id))}
                   />
-                  <span className="truncate text-[11px] text-slate-300">{device.name}</span>
-                  <span className="ml-auto shrink-0 font-mono text-[9px] text-slate-500">
+                  <span className="truncate text-[11px] text-ink-300">{device.name}</span>
+                  <span className="ml-auto shrink-0 font-mono text-[9px] text-ink-500">
                     {ip ?? '（无地址）'}
                   </span>
                 </label>
               );
             })}
             {matches.length > shown.length && (
-              <p className="px-1 py-1 text-[10px] leading-snug text-slate-500">
+              <p className="px-1 py-1 text-[10px] leading-snug text-ink-500">
                 还有 {matches.length - shown.length} 台没显示，输入关键字缩小范围。
               </p>
             )}
             {matches.length === 0 && (
-              <p className="px-1 py-1 text-[10px] text-slate-500">没有匹配的设备。</p>
+              <p className="px-1 py-1 text-[10px] text-ink-500">没有匹配的设备。</p>
             )}
           </div>
         </div>
@@ -325,7 +325,7 @@ function MiniButton({ children, onClick }: { children: ReactNode; onClick: () =>
     <button
       type="button"
       onClick={onClick}
-      className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-[9px] text-slate-400 hover:border-sky-600 hover:text-sky-300"
+      className="rounded border border-line-700 bg-surface-900 px-1 py-0.5 text-[9px] text-ink-400 hover:border-primary-600 hover:text-primary-300"
     >
       {children}
     </button>
@@ -359,13 +359,13 @@ function MatrixView({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="rounded border border-slate-800 bg-slate-950/40 px-2 py-1.5 text-[11px] leading-snug text-slate-300">
+      <div className="rounded border border-line-800 bg-surface-950/40 px-2 py-1.5 text-[11px] leading-snug text-ink-300">
         <div>
           共 {matrix.cells.length} 对 · 通 {matrix.okCount} · 不通 {matrix.failCount}
           {durationMs !== null ? ` · 耗时 ${durationMs} ms` : ''}
         </div>
         {matrix.failuresByReason.length > 0 && (
-          <div className="mt-0.5 text-rose-200">
+          <div className="mt-0.5 text-danger-200">
             {matrix.failCount} 对不通：
             {matrix.failuresByReason
               .map((group) => `${group.count} 对 ${group.reason}`)
@@ -375,17 +375,17 @@ function MatrixView({
       </div>
 
       {matrix.cells.length === 0 ? (
-        <p className="text-[10px] text-slate-500">当前选择没有可计算的对（源或目标为空）。</p>
+        <p className="text-[10px] text-ink-500">当前选择没有可计算的对（源或目标为空）。</p>
       ) : (
         <>
-          <div className="overflow-x-auto rounded border border-slate-800 bg-slate-950/40 p-1">
+          <div className="overflow-x-auto rounded border border-line-800 bg-surface-950/40 p-1">
             <div className="inline-block">
               <div className="flex gap-px">
                 <div className="w-24 shrink-0" />
                 {matrix.targets.map((target, index) => (
                   <div
                     key={target.id}
-                    className="flex size-4 shrink-0 items-center justify-center text-[8px] text-slate-500"
+                    className="flex size-4 shrink-0 items-center justify-center text-[8px] text-ink-500"
                     title={`目标 ${index + 1}：${target.name}${target.ip ? ` · ${target.ip}` : '（无地址）'}`}
                   >
                     {index + 1}
@@ -395,7 +395,7 @@ function MatrixView({
               {matrix.sources.map((source) => (
                 <div key={source.id} className="flex gap-px">
                   <div
-                    className="w-24 shrink-0 truncate pr-1 text-right text-[10px] leading-4 text-slate-400"
+                    className="w-24 shrink-0 truncate pr-1 text-right text-[10px] leading-4 text-ink-400"
                     title={source.name}
                   >
                     {source.name}
@@ -417,9 +417,9 @@ function MatrixView({
                         }`}
                         className={`flex size-4 shrink-0 items-center justify-center rounded-sm text-[8px] font-semibold leading-none transition ${
                           cell.ok
-                            ? 'bg-emerald-500/75 text-emerald-950 hover:bg-emerald-400'
-                            : 'bg-rose-500/80 text-rose-50 hover:bg-rose-400'
-                        } ${isSelected ? 'ring-2 ring-sky-300' : ''}`}
+                            ? 'bg-success-500/75 text-success-950 hover:bg-success-400'
+                            : 'bg-danger-500/80 text-danger-50 hover:bg-danger-400'
+                        } ${isSelected ? 'ring-2 ring-primary-300' : ''}`}
                       >
                         {cell.ok ? '✓' : tag}
                       </button>
@@ -431,14 +431,14 @@ function MatrixView({
           </div>
 
           {matrix.failuresByReason.length > 0 && (
-            <ul className="flex flex-col gap-0.5 text-[10px] leading-snug text-slate-400">
+            <ul className="flex flex-col gap-0.5 text-[10px] leading-snug text-ink-400">
               {matrix.failuresByReason.map((group, index) => (
                 <li key={group.reason}>
-                  <span className="mr-1 inline-flex size-4 items-center justify-center rounded-sm bg-rose-500/80 font-mono text-[8px] font-semibold text-rose-50">
+                  <span className="mr-1 inline-flex size-4 items-center justify-center rounded-sm bg-danger-500/80 font-mono text-[8px] font-semibold text-danger-50">
                     {reasonTag(index)}
                   </span>
-                  <code className="font-mono text-rose-200">{group.reason}</code>
-                  <span className="text-slate-500">
+                  <code className="font-mono text-danger-200">{group.reason}</code>
+                  <span className="text-ink-500">
                     {' '}· {REASON_TITLE[group.reason] ?? group.reason} · {group.count} 对
                   </span>
                 </li>
@@ -446,21 +446,21 @@ function MatrixView({
             </ul>
           )}
 
-          <details className="text-[10px] text-slate-500">
-            <summary className="cursor-pointer hover:text-slate-300">
+          <details className="text-[10px] text-ink-500">
+            <summary className="cursor-pointer hover:text-ink-300">
               目标索引（{matrix.targets.length} 台）
             </summary>
             <ol className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5">
               {matrix.targets.map((target, index) => (
                 <li key={target.id} className="truncate" title={`${target.name} ${target.ip ?? '（无地址）'}`}>
-                  <span className="font-mono text-slate-600">{index + 1}.</span> {target.name}
-                  <span className="ml-1 font-mono text-slate-600">{target.ip ?? '（无地址）'}</span>
+                  <span className="font-mono text-ink-600">{index + 1}.</span> {target.name}
+                  <span className="ml-1 font-mono text-ink-600">{target.ip ?? '（无地址）'}</span>
                 </li>
               ))}
             </ol>
           </details>
 
-          <p className="text-[10px] leading-snug text-slate-500">
+          <p className="text-[10px] leading-snug text-ink-500">
             行 = 源设备、列 = 目标设备；红格里的字母对应上方失败原因码。点击任一格展开该对的完整证据链。
           </p>
         </>

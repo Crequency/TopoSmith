@@ -43,29 +43,29 @@ function StyleOption({
       onClick={onSelect}
       className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-left transition ${
         checked
-          ? 'border-sky-500 bg-sky-500/10'
-          : 'border-slate-800 bg-slate-950/40 hover:border-slate-600 hover:bg-slate-800/40'
+          ? 'border-primary-500 bg-primary-500/10'
+          : 'border-line-800 bg-surface-950/40 hover:border-line-600 hover:bg-surface-800/40'
       }`}
     >
       <span
         className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-          checked ? 'border-sky-400' : 'border-slate-600'
+          checked ? 'border-primary-400' : 'border-line-600'
         }`}
         aria-hidden
       >
-        {checked && <span className="h-2 w-2 rounded-full bg-sky-400" />}
+        {checked && <span className="h-2 w-2 rounded-full bg-primary-400" />}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-slate-100">{meta.label}</span>
-          <span className="text-[10px] text-slate-500">{meta.latin}</span>
+          <span className="text-xs font-medium text-ink-100">{meta.label}</span>
+          <span className="text-[10px] text-ink-500">{meta.latin}</span>
           {style === DEFAULT_WIRELESS_ANIMATION && (
-            <span className="rounded bg-slate-800 px-1 text-[10px] text-slate-400">默认</span>
+            <span className="rounded bg-surface-800 px-1 text-[10px] text-ink-400">默认</span>
           )}
         </span>
-        <span className="text-[10px] leading-snug text-slate-400">
+        <span className="text-[10px] leading-snug text-ink-400">
           {meta.form}
-          <span className="text-slate-600"> · {meta.scene}</span>
+          <span className="text-ink-600"> · {meta.scene}</span>
         </span>
       </span>
     </button>
@@ -99,7 +99,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }): ReactNode 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-6 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-surface-950/80 p-6 backdrop-blur-sm"
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -108,15 +108,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }): ReactNode 
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-dialog-title"
-        className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-2xl"
+        className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-line-700 bg-surface-900 shadow-2xl"
       >
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-800 px-5 py-4">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line-800 px-5 py-4">
           <div className="flex items-center gap-2">
-            <Icon node={uiIcon('settings')} size={16} className="text-sky-400" />
-            <h2 id="settings-dialog-title" className="text-sm font-semibold text-slate-100">
+            <Icon node={uiIcon('settings')} size={16} className="text-primary-400" />
+            <h2 id="settings-dialog-title" className="text-sm font-semibold text-ink-100">
               用户设置
             </h2>
-            <span className="text-[10px] text-slate-500">外观 · 无线动画（FR-86）</span>
+            <span className="text-[10px] text-ink-500">外观 · 无线动画（FR-86）</span>
           </div>
           <button
             ref={closeRef}
@@ -124,7 +124,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }): ReactNode 
             onClick={onClose}
             title="关闭（Esc）"
             aria-label="关闭设置"
-            className="rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-400 transition hover:border-slate-500 hover:text-slate-200"
+            className="rounded-md border border-line-700 px-2 py-1 text-xs text-ink-400 transition hover:border-line-500 hover:text-ink-200"
           >
             ✕
           </button>
@@ -134,15 +134,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }): ReactNode 
           {/* 外观（Skin）：切换即时生效、按设备保存；不写场景与分享链接 */}
           <AppearanceSettings />
 
-          <div className="h-px shrink-0 bg-slate-800" aria-hidden="true" />
+          <div className="h-px shrink-0 bg-surface-800" aria-hidden="true" />
 
           <section className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center gap-2">
-                <Icon node={uiIcon('animation')} size={14} className="text-sky-400" />
-                <h3 className="text-xs font-semibold text-slate-200">无线连接动画</h3>
+                <Icon node={uiIcon('animation')} size={14} className="text-primary-400" />
+                <h3 className="text-xs font-semibold text-ink-200">无线连接动画</h3>
               </div>
-              <p className="text-[10px] leading-snug text-slate-500">
+              <p className="text-[10px] leading-snug text-ink-500">
                 动画由**提供无线接入的那台设备**决定（AP、家用网关的无线侧、基站）——
                 它画的是"这个无线信号长什么样"。终端一侧不需要设置。
               </p>
@@ -160,23 +160,23 @@ export function SettingsDialog({ onClose }: { onClose: () => void }): ReactNode 
                 }
                 className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-left transition ${
                   unified
-                    ? 'border-sky-500 bg-sky-500/10'
-                    : 'border-slate-800 bg-slate-950/40 hover:border-slate-600'
+                    ? 'border-primary-500 bg-primary-500/10'
+                    : 'border-line-800 bg-surface-950/40 hover:border-line-600'
                 }`}
               >
                 <span
                   className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-                    unified ? 'border-sky-400' : 'border-slate-600'
+                    unified ? 'border-primary-400' : 'border-line-600'
                   }`}
                   aria-hidden
                 >
-                  {unified && <span className="h-2 w-2 rounded-full bg-sky-400" />}
+                  {unified && <span className="h-2 w-2 rounded-full bg-primary-400" />}
                 </span>
                 <span className="flex flex-col gap-0.5">
-                  <span className="text-xs font-medium text-slate-100">
+                  <span className="text-xs font-medium text-ink-100">
                     统一动画：覆盖所有无线设备
                   </span>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[10px] text-ink-400">
                     忽略每台设备的单独设置，全部用下面选中的那一种（演示、截图、教学时最省心）
                   </span>
                 </span>
@@ -190,23 +190,23 @@ export function SettingsDialog({ onClose }: { onClose: () => void }): ReactNode 
                 onClick={() => setWirelessAnimation({ mode: 'per-device' })}
                 className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-left transition ${
                   !unified
-                    ? 'border-sky-500 bg-sky-500/10'
-                    : 'border-slate-800 bg-slate-950/40 hover:border-slate-600'
+                    ? 'border-primary-500 bg-primary-500/10'
+                    : 'border-line-800 bg-surface-950/40 hover:border-line-600'
                 }`}
               >
                 <span
                   className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-                    !unified ? 'border-sky-400' : 'border-slate-600'
+                    !unified ? 'border-primary-400' : 'border-line-600'
                   }`}
                   aria-hidden
                 >
-                  {!unified && <span className="h-2 w-2 rounded-full bg-sky-400" />}
+                  {!unified && <span className="h-2 w-2 rounded-full bg-primary-400" />}
                 </span>
                 <span className="flex flex-col gap-0.5">
-                  <span className="text-xs font-medium text-slate-100">
+                  <span className="text-xs font-medium text-ink-100">
                     遵照每台设备的设置（默认）
                   </span>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[10px] text-ink-400">
                     在设备面板的「无线」一节里为单个设备指定；没指定的用默认动画「信号波」
                   </span>
                 </span>
@@ -215,7 +215,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }): ReactNode 
 
             {/* 统一模式下才需要选形态；遵照设备时列出形态只是"可选项说明" */}
             <div className="flex flex-col gap-2">
-              <div className="text-[10px] font-semibold tracking-wide text-slate-400">
+              <div className="text-[10px] font-semibold tracking-wide text-ink-400">
                 {unified ? '统一使用的动画' : '可选动画（在设备面板里逐台指定）'}
               </div>
               <div
@@ -233,20 +233,20 @@ export function SettingsDialog({ onClose }: { onClose: () => void }): ReactNode 
                 ))}
               </div>
               {!unified && (
-                <p className="text-[10px] leading-snug text-slate-500">
+                <p className="text-[10px] leading-snug text-ink-500">
                   点任意一种即切换为「统一动画」并用它覆盖全部设备。
                 </p>
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2">
-              <span className="text-[10px] leading-snug text-slate-500">
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-line-800 bg-surface-950/40 px-3 py-2">
+              <span className="text-[10px] leading-snug text-ink-500">
                 设置是**使用偏好**，与拓扑分开落盘：换场景、清空拓扑、导出/导入都不会动它。
               </span>
               <button
                 type="button"
                 onClick={resetSettings}
-                className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-[11px] text-slate-300 transition hover:border-slate-500 hover:text-slate-100"
+                className="shrink-0 rounded-md border border-line-700 px-2 py-1 text-[11px] text-ink-300 transition hover:border-line-500 hover:text-ink-100"
               >
                 恢复默认
               </button>

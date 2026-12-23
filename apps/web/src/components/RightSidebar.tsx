@@ -22,7 +22,7 @@ export function RightSidebar() {
       <aside
         data-sidebar="right"
         style={{ width }}
-        className="flex min-h-0 shrink-0 flex-col bg-slate-900"
+        className="flex min-h-0 shrink-0 flex-col bg-surface-900"
       >
         <SidebarTabs side="right" renderPage={renderSidebarCard} tabHint={sidebarCardHint} />
       </aside>

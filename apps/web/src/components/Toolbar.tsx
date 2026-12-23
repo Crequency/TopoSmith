@@ -108,7 +108,7 @@ export function Toolbar() {
   };
 
   return (
-    <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-800 bg-slate-900 px-3 py-2">
+    <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line-800 bg-surface-900 px-3 py-2">
       <div className="flex items-center gap-2">
         {/*
           品牌区做成**大号按钮**：点开"关于"。
@@ -119,7 +119,7 @@ export function Toolbar() {
           type="button"
           onClick={() => setAboutOpen(true)}
           title="关于 TopoSmith（版本、许可、源码、在线试用）"
-          className="flex items-center gap-2.5 rounded-lg border border-transparent px-2 py-1 text-left transition hover:border-slate-700 hover:bg-slate-800/60 active:bg-slate-800"
+          className="flex items-center gap-2.5 rounded-lg border border-transparent px-2 py-1 text-left transition hover:border-line-700 hover:bg-surface-800/60 active:bg-surface-800"
         >
           <img
             src={`${import.meta.env.BASE_URL}favicon.svg`}
@@ -129,11 +129,11 @@ export function Toolbar() {
             className="shrink-0"
           />
           <span className="flex flex-col leading-tight">
-            <span className="text-base font-bold tracking-tight text-slate-100">TopoSmith</span>
-            <span className="text-[10px] text-slate-500">拓扑匠 · 网络拓扑推演器</span>
+            <span className="text-base font-bold tracking-tight text-ink-100">TopoSmith</span>
+            <span className="text-[10px] text-ink-500">拓扑匠 · 网络拓扑推演器</span>
           </span>
         </button>
-        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+        <span className="rounded bg-surface-800 px-2 py-0.5 text-[11px] text-ink-300">
           {scenario.name}
         </span>
       </div>
@@ -161,7 +161,7 @@ export function Toolbar() {
             onChange={(lengthM) => setCableDefaults({ lengthM })}
           />
         </div>
-        <span className="text-[10px] text-slate-500">米</span>
+        <span className="text-[10px] text-ink-500">米</span>
       </div>
 
       <div className="flex items-center gap-1.5">
@@ -170,7 +170,7 @@ export function Toolbar() {
           disabled={!history.canUndo}
           onClick={undo}
           title={history.canUndo ? `撤销：${history.undoLabel ?? ''}（Ctrl+Z）` : '没有可撤销的操作'}
-          className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex items-center gap-1 rounded-md border border-line-700 bg-surface-800 px-2 py-1.5 text-xs font-medium text-ink-100 transition hover:bg-surface-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Icon node={uiIcon('undo')} size={13} />
           撤销
@@ -180,7 +180,7 @@ export function Toolbar() {
           disabled={!history.canRedo}
           onClick={redo}
           title={history.canRedo ? `重做：${history.redoLabel ?? ''}（Ctrl+Shift+Z / Ctrl+Y）` : '没有可重做的操作'}
-          className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex items-center gap-1 rounded-md border border-line-700 bg-surface-800 px-2 py-1.5 text-xs font-medium text-ink-100 transition hover:bg-surface-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Icon node={uiIcon('redo')} size={13} />
           重做
@@ -258,14 +258,14 @@ export function Toolbar() {
             event.target.value = '';
           }}
         />
-        <span className="mx-0.5 h-5 w-px bg-slate-800" aria-hidden />
+        <span className="mx-0.5 h-5 w-px bg-surface-800" aria-hidden />
         {/* 用户设置：外观（Skin）与无线动画（FR-86） */}
         <button
           type="button"
           onClick={openSettings}
           title="用户设置（外观与无线连接动画）"
           aria-label="用户设置"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-700 text-slate-300 transition hover:border-sky-500 hover:text-sky-300"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-700 text-ink-300 transition hover:border-primary-500 hover:text-primary-300"
         >
           <Icon node={uiIcon('settings')} size={16} />
         </button>
@@ -276,7 +276,7 @@ export function Toolbar() {
           rel="noreferrer noopener"
           title="在 GitHub 上查看源码（Crequency/TopoSmith）"
           aria-label="GitHub 仓库"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-700 text-slate-300 transition hover:border-sky-500 hover:text-sky-300"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-700 text-ink-300 transition hover:border-primary-500 hover:text-primary-300"
         >
           <GitHubIcon size={16} />
         </a>

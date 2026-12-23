@@ -12,7 +12,7 @@
 
 状态标记：✅ 已实现且已验证 ｜ 🟡 已实现未验证 ｜ ⬜ 未做
 
-**当前质量门（`pnpm check`）**：引擎 **102** 项、前端 **348** 项（与 README 徽章一致，`pnpm docs:check` 校验）。
+**当前质量门（`pnpm check`）**：引擎 **102** 项、前端 **355** 项；`semantic:check`（旧色阶类 0 处）与 `docs:check` 一并校验（README 徽章与 docs 一致）。
 
 | 交付物 | 验收标准 | 状态 |
 |---|---|---|
@@ -372,7 +372,7 @@
 |---|---|---|
 | FR-91 Skin 系统（M1 / D-73） | 六种设计语言 × 浅/深 = 12 套 token（`skins.css`，CSS-only）；「设置 → 外观」六卡片 + 三态模式 + 恢复默认；命令面板外观组；`toposmith.ui.settings.v1` 新增 `appearance` 并逐字段兼容旧存档；`@theme inline` 把 43 色阶 / 圆角 / 阴影 / 模糊 / 字体映射到 `--skin-*`；`render/palette.ts` 接管 Canvas 81 个 token；Canvas / SVG / 滚动条 / theme-color 同步；首帧前内联脚本无闪烁；系统明暗变化即时跟随；弹窗按需加载守住单包预算；品牌从 Fanout 换为与门 Gate（mark / 字标 / favicon / OG 全量重生成，16px 简化源 + 全出血 apple-touch） | 348 项前端 + 102 项引擎单测全绿；12 套生产截图 + 交互实测（切皮肤、模式、刷新、命令面板、跟随系统、恢复默认）零 console/pageerror；office 场景 12 套切换的端口/线缆/标签/机柜/覆盖/内容边界探针差异全为 0，World 引用与撤销历史不变；810 台 / 809 链路切换 65–104 ms；单包 JS 565.32 kB（gzip 176.71 kB）+ jsx-runtime 20.40 kB（7.47 kB gzip）；CSS 98.74 kB（gzip 16.39 kB） |
 
-**未做 / 后续**：右栏标签页、命令面板重做、栏宽等布局/IA 仍保持原样；各皮肤区域材质（B2 黑右栏、C1 亮壳暗画布、B1 CRT 绿屏、A2 块面、B4 图纸网格）与签名装饰、A2/B1/B4 画布保真稿在 M2 / M3。
+**未做 / 后续（当时）**：右栏标签页、命令面板重做、栏宽等布局/IA；各皮肤区域材质与签名装饰、A2/B1/B4 画布保真稿在 M2 / M3 完成；全量语义迁移与布局/IA 在 M4 完成。
 
 ### M1 第二轮迭代：M2/M3 区域材质与签名装饰（2026-12-24）
 
@@ -380,4 +380,17 @@
 |---|---|---|
 | FR-92 区域材质 / 画布保真 / 签名装饰（D-74） | 区域级 token 覆盖：B2 右栏黑色 TEST PANEL、A2 黑页签+黄选中、B4 蓝墨标题条；浅色覆盖填充减淡；`SkinOrnaments` + 六个按皮肤懒加载的装饰（A1 图框/标尺/图签、C1 标尺/HUD、B2 工单条、B4 蓝图图框/校核单/章、A2 FIG.01+巨型 01、B1 CH 读数/扫描线/螺丝）；A2/B1/B4 复用现役 Canvas 并补记录 | 348 项前端 + 102 项引擎单测；12 套生产截图（含装饰）零 console/pageerror；几何探针 12 套差异 0；810 台切换 24 次：中位 71.0 ms / p95 94.4 ms / 最大 100.1 ms；单包 JS 578.33 kB（gzip 181.11 kB）+ jsx-runtime 8.77 kB + A1 装饰 4.62 kB ≈ 592 kB 初始；CSS 116.52 kB（gzip 19.17 kB）；CI 见 PR #2 |
 
-**未做 / 后续**：全量语义 className 迁移、A2 正交走线 / 每皮肤速率色、布局/IA（右栏标签页、命令面板重做、栏宽）仍保持原样，需另行拍板。
+**未做 / 后续（当时）**：全量语义 className 迁移与布局/IA（右栏标签页、命令面板重做、栏宽）已在 M4 完成（D-75）；A2 正交走线 / 每皮肤速率色仍按 `CANVAS-CONTRACT` 不采用。
+
+### M4 — Skin 收尾（语义层 + 右栏标签页 + 命令面板）与空格平移（2026-12-24）
+
+| 需求 | 交付 | 实测 |
+|---|---|---|
+| FR-93 语义 className 层（D-75） | `index.css` 新增 surface / ink / line / primary / success / warning / danger / on-emphasis 语义别名（映射到既有 `--skin-*`）；34 个 `.ts/.tsx` 的 998 处色阶类全量迁移到语义类；`scripts/check-semantic.mjs` 防回退；旧色阶映射保留兼容层 | `pnpm semantic:check`：旧色阶类 0 处 / 语义映射 63 项；12 套截图视觉不变；`pnpm check`（102 + 355）全绿 |
+| 右栏标签页 + 默认宽度 560（FR-60 / FR-69 / FR-70，D-75） | `SidebarTabs` 泛化为左右两侧；右栏改页签（检查器 / 连通性诊断 / 场景对比 / 教学判分；批量可达性仍在诊断页内）；`activeRight` + 旧存档迁移；跨侧拖拽与 `Alt+←/→` 双向换栏；`DEFAULT_RIGHT_W` 560；DNS 缓存动作移入诊断页 | IA 端到端 65/65 断言（1600×1000 / 1024×1000，0 console error）；panels 19 项 + store 53 项；1024 下右栏夹到 424、左栏按既有算法缩到 180；`SidebarStack` 不再用于右栏 |
+| 命令面板 35 条全部接入（FR-71，D-75） | 视图 / 场景 / 导入导出 / 编辑 / 诊断 / 布局全部接真实 store 或浏览器 I/O；新增六个面板的页签切换命令；移除折叠 / 展开占位；操作结果有 toast；`scenario-io.ts` 与工具栏共用下载 / 选择文件 | 端到端逐条执行：切换吸附、放大 / 复位、全选、切页签、重置布局、预置场景弹窗、导出下载、诊断、删除 / 撤销 / 重做、导入、新建空场景；35 条命令、无「未接入」标签 / 提示、0 console error |
+| 空格 + 左键任意位置平移（FR-02，D-76） | Canvas 根容器 capture 阶段接管 Space / 中键 pointerdown；`spaceHeldRef` + state；window blur / visibilitychange 复位；`data-space-held` 手型光标；Shift/LOD/几何不变 | Playwright：空白 / 设备卡 / 速率图例 / 帮助按钮 / 流控条起手均改变 viewport 且不移动设备、不误触按钮；中键仍可用；输入框中 Space 不劫持；窗口 blur 后手型复位；0 console error |
+
+**当前构建**：单包 JS **576.85 kB**（gzip 180.75 kB）+ 初始 jsx-runtime 8.77 kB（3.33 kB）+ A1 装饰 4.61 kB（1.30 kB）≈ 590 kB 初始；CSS **118.67 kB**（gzip 19.47 kB）；单包预算 600 kB 未触发。
+
+**未做 / 后续**：第一轮 mockup 里与 `CANVAS-CONTRACT` 冲突的画布规则（A2 正交走线、每皮肤速率色、改 LOD）仍不采用；右栏 `SidebarStack` / 折叠 / 权重数据保留但已无 UI；A1 等装饰在 1600 宽以下按破点隐藏部分元素，便于窄画布让位。

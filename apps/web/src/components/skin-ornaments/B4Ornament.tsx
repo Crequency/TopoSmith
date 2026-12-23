@@ -26,9 +26,9 @@ const TOP_RESERVE = 260;
 
 /** 判定行的三种状态（checkbox 小方格 + 文字）。 */
 const VERDICT = {
-  ok: { text: '通过', tone: 'text-emerald-300', box: 'border-emerald-500/70', glyph: '✓' },
-  fail: { text: '未通过', tone: 'text-rose-400', box: 'border-rose-400/70', glyph: '✕' },
-  idle: { text: '未运行', tone: 'text-slate-400', box: 'border-slate-500/60', glyph: '' },
+  ok: { text: '通过', tone: 'text-success-300', box: 'border-success-500/70', glyph: '✓' },
+  fail: { text: '未通过', tone: 'text-danger-400', box: 'border-danger-400/70', glyph: '✕' },
+  idle: { text: '未运行', tone: 'text-ink-400', box: 'border-line-500/60', glyph: '' },
 } as const;
 
 /** 上缘坐标标尺：分格刻度从图框顶边向内生长，A–H 居中；右端止于右上浮层之前。 */
@@ -42,12 +42,12 @@ function TopRuler(): ReactNode {
       {COLUMN_LABELS.map((label, index) => (
         <span
           key={label}
-          className="absolute top-0 h-[4px] w-px bg-slate-700/80"
+          className="absolute top-0 h-[4px] w-px bg-surface-700/80"
           style={{ left: (index / COLUMN_LABELS.length) * 100 + '%' }}
         />
       ))}
-      <span className="absolute top-0 right-0 h-[4px] w-px bg-slate-700/80" />
-      <div className="absolute inset-x-0 top-[9px] flex font-mono text-[9px] leading-[10px] text-slate-500">
+      <span className="absolute top-0 right-0 h-[4px] w-px bg-surface-700/80" />
+      <div className="absolute inset-x-0 top-[9px] flex font-mono text-[9px] leading-[10px] text-ink-500">
         {COLUMN_LABELS.map((label) => (
           <span key={label} className="flex-1 text-center">
             {label}
@@ -68,12 +68,12 @@ function LeftRuler(): ReactNode {
       {ROW_LABELS.map((label, index) => (
         <span
           key={label}
-          className="absolute left-0 h-px w-[4px] bg-slate-700/80"
+          className="absolute left-0 h-px w-[4px] bg-surface-700/80"
           style={{ top: (index / ROW_LABELS.length) * 100 + '%' }}
         />
       ))}
-      <span className="absolute bottom-0 left-0 h-px w-[4px] bg-slate-700/80" />
-      <div className="absolute inset-y-0 left-[5px] flex w-[11px] flex-col font-mono text-[9px] leading-none text-slate-500">
+      <span className="absolute bottom-0 left-0 h-px w-[4px] bg-surface-700/80" />
+      <div className="absolute inset-y-0 left-[5px] flex w-[11px] flex-col font-mono text-[9px] leading-none text-ink-500">
         {ROW_LABELS.map((label) => (
           <span key={label} className="flex flex-1 items-center justify-center">
             {label}
@@ -87,11 +87,11 @@ function LeftRuler(): ReactNode {
 /** 校核单的一行：蒙纳标签列 + 细线分隔的取值列。 */
 function SheetRow({ label, children }: { label: string; children: ReactNode }): ReactNode {
   return (
-    <div className="flex border-t border-slate-700/60">
-      <span className="w-[40px] shrink-0 border-r border-slate-700/60 px-2 py-[5px] text-[9px] leading-none tracking-[0.18em] text-slate-500">
+    <div className="flex border-t border-line-700/60">
+      <span className="w-[40px] shrink-0 border-r border-line-700/60 px-2 py-[5px] text-[9px] leading-none tracking-[0.18em] text-ink-500">
         {label}
       </span>
-      <span className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-[5px] text-[10px] leading-none text-slate-200">
+      <span className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-[5px] text-[10px] leading-none text-ink-200">
         {children}
       </span>
     </div>
@@ -113,11 +113,11 @@ export function B4Ornament(): ReactNode {
       {/* 双线图框：外框 / 内框都收在 11px 以内，让开自 12px 起的三个交互浮层 */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-[8px] border border-slate-500/55"
+        className="pointer-events-none absolute inset-[8px] border border-line-500/55"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-[11px] border border-slate-700/60"
+        className="pointer-events-none absolute inset-[11px] border border-line-700/60"
       />
 
       {!linkMode && <TopRuler />}
@@ -131,27 +131,27 @@ export function B4Ornament(): ReactNode {
        */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-16 left-7 hidden w-[184px] border border-slate-700 bg-slate-900/90 xl:block"
+        className="pointer-events-none absolute bottom-16 left-7 hidden w-[184px] border border-line-700 bg-surface-900/90 xl:block"
         style={{ boxShadow: '3px 3px 0 0 rgba(0, 0, 0, 0.16)' }}
       >
         {/* 表头：校核 / CHECK SHEET + 图号 */}
         <div className="flex items-center justify-between gap-2 px-2 py-[6px]">
           <div className="flex min-w-0 items-baseline gap-1">
-            <span className="text-[10px] font-semibold leading-none tracking-[0.16em] text-slate-300">
+            <span className="text-[10px] font-semibold leading-none tracking-[0.16em] text-ink-300">
               校核
             </span>
-            <span className="whitespace-nowrap font-mono text-[7px] leading-none tracking-[0.1em] text-slate-500">
+            <span className="whitespace-nowrap font-mono text-[7px] leading-none tracking-[0.1em] text-ink-500">
               / CHECK SHEET
             </span>
           </div>
-          <span className="shrink-0 font-mono text-[7px] leading-none tracking-[0.06em] text-slate-500">
+          <span className="shrink-0 font-mono text-[7px] leading-none tracking-[0.06em] text-ink-500">
             NO. B4-01
           </span>
         </div>
 
         {/* 图名：真实场景名，过长截断（title 保留全文） */}
         <SheetRow label="图名">
-          <span className="min-w-0 truncate text-[10px] leading-[13px] text-slate-200" title={scenarioName}>
+          <span className="min-w-0 truncate text-[10px] leading-[13px] text-ink-200" title={scenarioName}>
             {scenarioName}
           </span>
         </SheetRow>
@@ -159,7 +159,7 @@ export function B4Ornament(): ReactNode {
         {/* 规模：真实设备 / 链路数 */}
         <SheetRow label="设备">
           <span className="whitespace-nowrap tabular-nums">
-            {deviceCount} 台 <span className="text-slate-500">/</span> 链路 {cableCount}
+            {deviceCount} 台 <span className="text-ink-500">/</span> 链路 {cableCount}
           </span>
         </SheetRow>
 
@@ -178,8 +178,8 @@ export function B4Ornament(): ReactNode {
         </SheetRow>
 
         {/* 绿色校核章：压在纸卡右下角，-2deg 手盖感；双线框 + 硬底 */}
-        <div className="pointer-events-none absolute -right-2 -bottom-3 -rotate-2 border border-emerald-500/60 bg-slate-900/90 p-[2px]">
-          <div className="flex items-center gap-1.5 border border-emerald-500/40 px-1.5 py-[3px] text-emerald-300">
+        <div className="pointer-events-none absolute -right-2 -bottom-3 -rotate-2 border border-success-500/60 bg-surface-900/90 p-[2px]">
+          <div className="flex items-center gap-1.5 border border-success-500/40 px-1.5 py-[3px] text-success-300">
             <span className="font-mono text-[12px] leading-none font-bold">✓</span>
             <span className="flex flex-col gap-[2px] leading-none">
               <span className="text-[9px] font-semibold tracking-[0.18em]">校核</span>

@@ -184,7 +184,7 @@ export function SidebarTabs({ side, renderPage, tabHint }: SidebarTabsProps) {
         ? dropTarget.index + 1
         : dropTarget.index;
     return shown === index ? (
-      <span data-drop-indicator className="my-1 w-0.5 shrink-0 rounded bg-sky-500" />
+      <span data-drop-indicator className="my-1 w-0.5 shrink-0 rounded bg-primary-500" />
     ) : null;
   };
 
@@ -203,7 +203,7 @@ export function SidebarTabs({ side, renderPage, tabHint }: SidebarTabsProps) {
       <div
         role="tablist"
         aria-label={`${sideLabel}页面`}
-        className="flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b border-slate-800 bg-slate-900/80 px-1"
+        className="flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b border-line-800 bg-surface-900/80 px-1"
       >
         {tabs.map((cardId, index) => {
           const selected = cardId === active;
@@ -226,8 +226,8 @@ export function SidebarTabs({ side, renderPage, tabHint }: SidebarTabsProps) {
                 onKeyDown={onTabKeyDown(cardId)}
                 className={`flex cursor-grab items-center gap-1 border-b-2 px-2.5 py-2 text-[11px] font-medium whitespace-nowrap transition select-none active:cursor-grabbing focus:outline-none ${
                   selected
-                    ? 'border-sky-500 text-sky-300'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                    ? 'border-primary-500 text-primary-300'
+                    : 'border-transparent text-ink-400 hover:text-ink-200'
                 } ${isDragged ? 'opacity-40' : ''}`}
               >
                 {cardTitle(cardId)}
@@ -239,13 +239,13 @@ export function SidebarTabs({ side, renderPage, tabHint }: SidebarTabsProps) {
         {hint && (
           <span
             title={hint}
-            className="ml-auto min-w-0 max-w-[45%] shrink truncate self-center pl-2 text-[10px] text-slate-600"
+            className="ml-auto min-w-0 max-w-[45%] shrink truncate self-center pl-2 text-[10px] text-ink-600"
           >
             {hint}
           </span>
         )}
         {tabs.length === 0 && (
-          <span className="px-2 py-2 text-[10px] text-slate-600">
+          <span className="px-2 py-2 text-[10px] text-ink-600">
             这里还没有页面 —— 把{otherLabel}的页签拖过来即可
           </span>
         )}

@@ -21,10 +21,10 @@ export function LeftPanel() {
       <aside
         data-sidebar="left"
         style={{ width }}
-        className="flex min-h-0 shrink-0 flex-col bg-slate-900"
+        className="flex min-h-0 shrink-0 flex-col bg-surface-900"
       >
         <SidebarTabs side="left" renderPage={renderSidebarCard} />
-        <div className="shrink-0 border-t border-slate-800 px-3 py-1.5 text-[10px] leading-snug text-slate-600">
+        <div className="shrink-0 border-t border-line-800 px-3 py-1.5 text-[10px] leading-snug text-ink-600">
           拖设备到画布，或点设备卡片在视口内添加 · 拖动页签可换位 / 换栏
         </div>
       </aside>

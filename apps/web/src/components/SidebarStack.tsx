@@ -148,7 +148,7 @@ export function SidebarStack({ side, renderCard, cardHint, cardActions }: Sideba
 
   const indicator = (index: number) =>
     dragging && dropTarget?.side === side && dropTarget.index === index ? (
-      <div data-drop-indicator className="h-0.5 shrink-0 rounded bg-sky-500" />
+      <div data-drop-indicator className="h-0.5 shrink-0 rounded bg-primary-500" />
     ) : null;
 
   return (
@@ -278,7 +278,7 @@ function CardChrome({
   return (
     <section
       data-card={cardId}
-      className={`flex min-h-0 flex-1 flex-col border-b border-slate-800 ${
+      className={`flex min-h-0 flex-1 flex-col border-b border-line-800 ${
         dragged ? 'opacity-40' : ''
       }`}
     >
@@ -297,17 +297,17 @@ function CardChrome({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
         onKeyDown={onKeyDown}
-        className="flex shrink-0 cursor-grab items-center gap-1.5 bg-slate-900/80 px-2 py-1.5 text-left transition select-none hover:bg-slate-800/70 active:cursor-grabbing focus:bg-slate-800/70 focus:outline-none"
+        className="flex shrink-0 cursor-grab items-center gap-1.5 bg-surface-900/80 px-2 py-1.5 text-left transition select-none hover:bg-surface-800/70 active:cursor-grabbing focus:bg-surface-800/70 focus:outline-none"
       >
         <Icon
           node={uiIcon('chevron-right')}
           size={12}
-          className={`shrink-0 text-slate-500 transition-transform ${collapsed ? '' : 'rotate-90'}`}
+          className={`shrink-0 text-ink-500 transition-transform ${collapsed ? '' : 'rotate-90'}`}
         />
-        <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-300">
+        <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-ink-300">
           {label}
         </span>
-        {hint && <span className="shrink-0 text-[10px] text-slate-600">{hint}</span>}
+        {hint && <span className="shrink-0 text-[10px] text-ink-600">{hint}</span>}
         {actions && (
           // 标题栏里的按钮不该触发拖拽或折叠
           <span
@@ -414,7 +414,7 @@ function WeightSeparator({
           DEFAULT_RIGHT_WEIGHTS[belowId] ?? 1,
         )
       }
-      className="h-1.5 shrink-0 cursor-row-resize bg-slate-800 transition hover:bg-sky-500/60 focus:bg-sky-500/60 focus:outline-none"
+      className="h-1.5 shrink-0 cursor-row-resize bg-surface-800 transition hover:bg-primary-500/60 focus:bg-primary-500/60 focus:outline-none"
     />
   );
 }

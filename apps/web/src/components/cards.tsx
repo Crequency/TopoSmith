@@ -44,7 +44,7 @@ export function renderSidebarCard(cardId: string): ReactNode {
         </div>
       );
     default:
-      return <p className="px-3 py-2 text-[11px] text-slate-500">未知页面「{cardId}」。</p>;
+      return <p className="px-3 py-2 text-[11px] text-ink-500">未知页面「{cardId}」。</p>;
   }
 }
 

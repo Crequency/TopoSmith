@@ -69,13 +69,13 @@ function RulerTicks({
           return axis === 'x' ? (
             <span
               key={index}
-              className="absolute bottom-0 h-[6px] w-px bg-slate-500/25"
+              className="absolute bottom-0 h-[6px] w-px bg-surface-500/25"
               style={{ left: tick.pos }}
             />
           ) : (
             <span
               key={index}
-              className="absolute right-0 h-px w-[6px] bg-slate-500/25"
+              className="absolute right-0 h-px w-[6px] bg-surface-500/25"
               style={{ top: tick.pos }}
             />
           );
@@ -87,18 +87,18 @@ function RulerTicks({
           <Fragment key={index}>
             {axis === 'x' ? (
               <span
-                className="absolute inset-y-0 w-px bg-slate-500/50"
+                className="absolute inset-y-0 w-px bg-surface-500/50"
                 style={{ left: tick.pos }}
               />
             ) : (
               <span
-                className="absolute inset-x-0 h-px bg-slate-500/50"
+                className="absolute inset-x-0 h-px bg-surface-500/50"
                 style={{ top: tick.pos }}
               />
             )}
             {labelVisible ? (
               <span
-                className="absolute font-mono text-[8px] leading-none tracking-[.02em] text-slate-500 tabular-nums"
+                className="absolute font-mono text-[8px] leading-none tracking-[.02em] text-ink-500 tabular-nums"
                 style={
                   axis === 'x'
                     ? { left: tick.pos + 3, top: 2 }
@@ -119,8 +119,8 @@ function RulerTicks({
 function Crosshair({ className }: { className: string }): ReactNode {
   return (
     <span className={`relative inline-block shrink-0 ${className}`}>
-      <span className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-sky-400" />
-      <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-sky-400" />
+      <span className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-primary-400" />
+      <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-primary-400" />
     </span>
   );
 }
@@ -150,33 +150,33 @@ export function C1Ornament(): ReactNode {
         <>
           {/* 上缘标尺：止于右上角读数 / 图例之前 */}
           <div
-            className="pointer-events-none absolute left-0 top-0 hidden overflow-hidden border-b border-r border-slate-800 bg-slate-900/90 lg:block"
+            className="pointer-events-none absolute left-0 top-0 hidden overflow-hidden border-b border-r border-line-800 bg-surface-900/90 lg:block"
             style={{ width: topWidth, height: RULER }}
           >
             <RulerTicks ticks={xTicks} axis="x" length={topWidth} />
             {centerScreenX < topWidth - 2 ? (
               <span
-                className="absolute inset-y-0 w-px bg-sky-400/60"
+                className="absolute inset-y-0 w-px bg-primary-400/60"
                 style={{ left: centerScreenX }}
               />
             ) : null}
           </div>
           {/* 左缘标尺：止于左下角流控条之上 */}
           <div
-            className="pointer-events-none absolute left-0 top-0 hidden overflow-hidden border-b border-r border-slate-800 bg-slate-900/90 lg:block"
+            className="pointer-events-none absolute left-0 top-0 hidden overflow-hidden border-b border-r border-line-800 bg-surface-900/90 lg:block"
             style={{ width: RULER, height: leftHeight }}
           >
             <RulerTicks ticks={yTicks} axis="y" length={leftHeight} />
             {centerScreenY < leftHeight - 2 ? (
               <span
-                className="absolute inset-x-0 h-px bg-sky-400/60"
+                className="absolute inset-x-0 h-px bg-primary-400/60"
                 style={{ top: centerScreenY }}
               />
             ) : null}
           </div>
           {/* 左上角块：准星压住两条标尺的交点 */}
           <div
-            className="pointer-events-none absolute left-0 top-0 z-10 hidden h-[18px] w-[18px] items-center justify-center border-b border-r border-slate-800 bg-slate-900 lg:flex"
+            className="pointer-events-none absolute left-0 top-0 z-10 hidden h-[18px] w-[18px] items-center justify-center border-b border-r border-line-800 bg-surface-900 lg:flex"
           >
             <Crosshair className="h-[9px] w-[9px]" />
           </div>
@@ -185,44 +185,44 @@ export function C1Ornament(): ReactNode {
 
       {/* 坐标 HUD：贴在左缘标尺旁、左下角流向控制条的上方 */}
       <div
-        className="pointer-events-none absolute bottom-[60px] left-3 flex items-center gap-1.5 rounded-[3px] border border-slate-800 bg-slate-900/85 px-2 py-1.5 font-mono text-[10px] leading-none whitespace-nowrap text-slate-400 lg:left-[26px]"
+        className="pointer-events-none absolute bottom-[60px] left-3 flex items-center gap-1.5 rounded-[3px] border border-line-800 bg-surface-900/85 px-2 py-1.5 font-mono text-[10px] leading-none whitespace-nowrap text-ink-400 lg:left-[26px]"
       >
         <Crosshair className="h-[9px] w-[9px]" />
         <span className="flex items-baseline gap-1">
-          <span className="text-slate-500">x</span>
-          <span className="inline-block min-w-[4ch] text-right text-slate-100 tabular-nums">
+          <span className="text-ink-500">x</span>
+          <span className="inline-block min-w-[4ch] text-right text-ink-100 tabular-nums">
             {centerX}
           </span>
         </span>
         <span className="flex items-baseline gap-1">
-          <span className="text-slate-500">y</span>
-          <span className="inline-block min-w-[4ch] text-right text-slate-100 tabular-nums">
+          <span className="text-ink-500">y</span>
+          <span className="inline-block min-w-[4ch] text-right text-ink-100 tabular-nums">
             {centerY}
           </span>
         </span>
-        <span className="h-[10px] w-px bg-slate-800" />
+        <span className="h-[10px] w-px bg-surface-800" />
         <span className="flex items-baseline gap-1">
-          <span className="text-slate-500">缩放</span>
-          <span className="inline-block min-w-[4ch] text-right text-slate-200 tabular-nums">
+          <span className="text-ink-500">缩放</span>
+          <span className="inline-block min-w-[4ch] text-right text-ink-200 tabular-nums">
             {zoom}%
           </span>
         </span>
-        <span className="h-[10px] w-px bg-slate-800" />
+        <span className="h-[10px] w-px bg-surface-800" />
         <span className="flex items-baseline gap-1">
-          <span className={snapEnabled ? 'text-slate-500' : 'text-slate-600'}>吸附</span>
+          <span className={snapEnabled ? 'text-ink-500' : 'text-ink-600'}>吸附</span>
           <span
             className={
               snapEnabled
-                ? 'text-sky-300 tabular-nums'
-                : 'text-slate-500'
+                ? 'text-primary-300 tabular-nums'
+                : 'text-ink-500'
             }
           >
             {snapEnabled ? GRID_SIZE : '关'}
           </span>
         </span>
         <span className="flex items-baseline gap-1">
-          <span className="text-slate-500">网格</span>
-          <span className="text-slate-400 tabular-nums">{GRID_SIZE}</span>
+          <span className="text-ink-500">网格</span>
+          <span className="text-ink-400 tabular-nums">{GRID_SIZE}</span>
         </span>
       </div>
     </>

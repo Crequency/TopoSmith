@@ -18,10 +18,10 @@ import { useApp } from '../state/store';
 import { Button } from './ui';
 
 const TRANSITION_STYLE: Record<ReachabilityTransition, { text: string; label: string }> = {
-  broken: { text: 'text-rose-300', label: '由通变不通' },
-  restored: { text: 'text-emerald-300', label: '由不通变通' },
-  'still-ok': { text: 'text-slate-500', label: '仍可达' },
-  'still-fail': { text: 'text-amber-300', label: '仍不可达' },
+  broken: { text: 'text-danger-300', label: '由通变不通' },
+  restored: { text: 'text-success-300', label: '由不通变通' },
+  'still-ok': { text: 'text-ink-500', label: '仍可达' },
+  'still-fail': { text: 'text-warning-300', label: '仍不可达' },
 };
 
 /** 只展示"有变化"的对；仍可达的海量行只是噪声，用汇总数字交代 */
@@ -87,16 +87,16 @@ export function ScenarioDiff() {
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
-          className="flex items-center gap-1 rounded px-1 py-0.5 text-[11px] font-semibold text-slate-300 hover:bg-slate-800/60"
+          className="flex items-center gap-1 rounded px-1 py-0.5 text-[11px] font-semibold text-ink-300 hover:bg-surface-800/60"
         >
-          <span className="w-3 text-slate-500">{open ? '▾' : '▸'}</span>
+          <span className="w-3 text-ink-500">{open ? '▾' : '▸'}</span>
           场景对比
         </button>
-        <span className="text-[10px] text-slate-500">改动打破了什么</span>
+        <span className="text-[10px] text-ink-500">改动打破了什么</span>
         {counts && (
           <span
             className={`ml-auto shrink-0 text-[10px] ${
-              counts.broken > 0 ? 'text-rose-300' : 'text-emerald-300'
+              counts.broken > 0 ? 'text-danger-300' : 'text-success-300'
             }`}
           >
             断 {counts.broken} / 复通 {counts.restored}
@@ -134,14 +134,14 @@ export function ScenarioDiff() {
             </Button>
           </div>
 
-          <p className="text-[10px] leading-snug text-slate-500">
+          <p className="text-[10px] leading-snug text-ink-500">
             参照：{diff.reference ? (diff.referenceLabel ?? diff.reference.name) : '（未选择）'}
             {' · '}
             对比范围：{batch.srcIds.length} 源 × {batch.dstIds.length} 目标（在「批量可达性」里调整）
           </p>
 
           {diff.reference && (
-            <p className="text-[10px] leading-snug text-slate-500">
+            <p className="text-[10px] leading-snug text-ink-500">
               当前场景「{scenario.name}」共 {scenario.devices.length} 台 / {scenario.cables.length} 条链路；
               参照「{diff.reference.name}」共 {diff.reference.devices.length} 台 /{' '}
               {diff.reference.cables.length} 条链路。
@@ -149,41 +149,41 @@ export function ScenarioDiff() {
           )}
 
           {diff.rejected && (
-            <p className="rounded border border-amber-800 bg-amber-500/10 px-2 py-1 text-[10px] leading-snug text-amber-200">
+            <p className="rounded border border-warning-800 bg-warning-500/10 px-2 py-1 text-[10px] leading-snug text-warning-200">
               上次对比被拒绝：{diff.rejected.pairCount} 对超过上限 {diff.rejected.maxPairs}。
               请在「批量可达性」里缩小源或目标范围。
             </p>
           )}
 
           {stale && (
-            <p className="rounded border border-amber-800 bg-amber-500/10 px-2 py-1 text-[10px] leading-snug text-amber-200">
+            <p className="rounded border border-warning-800 bg-warning-500/10 px-2 py-1 text-[10px] leading-snug text-warning-200">
               当前拓扑已改动，下面结论来自改动之前 —— 请重新对比。
             </p>
           )}
 
           {diff.result ? (
             <>
-              <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-2">
-                <div className="mb-1 text-[10px] font-semibold text-slate-400">结构差异</div>
+              <div className="rounded-lg border border-line-800 bg-surface-950/40 p-2">
+                <div className="mb-1 text-[10px] font-semibold text-ink-400">结构差异</div>
                 <ul className="max-h-40 space-y-0.5 overflow-y-auto text-[10px] leading-snug">
                   {diff.result.diff.devices.length === 0 && diff.result.diff.cables.length === 0 && (
-                    <li className="text-slate-500">没有结构差异。</li>
+                    <li className="text-ink-500">没有结构差异。</li>
                   )}
                   {diff.result.diff.devices.map((device) => (
-                    <li key={'d-' + device.id} className="text-slate-300">
-                      <span className="text-slate-500">设备 </span>
+                    <li key={'d-' + device.id} className="text-ink-300">
+                      <span className="text-ink-500">设备 </span>
                       {device.name}
-                      <span className="ml-1 text-slate-500">
+                      <span className="ml-1 text-ink-500">
                         {device.kind === 'added' ? '新增' : device.kind === 'removed' ? '删除' : ''}
                         {device.fields.length > 0 ? '改：' + device.fields.join(' / ') : ''}
                       </span>
                     </li>
                   ))}
                   {diff.result.diff.cables.map((cable) => (
-                    <li key={'c-' + cable.id} className="text-slate-300">
-                      <span className="text-slate-500">线缆 </span>
+                    <li key={'c-' + cable.id} className="text-ink-300">
+                      <span className="text-ink-500">线缆 </span>
                       {cable.id}
-                      <span className="ml-1 text-slate-500">
+                      <span className="ml-1 text-ink-500">
                         {cable.kind === 'added' ? '新增' : cable.kind === 'removed' ? '删除' : ''}
                         {cable.fields.length > 0 ? '改：' + cable.fields.join(' / ') : ''}
                       </span>
@@ -192,11 +192,11 @@ export function ScenarioDiff() {
                 </ul>
               </div>
 
-              <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-2">
-                <div className="mb-1 flex items-center gap-2 text-[10px] font-semibold text-slate-400">
+              <div className="rounded-lg border border-line-800 bg-surface-950/40 p-2">
+                <div className="mb-1 flex items-center gap-2 text-[10px] font-semibold text-ink-400">
                   <span>可达性影响</span>
                   {counts && (
-                    <span className="font-normal text-slate-500">
+                    <span className="font-normal text-ink-500">
                       断 {counts.broken} · 复通 {counts.restored} · 仍通 {counts.stillOk} · 仍断{' '}
                       {counts.stillFail}
                       {counts.reasonChanged > 0 ? ` · 原因变了 ${counts.reasonChanged}` : ''}
@@ -205,14 +205,14 @@ export function ScenarioDiff() {
                   <button
                     type="button"
                     onClick={() => setShowAll((value) => !value)}
-                    className="ml-auto rounded border border-slate-700 px-1.5 py-0.5 text-[10px] font-normal text-slate-400 hover:border-sky-600 hover:text-sky-300"
+                    className="ml-auto rounded border border-line-700 px-1.5 py-0.5 text-[10px] font-normal text-ink-400 hover:border-primary-600 hover:text-primary-300"
                   >
                     {showAll ? '只看变化' : '看全部'}
                   </button>
                 </div>
                 <ul className="max-h-56 space-y-0.5 overflow-y-auto text-[10px] leading-snug">
                   {visible.length === 0 && (
-                    <li className="text-slate-500">
+                    <li className="text-ink-500">
                       所选范围内没有可达性变化 —— 这次改动不影响这些设备之间的连通性。
                     </li>
                   )}
@@ -220,17 +220,17 @@ export function ScenarioDiff() {
                     const style = TRANSITION_STYLE[pair.transition];
                     return (
                       <li key={pair.srcId + '>' + pair.dstId} className="flex items-baseline gap-1">
-                        <span className="min-w-0 truncate text-slate-300">
+                        <span className="min-w-0 truncate text-ink-300">
                           {pair.srcName} → {pair.dstName}
                         </span>
                         <span className={`shrink-0 ${style.text}`}>{style.label}</span>
                         {!pair.after && (
-                          <span className="shrink-0 text-slate-500">
+                          <span className="shrink-0 text-ink-500">
                             {REASON_TITLE[pair.afterReason]}
                           </span>
                         )}
                         {pair.reasonChanged && (
-                          <span className="shrink-0 text-amber-300">
+                          <span className="shrink-0 text-warning-300">
                             （原因 {pair.beforeReason} → {pair.afterReason}）
                           </span>
                         )}
@@ -241,7 +241,7 @@ export function ScenarioDiff() {
               </div>
             </>
           ) : (
-            <p className="text-[10px] leading-snug text-slate-500">
+            <p className="text-[10px] leading-snug text-ink-500">
               选一份改动前的场景 JSON 作为参照，点「开始对比」。对比会先列出结构与配置差异，
               再按当前源 / 目标范围给出"由通变不通 / 由不通变通"的对。
             </p>

@@ -13,8 +13,8 @@ import { useApp } from '../state/store';
 export function Palette() {
   return (
     <div data-testid="palette-page" className="flex min-h-0 flex-1 flex-col">
-      <header className="shrink-0 border-b border-slate-800 px-3 py-2">
-        <p className="text-[10px] leading-snug text-slate-500">拖到画布，或点击在视口内添加</p>
+      <header className="shrink-0 border-b border-line-800 px-3 py-2">
+        <p className="text-[10px] leading-snug text-ink-500">拖到画布，或点击在视口内添加</p>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -55,10 +55,10 @@ function PaletteGroup({
   const templates = templatesByGroup(groupId as TemplateGroup);
 
   return (
-    <section className="border-b border-slate-800/60 px-2 py-2">
+    <section className="border-b border-line-800/60 px-2 py-2">
       <div className="mb-1.5 flex items-baseline justify-between px-1">
-        <h3 className="text-[11px] font-semibold text-slate-400">{label}</h3>
-        <span className="text-[10px] text-slate-600">{hint}</span>
+        <h3 className="text-[11px] font-semibold text-ink-400">{label}</h3>
+        <span className="text-[10px] text-ink-600">{hint}</span>
       </div>
       <ul className="flex flex-col gap-1">
       {templates.map((template) => (
@@ -72,21 +72,21 @@ function PaletteGroup({
             }}
             onClick={() => addAtCenter(template.key)}
             title={template.note ?? template.label}
-            className="flex w-full cursor-grab items-center gap-2 rounded-md border border-slate-800 bg-slate-950/60 px-2 py-1.5 text-left transition hover:border-sky-600 hover:bg-slate-800/60 active:cursor-grabbing"
+            className="flex w-full cursor-grab items-center gap-2 rounded-md border border-line-800 bg-surface-950/60 px-2 py-1.5 text-left transition hover:border-primary-600 hover:bg-surface-800/60 active:cursor-grabbing"
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded bg-slate-800 text-sky-300">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded bg-surface-800 text-primary-300">
               <Icon node={deviceIcon(template.kind, template.subtype)} size={15} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[11px] font-medium text-slate-200">
+              <span className="block truncate text-[11px] font-medium text-ink-200">
                 {template.label}
               </span>
-              <span className="flex items-center gap-1 text-[10px] text-slate-500">
+              <span className="flex items-center gap-1 text-[10px] text-ink-500">
                 <span className="truncate">
                   {template.ports.length} 端口
                   {template.builtinExtension ? ' · 内置扩展' : ''}
                 </span>
-                <span className="ml-auto flex shrink-0 items-center gap-0.5 text-slate-600">
+                <span className="ml-auto flex shrink-0 items-center gap-0.5 text-ink-600">
                   {[...new Set(template.ports.map((port) => port.medium))].map((medium) => (
                     <Icon key={medium} node={portIcon(medium)} size={10} />
                   ))}
