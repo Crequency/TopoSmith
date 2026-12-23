@@ -2,7 +2,7 @@
  * 命令菜单的**内容与过滤**（纯数据 + 纯函数，FR-71）
  *
  * 所有命令都已接入（`wired: true` + 类型化 `action`）：外观（六套皮肤、三种模式、
- * 打开设置）、视图、场景、编辑、诊断，以及布局（重置 + 六个面板的页签切换）。
+ * 打开设置）、视图、场景、编辑、诊断，以及布局（重置 + 七个面板的页签切换）。
  * 每个 action 都由命令面板调用真实 store / 浏览器动作；`wired` 字段保留是为了
  * 兼容旧调用与测试，不再存在占位命令。
  *
@@ -13,6 +13,7 @@
 
 import { SKINS, type AppearanceMode, type SkinId } from '../skins/registry';
 import { DEFAULT_CARDS } from './panels';
+import type { UiIconName } from './icons';
 
 /** 命令面板要执行的动作（全部是真实动作；面板据此调用 store / 浏览器 API） */
 export type MenuCommandAction =
@@ -182,7 +183,7 @@ export const COMMANDS: MenuCommand[] = [
   { id: 'diag.dns', label: '运行 DNS 解析路径', group: '诊断', wired: true, action: { type: 'diag.run', kind: 'dns' } },
   { id: 'diag.clear-cache', label: '清空 DNS 缓存', group: '诊断', wired: true, action: { type: 'diag.clear-cache' } },
   { id: 'layout.reset', label: '重置侧栏布局', group: '布局', wired: true, action: { type: 'layout.reset' } },
-  // 六个面板的页签切换：卡片在左 / 右哪一侧，setActiveTab 就切哪一侧的当前页
+  // 七个面板的页签切换：卡片在左 / 右哪一侧，setActiveTab 就切哪一侧的当前页
   ...DEFAULT_CARDS.map(
     (card): MenuCommand => ({
       id: `layout.tab.${card.id}`,
@@ -193,6 +194,71 @@ export const COMMANDS: MenuCommand[] = [
     }),
   ),
 ];
+
+/** 分组标题左侧的小图标（命令面板的六组，与 GROUP_ORDER 对应） */
+export const COMMAND_GROUP_ICONS: Record<string, UiIconName> = {
+  外观: 'appearance',
+  视图: 'view',
+  场景: 'scenario',
+  编辑: 'edit',
+  诊断: 'diagnose',
+  布局: 'layout',
+};
+
+/** 分组图标；未知分组退回通用的命令图标（不渲染空占位） */
+export function commandGroupIcon(group: string): UiIconName {
+  return COMMAND_GROUP_ICONS[group] ?? 'command';
+}
+
+/**
+ * 每条命令左侧的图标：按**真实动作**派生（而不是在 COMMANDS 里逐条重复一份 icon 字段），
+ * 这样以后新增命令只要动作类型落在已知集合里，图标就自动跟上；未知动作退回分组图标。
+ */
+export function commandIcon(command: MenuCommand): UiIconName {
+  const action = command.action;
+  switch (action?.type) {
+    case 'appearance.skin':
+      return 'appearance';
+    case 'appearance.mode':
+      return 'mode';
+    case 'open-settings':
+      return 'settings';
+    case 'view.fit':
+      return 'maximize';
+    case 'view.zoom':
+      return action.factor >= 1 ? 'zoom-in' : 'zoom-out';
+    case 'view.zoom-reset':
+      return 'replay';
+    case 'view.toggle-snap':
+      return 'snap';
+    case 'scenario.presets':
+      return 'scenario';
+    case 'scenario.new':
+      return 'scenario-new';
+    case 'scenario.import':
+      return 'scenario-import';
+    case 'scenario.export':
+      return 'scenario-export';
+    case 'edit.undo':
+      return 'undo';
+    case 'edit.redo':
+      return 'redo';
+    case 'edit.select-all':
+      return 'select-all';
+    case 'edit.delete-selection':
+      return 'delete';
+    case 'diag.run':
+      return action.kind === 'dns' ? 'dns' : 'diagnose';
+    case 'diag.clear-cache':
+      return 'clear';
+    case 'layout.reset':
+      return 'replay';
+    case 'layout.tab':
+      return 'layout';
+    default:
+      return commandGroupIcon(command.group);
+  }
+}
 
 export interface CommandSection {
   group: string;

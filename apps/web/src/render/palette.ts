@@ -18,12 +18,75 @@
  */
 
 import type { DeviceKind } from '@toposmith/schema';
-import type { ResolvedMode } from '../skins/registry';
+import type { ResolvedMode, SkinId } from '../skins/registry';
 
 /** 画布字体栈默认值：与 draw.ts 原先的 UI_FONT / MONO_FONT 保持一致（默认暗色不回归） */
 export const DEFAULT_FONT_SANS =
   "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC', ui-sans-serif, system-ui, sans-serif";
 export const DEFAULT_FONT_MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
+
+/* ────────────────────────────── 画布母题（motifs） ────────────────────────────── */
+
+/**
+ * 画布母题：皮肤之间**离散**的视觉语言差异，由数据驱动，draw.ts 只按字段分支，
+ * 不识别具体皮肤 id。
+ *
+ * 这些枚举没有做成 CSS 颜色 token，因为它们在 `skins.css` 里本来就没有对应变量；
+ * 皮肤值集中在下面 `SKIN_MOTIFS` 表里。若将来 `skins.css` 想接管，也可以写同名
+ * `--skin-canvas-*` 自定义属性覆盖（见 `currentCanvasPalette()`）。
+ */
+export const COVERAGE_TEXTURES = ['flat', 'hatch', 'dots'] as const;
+export type CoverageTexture = (typeof COVERAGE_TEXTURES)[number];
+export const GRID_STYLES = ['lines', 'dots'] as const;
+export type GridStyle = (typeof GRID_STYLES)[number];
+export const CARD_TITLE_STYLES = ['default', 'inverse'] as const;
+export type CardTitleStyle = (typeof CARD_TITLE_STYLES)[number];
+export const SPEED_LABEL_STYLES = ['pill', 'block'] as const;
+export type SpeedLabelStyle = (typeof SPEED_LABEL_STYLES)[number];
+
+/** 一套皮肤的完整画布母题数据 */
+export interface CanvasMotifs {
+  /** 覆盖区纹理：平涂 / 45° 排线（A1）/ 点阵（A2） */
+  coverageTexture: CoverageTexture;
+  /** 网格样式：线网格 / 点阵网格（C1） */
+  gridStyle: GridStyle;
+  /** 设备卡片标题：默认文字 / 黑底反白标题条（A2） */
+  cardTitleStyle: CardTitleStyle;
+  /** 速率标签：圆角胶囊 / 硬边方块（A2） */
+  speedLabelStyle: SpeedLabelStyle;
+  /** 反白标题条底色（仅 cardTitleStyle='inverse' 使用） */
+  cardTitleBg: string;
+  /** 反白标题条文字色（仅 cardTitleStyle='inverse' 使用） */
+  cardTitleInk: string;
+}
+
+/** 未匹配到皮肤时的母题（= 其他皮肤保持原观感：平涂、线网格、默认卡头、胶囊标签） */
+export const DEFAULT_MOTIFS: CanvasMotifs = {
+  coverageTexture: 'flat',
+  gridStyle: 'lines',
+  cardTitleStyle: 'default',
+  speedLabelStyle: 'pill',
+  cardTitleBg: '#0f172a',
+  cardTitleInk: '#e2e8f0',
+};
+
+/** 皮肤 → 画布母题。除 A1 / A2 / C1 外全部保持默认母题。 */
+export const SKIN_MOTIFS: Record<SkinId, CanvasMotifs> = {
+  'a1-survey': { ...DEFAULT_MOTIFS, coverageTexture: 'hatch' },
+  'c1-workbench': { ...DEFAULT_MOTIFS, gridStyle: 'dots' },
+  'a2-swiss': {
+    ...DEFAULT_MOTIFS,
+    coverageTexture: 'dots',
+    cardTitleStyle: 'inverse',
+    speedLabelStyle: 'block',
+    // A2 反白印刷：黑标题条 + 纸白字在浅 / 深两种模式下都保持一致
+    cardTitleBg: '#111110',
+    cardTitleInk: '#f7f6f1',
+  },
+  'b2-rackface': { ...DEFAULT_MOTIFS },
+  'b4-blueprint': { ...DEFAULT_MOTIFS },
+  'b1-oscilloscope': { ...DEFAULT_MOTIFS },
+};
 
 /**
  * 画布用到的全部颜色 / 字体 token。
@@ -36,6 +99,9 @@ export interface CanvasPalette {
   mode: ResolvedMode;
   fontSans: string;
   fontMono: string;
+
+  /** 画布母题（数据驱动；draw.ts 只按这些字段分支） */
+  motifs: CanvasMotifs;
 
   /** 画布容器底色（--skin-canvas-bg；新 token，回退 --skin-surface-canvas / #020617） */
   canvasBg: string;
@@ -125,6 +191,8 @@ export const DEFAULT_PALETTE: CanvasPalette = {
   mode: 'dark',
   fontSans: DEFAULT_FONT_SANS,
   fontMono: DEFAULT_FONT_MONO,
+
+  motifs: DEFAULT_MOTIFS,
 
   canvasBg: '#020617',
 
@@ -297,6 +365,17 @@ function readToken(
   return fallback;
 }
 
+/** 读一个枚举型母题 token；值不在白名单内（或未定义）时回落到皮肤表里的值 */
+function readMotif<T extends string>(
+  style: CSSStyleDeclaration,
+  name: string,
+  allowed: readonly T[],
+  fallback: T,
+): T {
+  const value = style.getPropertyValue(name).trim();
+  return (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
 /**
  * 当前生效的画布调色板。
  *
@@ -319,11 +398,22 @@ export function currentCanvasPalette(): CanvasPalette {
   const fontToken = (fallback: string, ...names: string[]): string =>
     token(fallback, ...names).replace(/\s+/g, ' ').trim();
   const d = DEFAULT_PALETTE;
+  // 皮肤表里的母题是基线；skins.css 若提供 --skin-canvas-* 同名 token 则以 CSS 为准
+  const baseMotifs = (SKIN_MOTIFS as Record<string, CanvasMotifs | undefined>)[skin] ?? DEFAULT_MOTIFS;
+  const motifs: CanvasMotifs = {
+    coverageTexture: readMotif(style, '--skin-canvas-coverage-texture', COVERAGE_TEXTURES, baseMotifs.coverageTexture),
+    gridStyle: readMotif(style, '--skin-canvas-grid-style', GRID_STYLES, baseMotifs.gridStyle),
+    cardTitleStyle: readMotif(style, '--skin-canvas-card-title-style', CARD_TITLE_STYLES, baseMotifs.cardTitleStyle),
+    speedLabelStyle: readMotif(style, '--skin-canvas-speed-label-style', SPEED_LABEL_STYLES, baseMotifs.speedLabelStyle),
+    cardTitleBg: token(baseMotifs.cardTitleBg, '--skin-canvas-card-title-bg'),
+    cardTitleInk: token(baseMotifs.cardTitleInk, '--skin-canvas-card-title-ink'),
+  };
 
   const palette: CanvasPalette = {
     mode,
     fontSans: fontToken(d.fontSans, '--skin-font-sans'),
     fontMono: fontToken(d.fontMono, '--skin-font-mono'),
+    motifs,
     canvasBg: token(d.canvasBg, '--skin-canvas-bg', '--skin-surface-canvas'),
 
     grid: token(d.grid, '--skin-canvas-grid'),

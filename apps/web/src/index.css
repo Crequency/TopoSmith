@@ -230,3 +230,13 @@ canvas {
 [data-space-held='true'] * {
   cursor: grab !important;
 }
+
+/*
+ * C1 工位控件（工具轨 / 小地图 / LOD）挂在 Canvas 根容器之外的兄弟层：
+ * 按住空格时让它们暂时 pointer-events-none，指针穿透到下方 Canvas，
+ * 从工具轨 / 小地图上起手也能平移；松开空格立刻恢复可点击。
+ */
+:root:has([data-space-held='true']) [data-skin-workbench],
+:root:has([data-space-held='true']) [data-skin-workbench] * {
+  pointer-events: none !important;
+}

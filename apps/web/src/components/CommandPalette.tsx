@@ -15,6 +15,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   APPEARANCE_MODE_LABELS,
+  commandGroupIcon,
+  commandIcon,
   filterCommands,
   flattenCommands,
   type MenuCommand,
@@ -30,9 +32,15 @@ const isMac =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const mod = isMac ? '⌘' : 'Ctrl';
 
-function Kbd({ children }: { children: string }) {
+function Kbd({ children, active = false }: { children: string; active?: boolean }) {
   return (
-    <kbd className="inline-flex min-w-[1.5rem] items-center justify-center rounded border border-line-600 border-b-2 border-b-line-500 bg-surface-800 px-1 py-0.5 font-mono text-[10px] font-semibold text-ink-300">
+    <kbd
+      className={`inline-flex h-5 min-w-[1.5rem] items-center justify-center rounded border border-b-2 px-1.5 font-mono text-[10px] leading-none font-semibold ${
+        active
+          ? 'border-on-emphasis/40 border-b-on-emphasis/60 bg-on-emphasis/10 text-on-emphasis'
+          : 'border-line-600 border-b-line-500 bg-surface-800 text-ink-300'
+      }`}
+    >
       {children}
     </kbd>
   );
@@ -222,7 +230,7 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-surface-950/60 px-4 pt-[10vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-surface-950/60 px-4 pt-[11vh] backdrop-blur-sm"
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) close();
       }}
@@ -231,12 +239,12 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="命令菜单"
-        className="flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-line-700 bg-surface-900 shadow-2xl"
+        className="flex max-h-[72vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-700 bg-surface-900 shadow-2xl"
         onKeyDown={onKeyDown}
       >
-        <div className="flex shrink-0 items-center gap-2 border-b border-line-800 px-3 py-2.5">
-          <Icon node={uiIcon('search')} size={14} className="shrink-0 text-ink-500" />
-          <span aria-hidden className="shrink-0 font-mono text-xs text-primary-400">
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-line-800 px-4 py-3">
+          <Icon node={uiIcon('search')} size={15} className="shrink-0 text-primary-400" />
+          <span aria-hidden className="shrink-0 font-mono text-sm leading-none text-primary-400">
             &gt;
           </span>
           <input
@@ -246,24 +254,29 @@ export function CommandPalette() {
             aria-label="命令搜索"
             placeholder="输入命令名称…"
             onChange={(event) => setQuery(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-xs text-ink-100 outline-none placeholder:text-ink-500"
+            className="min-w-0 flex-1 bg-transparent text-[13px] leading-5 text-ink-100 outline-none placeholder:text-ink-500"
           />
-          <span className="flex shrink-0 items-center gap-1" title="再按一次可关闭">
-            <Kbd>{mod}</Kbd>
-            <Kbd>⇧</Kbd>
-            <Kbd>P</Kbd>
+          <span className="flex shrink-0 items-center gap-1.5" title="Esc 关闭 · 再按一次快捷键也可关闭">
+            <Kbd>Esc</Kbd>
           </span>
         </div>
 
-        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-1">
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
           {flat.length === 0 ? (
-            <p className="px-3 py-6 text-center text-[11px] text-ink-500">
-              没有匹配「{query.trim()}」的命令
-            </p>
+            <div className="flex flex-col items-center gap-1.5 px-4 py-10 text-center">
+              <Icon node={uiIcon('search')} size={18} className="shrink-0 text-ink-600" />
+              <p className="text-[11px] text-ink-400">没有匹配「{query.trim()}」的命令</p>
+              <p className="text-[10px] text-ink-600">试试「皮肤」「诊断」「面板」等关键词</p>
+            </div>
           ) : (
             sections.map((section) => (
               <section key={section.group} className="flex flex-col py-0.5">
-                <h3 className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-500">
+                <h3 className="flex items-center gap-1.5 px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-[0.08em] text-ink-500 uppercase select-none">
+                  <Icon
+                    node={uiIcon(commandGroupIcon(section.group))}
+                    size={11}
+                    className="shrink-0 text-ink-600"
+                  />
                   {section.group}
                 </h3>
                 {section.commands.map((command) => {
@@ -278,16 +291,31 @@ export function CommandPalette() {
                       data-active={isActive}
                       onMouseMove={() => setActive(index)}
                       onClick={() => activate(command)}
-                      className={`flex items-center gap-2 px-3 py-1.5 text-left text-[11px] transition ${
-                        isActive ? 'bg-primary-500/20 text-ink-100' : 'text-ink-300 hover:bg-surface-800/60'
+                      className={`relative flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-xs transition-colors ${
+                        isActive
+                          ? 'bg-primary-500 text-on-emphasis shadow-sm'
+                          : 'text-ink-300 hover:bg-surface-800/70 hover:text-ink-100'
                       }`}
                     >
+                      {isActive && (
+                        <span
+                          aria-hidden
+                          className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-on-emphasis/80"
+                        />
+                      )}
+                      <Icon
+                        node={uiIcon(commandIcon(command))}
+                        size={14}
+                        className={`shrink-0 ${isActive ? 'text-on-emphasis' : 'text-ink-500'}`}
+                      />
                       <span className="min-w-0 flex-1 truncate">{command.label}</span>
                       {/* 所有命令都已接入，不再显示「未接入」占位徽标 */}
                       {command.shortcut && (
                         <span className="flex shrink-0 items-center gap-0.5">
                           {command.shortcut.map((key) => (
-                            <Kbd key={key}>{key === 'mod' ? mod : key}</Kbd>
+                            <Kbd key={key} active={isActive}>
+                              {key === 'mod' ? mod : key}
+                            </Kbd>
                           ))}
                         </span>
                       )}
@@ -299,9 +327,31 @@ export function CommandPalette() {
           )}
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-line-800 px-3 py-1.5 text-[10px] text-ink-500">
-          <span>↑↓ 选择 · Enter 执行 · Esc 关闭</span>
-          <span className="shrink-0">{flat.length} 条命令</span>
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-line-800 bg-surface-950/40 px-4 py-2 text-[10px] text-ink-500">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="flex items-center gap-1">
+              <Kbd>↑</Kbd>
+              <Kbd>↓</Kbd>
+              <span>选择</span>
+            </span>
+            <span className="flex items-center gap-1">
+              <Kbd>↵</Kbd>
+              <span>执行</span>
+            </span>
+            <span className="flex items-center gap-1">
+              <Kbd>Esc</Kbd>
+              <span>关闭</span>
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-2.5">
+            <span className="hidden items-center gap-1 sm:flex" title="再按一次可关闭">
+              <Kbd>{mod}</Kbd>
+              <Kbd>⇧</Kbd>
+              <Kbd>P</Kbd>
+              <span>切换</span>
+            </span>
+            <span className="shrink-0 tabular-nums text-ink-400">{flat.length} 条命令</span>
+          </span>
         </footer>
       </div>
     </div>

@@ -142,6 +142,12 @@ function boxInView(box: Rect, params: DrawParams, margin = 24): boolean {
 const HOVER_FADE = 0.42;
 
 /**
+ * 反白卡头（A2）的标题条高度（世界单位，随相机缩放）。
+ * 只覆盖卡片头部「设备名」一行：图标、类型行、地址、端口与所有命中矩形都不动。
+ */
+const CARD_TITLE_BAR_H = 24;
+
+/**
  * 观察面的颜色（FR-52）：正面 = 亮青，背面 = 琥珀。
  * 这两个值原本是画在卡片上的"正面/背面"文字的填充色，现在改用于翻转按钮的边框与图标。
  * 兼容导出保留默认暗色值；运行时绘制使用 `palette.faceFront / palette.faceRear`。
@@ -710,6 +716,97 @@ function drawCoverages(ctx: CanvasRenderingContext2D, params: DrawParams): void 
   }
 }
 
+/** 覆盖区域的形状路径（世界坐标 → 屏幕坐标的圆弧 / 扇形）；填充、纹理与描边共用同一条路径 */
+function coverageShapePath(
+  ctx: CanvasRenderingContext2D,
+  center: Point,
+  radius: number,
+  view: CoverageView,
+): void {
+  ctx.beginPath();
+  if (view.shape === 'omni') {
+    ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+  } else {
+    const half = (view.angleDeg / 2) * (Math.PI / 180);
+    const mid = view.azimuthDeg * (Math.PI / 180);
+    ctx.moveTo(center.x, center.y);
+    ctx.arc(center.x, center.y, radius, mid - half, mid + half);
+    ctx.closePath();
+  }
+}
+
+/** 覆盖纹理的屏幕间距（与 A1 排线 / A2 点阵 mockup 的 7px 一致） */
+const COVERAGE_PATTERN_STEP = 7;
+
+/**
+ * 覆盖纹理的绘制范围：形状包围盒 ∩ 视口。
+ * 圈可以很大（40 m 世界单位在 400% 下是几千屏幕像素），限制在视口内能保证
+ * 排线 / 点阵的循环次数只跟视口大小有关，不会随缩放大爆炸。
+ */
+function coveragePatternBounds(
+  center: Point,
+  radius: number,
+  width: number,
+  height: number,
+): { left: number; top: number; right: number; bottom: number } | null {
+  const left = Math.max(0, Math.floor(center.x - radius));
+  const top = Math.max(0, Math.floor(center.y - radius));
+  const right = Math.min(width, Math.ceil(center.x + radius));
+  const bottom = Math.min(height, Math.ceil(center.y + radius));
+  if (right <= left || bottom <= top) return null;
+  return { left, top, right, bottom };
+}
+
+/** 45° 排线（A1）：用覆盖圈自身的设备色 tint，按 7px 屏幕间距排布，由调用方裁切到覆盖形状 */
+function drawCoverageHatch(
+  ctx: CanvasRenderingContext2D,
+  bounds: { left: number; top: number; right: number; bottom: number },
+  tint: string,
+  selected: boolean,
+): void {
+  const step = COVERAGE_PATTERN_STEP;
+  const height = bounds.bottom - bounds.top;
+  ctx.save();
+  ctx.strokeStyle = withAlpha(tint, selected ? 0.24 : 0.15);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  // 斜线 y = x - start + top：只画与包围盒相交的部分
+  for (let start = bounds.left - height; start < bounds.right; start += step) {
+    const x1 = Math.max(start, bounds.left);
+    const x2 = Math.min(start + height, bounds.right);
+    if (x2 - x1 < 0.5) continue;
+    ctx.moveTo(x1, bounds.top + (x1 - start));
+    ctx.lineTo(x2, bounds.top + (x2 - start));
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 点阵（A2）：warning 色小圆点，按 7px 屏幕间距排布，由调用方裁切到覆盖形状 */
+function drawCoverageDots(
+  ctx: CanvasRenderingContext2D,
+  bounds: { left: number; top: number; right: number; bottom: number },
+  color: string,
+  selected: boolean,
+): void {
+  const step = COVERAGE_PATTERN_STEP;
+  const dot = 1.1;
+  const firstX = Math.ceil(bounds.left / step) * step;
+  const firstY = Math.ceil(bounds.top / step) * step;
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.globalAlpha = selected ? 0.75 : 0.55;
+  ctx.beginPath();
+  for (let y = firstY; y <= bounds.bottom; y += step) {
+    for (let x = firstX; x <= bounds.right; x += step) {
+      ctx.moveTo(x + dot, y);
+      ctx.arc(x, y, dot, 0, Math.PI * 2);
+    }
+  }
+  ctx.fill();
+  ctx.restore();
+}
+
 /** 覆盖区域的形状（世界坐标 → 屏幕坐标的圆弧 / 扇形） */
 function drawCoverageShape(
   ctx: CanvasRenderingContext2D,
@@ -729,22 +826,28 @@ function drawCoverageShape(
   const active = params.coverageActive?.deviceId === view.deviceId;
 
   ctx.save();
-  ctx.beginPath();
-  if (view.shape === 'omni') {
-    ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
-  } else {
-    const half = (view.angleDeg / 2) * (Math.PI / 180);
-    const mid = view.azimuthDeg * (Math.PI / 180);
-    ctx.moveTo(center.x, center.y);
-    ctx.arc(center.x, center.y, radius, mid - half, mid + half);
-    ctx.closePath();
-  }
-
+  const texture = palette.motifs.coverageTexture;
   // 浅色画布上覆盖填充减淡，避免纸面/白底被大片蓝灰洗掉（几何与覆盖判定不变）
   const lightCanvas = palette.mode === 'light';
-  ctx.fillStyle = withAlpha(tint, selected ? (lightCanvas ? 0.07 : 0.13) : lightCanvas ? 0.025 : 0.07);
-  ctx.fill();
 
+  if (texture === 'flat') {
+    coverageShapePath(ctx, center, radius, view);
+    ctx.fillStyle = withAlpha(tint, selected ? (lightCanvas ? 0.07 : 0.13) : lightCanvas ? 0.025 : 0.07);
+    ctx.fill();
+  } else {
+    // 纹理只画在覆盖形状内部（与填充 / 描边同一条路径），裁剪到视口内避免大圈循环爆炸
+    const bounds = coveragePatternBounds(center, radius, params.width, params.height);
+    if (bounds) {
+      ctx.save();
+      coverageShapePath(ctx, center, radius, view);
+      ctx.clip();
+      if (texture === 'hatch') drawCoverageHatch(ctx, bounds, tint, selected);
+      else drawCoverageDots(ctx, bounds, palette.warning, selected);
+      ctx.restore();
+    }
+  }
+
+  coverageShapePath(ctx, center, radius, view);
   ctx.strokeStyle = withAlpha(tint, selected || active ? 0.95 : lightCanvas ? 0.55 : 0.42);
   ctx.lineWidth = selected || active ? 1.6 : 1;
   // 虚线随缩放变密会糊成实线，所以屏幕空间用固定节奏
@@ -938,6 +1041,7 @@ function drawSpeedBadge(
   palette: CanvasPalette = currentCanvasPalette(),
 ): void {
   const color = speedMbps === null ? palette.dangerInk : speedColor(speedMbps, palette.mode);
+  const block = palette.motifs.speedLabelStyle === 'block';
   ctx.save();
   ctx.font = labelFont(palette);
   const width = ctx.measureText(text).width + LABEL_PAD_X * 2;
@@ -948,16 +1052,17 @@ function drawSpeedBadge(
     ctx.strokeStyle = palette.labelActiveStroke;
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 2]);
-    roundRect(ctx, at.x - width / 2 - 4, at.y - height / 2 - 4, width + 8, height + 8, 7);
+    roundRect(ctx, at.x - width / 2 - 4, at.y - height / 2 - 4, width + 8, height + 8, block ? 0 : 7);
     ctx.fill();
     ctx.stroke();
     ctx.setLineDash([]);
   }
 
-  ctx.fillStyle = palette.labelBg;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.2;
-  roundRect(ctx, at.x - width / 2, at.y - height / 2, width, height, 5);
+  // 硬边方块标签（A2）：0 圆角、墨框、纸底；宽度 / 高度 / 文字 / 位置与胶囊标签完全一致
+  ctx.fillStyle = block ? palette.cardBg : palette.labelBg;
+  ctx.strokeStyle = block ? palette.text : color;
+  ctx.lineWidth = block ? 1.4 : 1.2;
+  roundRect(ctx, at.x - width / 2, at.y - height / 2, width, height, block ? 0 : 5);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = color;
@@ -1097,6 +1202,28 @@ function drawGrid(
   const offsetX = camera.x % step;
   const offsetY = camera.y % step;
   ctx.save();
+
+  if (palette.motifs.gridStyle === 'dots') {
+    // C1 点阵网格：与线网格同一间距（40 世界单位 / 格）与同一低缩放隐藏（step < 8）
+    const startX = ((offsetX % step) + step) % step;
+    const startY = ((offsetY % step) + step) % step;
+    const dot = 1.2;
+    ctx.fillStyle = palette.grid;
+    ctx.beginPath();
+    for (let x = startX; x < width + dot; x += step) {
+      // 与线网格同一条世界网格：中心对齐到 Math.round(x) + 0.5
+      const cx = Math.round(x) + 0.5;
+      for (let y = startY; y < height + dot; y += step) {
+        const cy = Math.round(y) + 0.5;
+        ctx.moveTo(cx + dot, cy);
+        ctx.arc(cx, cy, dot, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
   ctx.strokeStyle = palette.grid;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -1136,12 +1263,25 @@ function drawDeviceCard(
   ctx.save();
   ctx.globalAlpha = hovered ? HOVER_FADE : 1;
 
+  const inverseTitle = palette.motifs.cardTitleStyle === 'inverse';
   ctx.fillStyle = palette.cardBg;
+  roundRect(ctx, at.x, at.y, w, h, 10);
+  ctx.fill();
+
+  if (inverseTitle) {
+    // 黑底反白标题条（A2）：裁切到卡片圆角内，不改变卡片尺寸 / 命中 / 选中框
+    ctx.save();
+    roundRect(ctx, at.x, at.y, w, h, 10);
+    ctx.clip();
+    ctx.fillStyle = palette.motifs.cardTitleBg;
+    ctx.fillRect(at.x, at.y, w, Math.min(h, CARD_TITLE_BAR_H * camera.k));
+    ctx.restore();
+    roundRect(ctx, at.x, at.y, w, h, 10);
+  }
+
   ctx.strokeStyle =
     selected || portSelected ? palette.selection : inPath ? palette.path : palette.cardBorder;
   ctx.lineWidth = selected || portSelected || inPath ? 2.5 : 1.5;
-  roundRect(ctx, at.x, at.y, w, h, 10);
-  ctx.fill();
   ctx.stroke();
 
   if ((selected || portSelected) && params.selection.devices.length > 1) {
@@ -1185,13 +1325,15 @@ function drawDeviceCard(
     at.x + 13 * camera.k + iconSize / 2,
     at.y + 17 * camera.k,
     iconSize,
-    accent,
+    // 反白卡头里图标落在黑条上：用标题条的浅色墨，保证云 / 机柜等深色设备色也能看清；
+    // 设备类型色仍由左侧代表色条表达
+    inverseTitle ? palette.motifs.cardTitleInk : accent,
     2,
   );
 
   // 名称
   ctx.font = `600 ${Math.round(12.5 * camera.k)}px ${palette.fontSans}`;
-  ctx.fillStyle = palette.text;
+  ctx.fillStyle = inverseTitle ? palette.motifs.cardTitleInk : palette.text;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText(

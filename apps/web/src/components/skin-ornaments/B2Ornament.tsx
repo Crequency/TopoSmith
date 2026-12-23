@@ -46,6 +46,7 @@ export function B2Ornament(): ReactNode {
   const mounted = scenario.devices.filter((device) => device.mount).length;
 
   return (
+    <>
     <div
       data-b2-ornament="work-order"
       className="pointer-events-none absolute top-3 left-4 z-20 hidden h-[34px] w-[360px] max-w-[calc(100%-24px)] items-stretch rounded-[2px] border border-[#3A3D40] bg-[#1A1D20] text-[#F2F1EC] select-none min-[1400px]:flex"
@@ -106,5 +107,32 @@ export function B2Ornament(): ReactNode {
         </span>
       </div>
     </div>
+    {/* 机架位号 + 白胶带：挂在工单条下沿，仍收在 360px 内；<1400px 与连线模式一并隐藏 */}
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute top-[46px] left-4 z-20 hidden w-[360px] max-w-[calc(100%-24px)] items-start justify-between gap-2 select-none min-[1400px]:flex"
+    >
+      {/* 白色机打胶带：机架位号 U12（暖白 + 硬投影，-1° 手贴感） */}
+      <span className="-rotate-1 inline-flex h-[16px] items-center gap-[5px] border border-[#0A0B0C] bg-[#E6E2D4] px-[6px] font-mono text-[8px] leading-none font-bold tracking-[0.09em] whitespace-nowrap text-[#141618] shadow-[2px_2px_0_rgba(0,0,0,0.4)]">
+        <span className="block h-[5px] w-[5px] shrink-0 bg-[#E8551D]" />
+        RACK FACE · U12
+      </span>
+      {/* 机架位号标签组：U09–U12，当前位号反白 */}
+      <span className="flex shrink-0 items-stretch gap-[2px]">
+        {(['U09', 'U10', 'U11', 'U12'] as const).map((unit) => (
+          <span
+            key={unit}
+            className={`flex h-[15px] items-center border px-[4px] font-mono text-[7px] leading-none tracking-[0.08em] ${
+              unit === 'U12'
+                ? 'border-[#E8551D] bg-[#E8551D] text-[#1A1D20]'
+                : 'border-[#3A3D40] bg-[#1A1D20] text-[#9A9C9E] shadow-[inset_0_1px_0_rgba(242,241,236,0.06)]'
+            }`}
+          >
+            {unit}
+          </span>
+        ))}
+      </span>
+    </div>
+    </>
   );
 }

@@ -21,6 +21,37 @@ const CORNER_SCREW_POSITIONS = [
   'bottom-[5px] right-[5px]',
 ] as const;
 
+/** 面板下沿的小旋钮：刻度环 + 旋钮帽 + 指针（纯装饰，颜色走皮肤 token）。 */
+function Knob({ label, angle }: { label: string; angle: number }): ReactNode {
+  return (
+    <span className="flex items-center gap-1">
+      <svg viewBox="0 0 20 20" aria-hidden="true" className="block h-[15px] w-[15px] shrink-0 text-success-300" fill="none">
+        <g stroke="currentColor" strokeOpacity="0.35" strokeWidth="0.8">
+          {Array.from({ length: 12 }, (_, index) => {
+            const rad = ((index * 30 - 90) * Math.PI) / 180;
+            return (
+              <path
+                key={index}
+                d={`M${10 + Math.cos(rad) * 8.6} ${10 + Math.sin(rad) * 8.6}L${10 + Math.cos(rad) * 9.8} ${10 + Math.sin(rad) * 9.8}`}
+              />
+            );
+          })}
+        </g>
+        <circle cx="10" cy="10" r="6.4" className="fill-surface-800 stroke-line-600" strokeWidth="1" />
+        <circle cx="10" cy="10" r="3.6" stroke="currentColor" strokeOpacity="0.22" strokeWidth="0.6" />
+        <path
+          d="M10 4.4V6.8"
+          stroke="currentColor"
+          strokeWidth="1.3"
+          strokeLinecap="round"
+          transform={`rotate(${angle} 10 10)`}
+        />
+      </svg>
+      <span className="font-mono text-[6px] leading-none tracking-[0.14em] text-success-300/60">{label}</span>
+    </span>
+  );
+}
+
 export function B1Ornament(): ReactNode {
   const nodes = useApp((s) => s.world.ordered.length);
   const links = useApp((s) => s.world.links.length);
@@ -63,6 +94,27 @@ export function B1Ornament(): ReactNode {
         <span className="absolute -bottom-[3px] -right-[3px] h-[9px] w-[9px] border-b-2 border-r-2 border-success-500/70" />
 
         <div className="overflow-hidden rounded-[3px] border border-line-700 bg-surface-900/90 shadow-lg">
+          {/* 面板上沿：型号铭牌 + 电源灯 + 刻度尺（纯装饰） */}
+          <div className="flex h-[15px] items-center justify-between gap-2 border-b border-line-700/80 bg-surface-950/50 px-2.5">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="block h-[5px] w-[5px] shrink-0 rounded-full bg-success-400 shadow-[0_0_5px_var(--skin-emerald-500)]"
+              />
+              <span className="font-mono text-[8px] leading-none font-semibold tracking-[0.18em] text-success-300">
+                TS-2000
+              </span>
+              <span className="font-mono text-[7px] leading-none tracking-[0.12em] text-success-300/50">DSO</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span className="font-mono text-[7px] leading-none tracking-[0.14em] text-success-300/55">PWR</span>
+              <span
+                aria-hidden="true"
+                className="block h-[4px] w-[26px] bg-[repeating-linear-gradient(90deg,var(--skin-emerald-500)_0px,var(--skin-emerald-500)_1px,transparent_1px,transparent_4px)] opacity-55"
+              />
+            </span>
+          </div>
+
           {/* 表头：通道 / 链路 + 触发方式 */}
           <div className="flex items-center justify-between gap-2 border-b border-line-700/80 px-2.5 py-[5px]">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -71,8 +123,12 @@ export function B1Ornament(): ReactNode {
                 CH 01 <span className="text-success-300/60">·</span> LINK
               </span>
             </div>
-            <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-success-300/80">
-              TRIG AUTO
+            <span className="flex shrink-0 items-center gap-1">
+              <span
+                aria-hidden="true"
+                className="block h-[4px] w-[4px] rounded-full bg-warning-400 shadow-[0_0_4px_var(--skin-amber-500)]"
+              />
+              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-success-300/80">TRIG AUTO</span>
             </span>
           </div>
 
@@ -122,6 +178,28 @@ export function B1Ornament(): ReactNode {
             <span className="whitespace-nowrap">
               ZOOM <span className="font-semibold text-success-300">{zoomPct}%</span>
             </span>
+          </div>
+
+          {/* 面板下沿：旋钮 + 通道按键（纯装饰） */}
+          <div className="flex items-center justify-between gap-2 border-t border-line-700/80 bg-surface-950/40 px-2.5 py-[4px]">
+            <div className="flex items-center gap-2.5">
+              <Knob label="POS" angle={-32} />
+              <Knob label="SCALE" angle={24} />
+            </div>
+            <div className="flex items-center gap-[3px]">
+              {(['CH1', 'CH2', 'MATH'] as const).map((key, index) => (
+                <span
+                  key={key}
+                  className={`flex h-[13px] min-w-[19px] items-center justify-center rounded-[2px] border px-[3px] font-mono text-[6px] leading-none tracking-[0.06em] ${
+                    index === 0
+                      ? 'border-success-500/70 bg-success-500/15 text-success-300'
+                      : 'border-line-700 bg-surface-800/80 text-success-300/55'
+                  }`}
+                >
+                  {key}
+                </span>
+              ))}
+            </div>
           </div>
 
           {/* 底边刻度尺（装饰） */}

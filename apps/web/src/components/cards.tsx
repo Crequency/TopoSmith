@@ -9,6 +9,7 @@
  */
 
 import type { ReactNode } from 'react';
+import { BatchMatrix } from './BatchMatrix';
 import { Diagnostics } from './Diagnostics';
 import { Inspector } from './Inspector';
 import { NodeTree } from './NodeTree';
@@ -31,6 +32,12 @@ export function renderSidebarCard(cardId: string): ReactNode {
       );
     case 'diagnostics':
       return <Diagnostics />;
+    case 'matrix':
+      return (
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          <BatchMatrix />
+        </div>
+      );
     case 'diff':
       return (
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -55,6 +62,8 @@ export function sidebarCardHint(cardId: string): string | undefined {
       return '双击定位';
     case 'inspector':
       return '选中设备或线缆';
+    case 'matrix':
+      return '批量可达性';
     default:
       return undefined;
   }

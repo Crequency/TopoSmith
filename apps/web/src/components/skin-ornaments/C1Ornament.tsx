@@ -5,6 +5,8 @@
  * - 标尺刻度与数值由真实 viewport（平移 / 缩放）换算成世界坐标，随交互实时更新；
  * - HUD 显示画布视口中心的世界坐标 x / y、缩放、网格吸附与网格步长（GRID_SIZE）。
  * 纯装饰：全部 absolute、pointer-events-none，不参与布局 / 命中 / 几何，不渲染按钮。
+ * 交互控件（工具轨 / 缩略图导航）在 C1Workbench 里，与装饰层分属两个兄弟层；
+ * 本文件另外导出只读的 LOD 仪器条（C1LodChip），由 C1Workbench 渲染在非 aria-hidden 层。
  * 避让：上缘止于右上角读数 / 图例之前，左缘止于左下角流控之前；
  * 连线模式提示出现时收起标尺；< 1024px 隐藏标尺（HUD 保留）。
  */
@@ -226,5 +228,64 @@ export function C1Ornament(): ReactNode {
         </span>
       </div>
     </>
+  );
+}
+
+/**
+ * 细节分级阈值：与 render/draw.ts 的 LOD_STRUCTURE / LOD_DETAIL 保持一致。
+ * 渲染层当前是模块内常量；这里显式导出，改动任何一处都要同步另一处。
+ */
+export const C1_LOD_STRUCTURE = 0.18;
+export const C1_LOD_DETAIL = 0.45;
+
+export type C1LodLevel = 'structure' | 'standard' | 'detail';
+
+export interface C1LodInfo {
+  level: C1LodLevel;
+  label: string;
+  /** 细节档位 0 / 1 / 2：0=结构，1=标准，2=细节 */
+  tier: 0 | 1 | 2;
+}
+
+/** 按真实缩放 k 取当前 LOD 档位（与渲染层同一组阈值）。 */
+export function c1LodInfo(k: number): C1LodInfo {
+  if (k < C1_LOD_STRUCTURE) return { level: 'structure', label: '结构', tier: 0 };
+  if (k < C1_LOD_DETAIL) return { level: 'standard', label: '标准', tier: 1 };
+  return { level: 'detail', label: '细节', tier: 2 };
+}
+
+/**
+ * LOD 仪器条：显示当前细节分级（结构 / 标准 / 细节）与真实缩放百分比。
+ * 只读、不占指针事件；由 C1Workbench 放在非 aria-hidden 的控件层，供读屏与键盘用户获取缩放上下文。
+ */
+export function C1LodChip(): ReactNode {
+  const viewport = useApp((s) => s.viewport);
+  const zoom = Math.round((viewport.k || 1) * 100);
+  const lod = c1LodInfo(viewport.k || 1);
+  return (
+    <div
+      data-c1-lod-chip
+      data-c1-lod-level={lod.level}
+      title={`细节分级 LOD：${lod.label} · 缩放 ${zoom}%`}
+      className="pointer-events-none inline-flex items-center gap-1.5 rounded-[3px] border border-line-700 bg-surface-900/95 px-2 py-1 font-mono text-[10px] leading-none whitespace-nowrap text-ink-400 shadow-lg"
+    >
+      <span className="tracking-[0.08em] text-ink-500">LOD</span>
+      <span data-c1-lod-label className="font-semibold text-primary-300">
+        {lod.label}
+      </span>
+      <span aria-hidden="true" className="flex h-[10px] items-end gap-[2px]">
+        {[0, 1, 2].map((tier) => (
+          <span
+            key={tier}
+            className={`w-[3px] rounded-[1px] ${tier <= lod.tier ? 'bg-primary-400' : 'bg-line-700'}`}
+            style={{ height: 4 + tier * 3 }}
+          />
+        ))}
+      </span>
+      <span className="h-[10px] w-px bg-line-700" />
+      <span className="inline-block min-w-[4ch] text-right tabular-nums text-ink-200">
+        {zoom}%
+      </span>
+    </div>
   );
 }

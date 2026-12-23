@@ -532,12 +532,26 @@ describe('侧栏布局与命令菜单（FR-69 / FR-70 / FR-71）', () => {
     expect(layout().right[0]).toBe('tree');
     expect(layout().left).not.toContain('tree');
 
-    // 页面不会重复、也不会丢（登记的 4 页一个都不能少）
+    // 页面不会重复、也不会丢（登记的 7 页一个都不能少）
     const all = [...layout().left, ...layout().right];
     expect(new Set(all).size).toBe(all.length);
     // 登记表新增了「场景对比」，这里按登记表长度断言（不再写死 4）
     expect(all).toHaveLength(layout().left.length + layout().right.length);
-    expect(all).toHaveLength(6);
+    expect(all).toHaveLength(7);
+  });
+
+  it('矩阵页是右栏独立页签：默认顺序、切换与重置都包含它', () => {
+    state().resetLayout();
+    expect(layout().right).toEqual(['inspector', 'diagnostics', 'matrix', 'diff', 'exam']);
+    state().setActiveTab('matrix');
+    expect(layout().activeRight).toBe('matrix');
+    state().moveCard('matrix', 'left', 0);
+    expect(layout().left[0]).toBe('matrix');
+    expect(layout().activeLeft).toBe('matrix');
+    expect(layout().right).not.toContain('matrix');
+    state().resetLayout();
+    expect(layout().right).toEqual(['inspector', 'diagnostics', 'matrix', 'diff', 'exam']);
+    expect(layout().activeRight).toBe('inspector');
   });
 
   it('折叠状态可切换（右栏堆叠面板）；默认只有场景对比收起', () => {
@@ -627,7 +641,7 @@ describe('侧栏布局与命令菜单（FR-69 / FR-70 / FR-71）', () => {
     state().toggleCardCollapsed('tree');
     state().setActiveTab('diagnostics');
     state().resetLayout();
-    expect(layout().right).toEqual(['inspector', 'diagnostics', 'diff', 'exam']);
+    expect(layout().right).toEqual(['inspector', 'diagnostics', 'matrix', 'diff', 'exam']);
     expect(layout().left).toEqual(['palette', 'tree']);
     expect(layout().activeLeft).toBe('palette');
     expect(layout().activeRight).toBe('inspector');

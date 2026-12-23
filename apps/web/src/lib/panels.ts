@@ -30,13 +30,14 @@ export interface CardMeta {
  * 页面的**默认**归属与顺序（用户改过的顺序存在 localStorage 里）。
  *
  * 左侧两页：设备目录（全部分组在一页里滚动）与节点树。
- * 右侧四页：检查器、连通性诊断、场景对比、教学判分 —— 同样用页签切换。
+ * 右侧五页：检查器、连通性诊断、矩阵、场景对比、教学判分 —— 同样用页签切换。
  */
 export const DEFAULT_CARDS: CardMeta[] = [
   { id: 'palette', title: '设备目录', side: 'left' },
   { id: 'tree', title: '节点树', side: 'left' },
   { id: 'inspector', title: '检查器', side: 'right' },
   { id: 'diagnostics', title: '连通性诊断', side: 'right' },
+  { id: 'matrix', title: '矩阵', side: 'right' },
   { id: 'diff', title: '场景对比', side: 'right' },
   { id: 'exam', title: '教学判分', side: 'right' },
 ];
@@ -54,6 +55,7 @@ export function cardTitle(cardId: string): string {
 export const DEFAULT_RIGHT_WEIGHTS: Record<string, number> = {
   inspector: 1.1,
   diagnostics: 1.4,
+  matrix: 1.2,
   diff: 1,
 };
 
@@ -72,7 +74,7 @@ export const SIDEBAR_MAX_W = 560;
 export const MIN_CANVAS_W = 360;
 
 export const DEFAULT_LEFT_W = 240;
-/** 右侧栏默认宽度：页签化之后 560 才放得下四页签与检查器的端口表（上限同为 560） */
+/** 右侧栏默认宽度：页签化之后 560 才放得下五页签与检查器的端口表（上限同为 560） */
 export const DEFAULT_RIGHT_W = 560;
 
 export interface SidebarWidthOptions {
@@ -269,11 +271,24 @@ export function normalizeLayout(input: unknown, legacyRatio?: number | null): Ui
 
   const left = takeIds(raw.left);
   const right = takeIds(raw.right);
-  // 没被任何一侧提到的卡片（新版本新增的卡片、或存档被改坏）：按默认侧补回去
+  /** 存档里是否真的带了页面顺序：没有（首次打开 / 空存档）就按登记表顺序建默认布局 */
+  const hasStoredLists = Array.isArray(raw.left) || Array.isArray(raw.right);
+  // 没被任何一侧提到的旧卡片（或存档被改坏）：按默认侧补回去
   for (const card of DEFAULT_CARDS) {
+    // 旧存档缺「矩阵」时统一补到右栏末尾（见下）；没有存档时按登记表顺序放回诊断之后
+    if (card.id === 'matrix' && hasStoredLists) continue;
     if (seen.has(card.id)) continue;
     seen.add(card.id);
     (card.side === 'left' ? left : right).push(card.id);
+  }
+  /*
+   * 「矩阵」是新增的右栏页：旧存档里没有它。一律补到右栏**末尾**，而不是按登记表
+   * 顺序插在中间 —— 用户已排好的顺序与 activeRight 原样保留。若用户已经把矩阵拖到
+   * 左栏，上面 takeIds 已经收下它，这里不会重复补。
+   */
+  if (!seen.has('matrix')) {
+    seen.add('matrix');
+    right.push('matrix');
   }
 
   /*

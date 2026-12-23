@@ -12,7 +12,7 @@
 
 状态标记：✅ 已实现且已验证 ｜ 🟡 已实现未验证 ｜ ⬜ 未做
 
-**当前质量门（`pnpm check`）**：引擎 **102** 项、前端 **355** 项；`semantic:check`（旧色阶类 0 处）与 `docs:check` 一并校验（README 徽章与 docs 一致）。
+**当前质量门（`pnpm check`）**：引擎 **102** 项、前端 **367** 项；`semantic:check`（旧色阶类 0 处）与 `docs:check` 一并校验（README 徽章与 docs 一致）。
 
 | 交付物 | 验收标准 | 状态 |
 |---|---|---|
@@ -393,4 +393,17 @@
 
 **当前构建**：单包 JS **576.89 kB**（gzip 180.77 kB）+ 初始 jsx-runtime 8.77 kB（3.33 kB）+ A1 装饰 4.61 kB（1.30 kB）≈ 590 kB 初始；CSS **118.67 kB**（gzip 19.47 kB）；单包预算 600 kB 未触发。
 
-**未做 / 后续**：第一轮 mockup 里与 `CANVAS-CONTRACT` 冲突的画布规则（A2 正交走线、每皮肤速率色、改 LOD）仍不采用；右栏 `SidebarStack` / 折叠 / 权重数据保留但已无 UI；A1 等装饰在 1600 宽以下按破点隐藏部分元素，便于窄画布让位。
+**未做 / 后续（当时）**：第一轮 mockup 里与 `CANVAS-CONTRACT` 冲突的画布规则（A2 正交走线、每皮肤速率色、改 LOD）仍不采用；右栏 `SidebarStack` / 折叠 / 权重数据保留但已无 UI；A1 等装饰在 1600 宽以下按破点隐藏部分元素，便于窄画布让位。**M5 已继续补齐画布母题 / C1 控件 / B 系细节 / 命令面板视觉，并把矩阵拆为独立页签（见下，D-77）。**
+
+### M5 — 视觉母题补齐：A1/A2/C1 画布、C1 工位、B 系细节、命令面板视觉与矩阵页签（2026-12-24）
+
+| 需求 | 交付 | 实测 |
+|---|---|---|
+| FR-94 画布母题（D-77） | `render/palette.ts` 的 `CanvasMotifs` 数据表（coverageTexture / gridStyle / cardTitleStyle / speedLabelStyle + 反白卡头配色），`render/draw.ts` 按字段分支：A1 覆盖 45° hatch、A2 反白卡片标题条 + warning 点阵覆盖 + 0 圆角块面速率标签、C1 点阵网格；其它皮肤走默认母题 | `render/__tests__/motifs.test.ts` 6 项；12 套 office 几何探针差异全 0；810 台切换 24 次 46.5–82.2 ms；A1/A2/C1 截图与 B2/B1 对照零 console error |
+| C1 工位控件（FR-94） | 新增 `C1Workbench` 兄弟层（不在 `aria-hidden` 装饰宿主内，仅 C1 懒加载）：LOD 仪器条（结构 / 标准 / 细节 + 真实 %）、竖向工具轨（选择 / 连线 / 适应视图 / 吸附，真实 store 动作）、小地图（设备骨架 + 视口框，点击 / 拖拽居中，810 台走 canvas 重绘）；`C1LodChip` 由 C1Ornament 导出；空格手型模式通过 CSS 让控件层临时穿透到 Canvas | `verify-c1.mjs` 28/28：ARIA / 4 个工具动作 / LOD 边界 / 地图定位 / 避让（左缘标尺带被工具轨覆盖为设计取舍）/ 仅 C1 / 0 error；810 台 C1 切换与平移 p95 ≤ 120 ms；与图例 / 状态 / 帮助 / 流控 / HUD 零重叠 |
+| B 系细节（FR-94） | B1 补 `TS-2000` 铭牌 / 电源灯 / 刻度 / `CH1/CH2/MATH` 键 / `POS`·`SCALE` 旋钮；B2 补 `RACK FACE · U12` 白胶带与 `U09–U12` 位号；B4 补四边 12px 蓝墨水洗、标尺细分刻度与 `DWG … REV B` 注记 | `verify-bdetails.mjs`：1600×1000 / 1280×800 × light/dark × B1/B2/B4 全部与图例 / 帮助 / 流控 / 卡片零重叠，`elementFromPoint` 命中 `CANVAS`，0 console error |
+| 命令面板视觉 + 独立矩阵页签（FR-71 / FR-70 / FR-60，D-77） | 命令面板加宽至 `max-w-2xl`、分组图标 / 每行图标 / 高亮 rail / Esc 与快捷键键帽 / 底部命令数；批量可达性从诊断页拆成独立 `matrix` 右栏卡片（检查器 / 诊断 / 矩阵 / 对比 / 教学，共 5 页签 / 7 卡片 / 36 条命令）；旧存档将缺失矩阵追加到右栏末尾，保留顺序 / activeRight / 宽度 | 命令面板端到端 36 条 / 6 分组 / 无「未接入」/ 新建 / 导入 / 切页签 / 键盘全部通过；`verify-palette-matrix.mjs` 50/50（1600 / 1440，含旧存档迁移、拖拽）；panels 23 + command-menu 16 + store 54 单测；0 console error |
+
+**M5 构建**：单包 JS **586.04 kB**（gzip 183.50 kB）+ jsx-runtime 8.77 kB（3.33 kB）+ A1 装饰 4.61 kB（1.30 kB）≈ **599 kB 初始**（贴近 600 kB 预算）；CSS **125.15 kB**（gzip 20.23 kB）。
+
+**M5 未做 / 后续**：A2 左栏「最近」页 / 分组编号 / `S-01` 设备编号等 mockup 元数据细节、验收自动化（IDC 低缩放截图矩阵 / 矩阵单元格对比度门禁 / CI 视觉回归）仍未做；A2 正交走线 / 每皮肤速率色仍按契约不采用。

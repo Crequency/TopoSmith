@@ -12,6 +12,9 @@ import {
   APPEARANCE_MODES,
   APPEARANCE_MODE_LABELS,
   COMMANDS,
+  COMMAND_GROUP_ICONS,
+  commandGroupIcon,
+  commandIcon,
   filterCommands,
   flattenCommands,
   unwiredCount,
@@ -51,6 +54,8 @@ describe('命令菜单数据', () => {
     expect(COMMANDS.every((command) => command.wired)).toBe(true);
     expect(COMMANDS.every((command) => command.action !== undefined)).toBe(true);
     expect(unwiredCount()).toBe(0);
+    // 10 外观 + 5 视图 + 4 场景 + 4 编辑 + 5 诊断 + 8 布局（重置 + 七个面板） = 36
+    expect(COMMANDS).toHaveLength(36);
     expect(COMMANDS.filter((command) => command.group === '外观')).toHaveLength(
       SKINS.length + APPEARANCE_MODES.length + 1,
     );
@@ -58,7 +63,7 @@ describe('命令菜单数据', () => {
     expect(COMMANDS.filter((command) => command.group === '场景')).toHaveLength(4);
     expect(COMMANDS.filter((command) => command.group === '编辑')).toHaveLength(4);
     expect(COMMANDS.filter((command) => command.group === '诊断')).toHaveLength(5);
-    // 布局 = 重置 + 每个面板一条页签切换（六个面板）
+    // 布局 = 重置 + 每个面板一条页签切换（七个面板）
     expect(COMMANDS.filter((command) => command.group === '布局')).toHaveLength(1 + DEFAULT_CARDS.length);
     expect(unwiredCount()).toBeLessThan(COMMANDS.length);
   });
@@ -90,9 +95,10 @@ describe('命令菜单数据', () => {
     }
   });
 
-  it('布局组包含六个面板的页签切换命令，覆盖全部 DEFAULT_CARDS', () => {
+  it('布局组包含七个面板的页签切换命令，覆盖全部 DEFAULT_CARDS（含矩阵）', () => {
     const tabs = COMMANDS.filter((command) => command.action?.type === 'layout.tab');
     expect(tabs).toHaveLength(DEFAULT_CARDS.length);
+    expect(tabs).toHaveLength(7);
     for (const card of DEFAULT_CARDS) {
       const command = COMMANDS.find((item) => item.id === `layout.tab.${card.id}`);
       expect(command).toMatchObject({
@@ -102,6 +108,30 @@ describe('命令菜单数据', () => {
         action: { type: 'layout.tab', cardId: card.id },
       });
     }
+    expect(COMMANDS.find((item) => item.id === 'layout.tab.matrix')).toMatchObject({
+      label: '面板：矩阵',
+      action: { type: 'layout.tab', cardId: 'matrix' },
+    });
+  });
+
+  it('每条命令与每个分组都有图标（分组图标齐全、未知分组有兜底）', () => {
+    const groups = filterCommands('').map((section) => section.group);
+    for (const group of groups) {
+      expect(COMMAND_GROUP_ICONS[group]).toBeDefined();
+      expect(commandGroupIcon(group)).toBe(COMMAND_GROUP_ICONS[group]);
+    }
+    expect(groups.sort()).toEqual(Object.keys(COMMAND_GROUP_ICONS).sort());
+    for (const command of COMMANDS) {
+      expect(typeof commandIcon(command)).toBe('string');
+      expect(commandIcon(command).length).toBeGreaterThan(0);
+    }
+    expect(commandIcon(COMMANDS.find((item) => item.id === 'view.zoom-in')!)).toBe('zoom-in');
+    expect(commandIcon(COMMANDS.find((item) => item.id === 'view.zoom-out')!)).toBe('zoom-out');
+    expect(commandIcon(COMMANDS.find((item) => item.id === 'diag.dns')!)).toBe('dns');
+    expect(commandIcon(COMMANDS.find((item) => item.id === 'layout.tab.matrix')!)).toBe('layout');
+    // 未知动作 / 未知分组也有兜底图标
+    expect(commandIcon({ id: 'x', label: 'x', group: '不存在', wired: false })).toBe('command');
+    expect(commandGroupIcon('不存在')).toBe('command');
   });
 
   it('已接入命令都必须带 action（不会出现“已接入却点了没反应”）', () => {
@@ -223,6 +253,8 @@ describe('命令过滤与分组', () => {
     const panelOnly = filterCommands('面板');
     expect(panelOnly.map((section) => section.group)).toEqual(['布局']);
     expect(flattenCommands(panelOnly)).toHaveLength(DEFAULT_CARDS.length);
+    // 矩阵面板可按中文关键词命中（命令 id 与标签都含“矩阵”）
+    expect(flattenCommands(filterCommands('矩阵')).map((c) => c.id)).toEqual(['layout.tab.matrix']);
   });
 
   it('自定义命令集也能用（将来接入真命令时替换数据源即可）', () => {

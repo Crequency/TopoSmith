@@ -996,7 +996,7 @@
 - **接入路径**：把 `lib/command-menu.ts` 的 `COMMANDS` 视为数据源，接一条就把 `wired` 置真、
   在面板的 `activate` 里分发；过滤 / 分组 / 空查询 / 无命中的行为已有单测覆盖
   （包含"自定义命令集"的用例）。
-- **状态**：✅ 生效（2026-09-17）；**M4 已全部接入 35 条命令（D-75）**；验证：7 项单测 + 端到端 `.meta/crequency/toposmith/verify/round18.mjs`
+- **状态**：✅ 生效（2026-09-17）；**M4 已全部接入 35 条命令（D-75），M5 扩为 36 条并视觉重做（D-77）**；验证：7 项单测 + 端到端 `.meta/crequency/toposmith/verify/round18.mjs`
   （打开 / 聚焦 / 分组 / 未接入标注 / ↑↓ / 过滤 / 空状态 / Enter 提示 / Esc / 再按一次关闭）。
 
 ## D-54 推演内核命名为 **Anvil**（包名 `@toposmith/anvil`，目录仍叫 `packages/engine`）
@@ -1542,6 +1542,7 @@
   - 810 台 / 809 链路切换 24 次：中位 **64.2 ms**、p95 **68.7 ms**、最大 **84.2 ms**；
   - 构建：单包 JS **576.89 kB**（gzip 180.77 kB）+ jsx-runtime 8.77 kB（3.33 kB）+ A1 装饰 4.61 kB（1.30 kB）≈ **590 kB 初始**；CSS **118.67 kB**（gzip 19.47 kB）；单包 600 kB 预算未触发。
 - **代价 / 后续**：右栏不再同时显示检查器与诊断（FR-60 由页签取代；要看另一页需切页签）；堆叠面板相关数据成为兼容字段；旧色阶映射仍保留在 `index.css`（组件不再使用，检查脚本看住）；A2 正交走线 / 每皮肤速率色等仍按 `CANVAS-CONTRACT` 不采用。
+- **M5 修订（D-77）**：矩阵拆为独立页签、命令 35 → 36 条并重做视觉；以下 4 页签 / 35 条为 M4 当时记录。
 - **状态**：✅ 生效（2026-12-24）；提交到 PR #2（Issue #4）。
 
 ## D-76 画布：空格 + 左键在任意位置（含 DOM 浮层）平移
@@ -1555,3 +1556,28 @@
 - **验证**：Playwright（dev 31006）从空白、设备卡、速率图例、帮助按钮、流控条起手 Space+左键拖动，viewport 均按位移改变、设备未移动、帮助按钮未弹窗；中键从图例起手可平移；窗口 blur 后 `data-space-held` 消失；0 console/pageerror。
 - **代价**：按住 Space 时点击画布内浮层按钮会进入平移而不是触发按钮（手型模式优先，松开 Space 即可正常点击）；全局基线新增一条 `[data-space-held]` 光标规则（与滚动条同属无法用 className 表达的交互基线）。
 - **状态**：✅ 生效（2026-12-24）；提交到 PR #2（Issue #5）。
+
+## D-77 M5：画布母题、C1 工位控件、B 系细节、命令面板视觉与矩阵页签
+
+- **背景**：用户确认继续补齐上一条回复列出的视觉未做项；建议整理为 PR #2 Code Review `6486198795`（2026-12-24），Issue #6。
+- **决策**：
+  1. **画布母题数据化**：`render/palette.ts` 新增 `CanvasMotifs`（`coverageTexture: flat|hatch|dots`、`gridStyle: lines|dots`、`cardTitleStyle: default|inverse`、`speedLabelStyle: pill|block` + 反白卡头配色）与 `SKIN_MOTIFS`；`draw.ts` 只按字段分支，无 `if (skin)`，并预留未来 `--skin-canvas-*` 同名 token 覆盖。A1 用 45° hatch 覆盖（tint，选中更明显）；A2 用 24 世界单位黑底反白卡片标题条 + warning 点阵覆盖 + 0 圆角墨框纸底块面速率标签；C1 用 40 世界单位点阵网格。覆盖绘制裁剪到同一圆 / 扇形并限制在形状包围盒 ∩ 视口；卡片标题 / 标签 / 网格只改画法，不改几何、命中、标签位置、LOD 判据与物理。
+  2. **C1 工位控件独立成层**：`C1Workbench` 作为 `SkinOrnaments` 的**兄弟层**（不在 `aria-hidden` 装饰宿主内，仅 C1 懒加载、C1 按钮可聚焦可读屏）；包含 LOD 乐器条（0.18 / 0.45 与绘制层一致）、工具轨（选择 / 连线 / 适应视图 / 吸附，真实 store 动作、`aria-pressed`）、小地图（设备骨架 + 视口框，点击 / 拖拽居中，810 台 canvas 批量重绘，按 world 记忆化）。工具轨 / LOD 条贴画布左缘（允许覆盖 left ruler 刻度带，换取不挡默认左上设备卡）；与图例 / 状态 / 帮助 / 流控 / HUD 零重叠；画布宽 < 448px 整组隐藏。`C1Ornament` 导出 `C1LodChip`，其余装饰宿主继续纯装饰。
+  3. **空格手型模式穿透控件层**：`index.css` 用 `:root:has([data-space-held='true']) [data-skin-workbench] { pointer-events:none !important }`，从工具轨 / 小地图上起手也能平移；这是全局基线规则（原有无 `className` 能力）。
+  4. **B 系细节**：B1 加 `TS-2000` 铭牌 / PWR 灯 / 刻度 / `CH1/CH2/MATH` 键 / `POS`、`SCALE` 旋钮；B2 加 `RACK FACE · U12` 白胶带与 `U09–U12` 位号；B4 加四边 12px 蓝墨水洗、标尺细分刻度、`DWG … REV B` 注记。全部保持既有避让 / 隐藏断点、`pointer-events-none`、`elementFromPoint` 命中 `CANVAS`。
+  5. **命令面板视觉 + 矩阵页签**：命令面板加宽至 `max-w-2xl`、分组图标 / 每行图标 / 高亮实色 + accent rail / Esc 与快捷键键帽 / 底部命令数；批量可达性从诊断页拆成独立 `matrix` 卡片（右栏 5 页签 / 全站 7 卡片），诊断页移除重复矩阵并保留 DNS 缓存操作；旧存档把缺的 `matrix` 追加到右栏末尾，保留用户顺序 / `activeRight` / 宽度；命令菜单自动新增 `layout.tab.matrix`（共 36 条 / 7 面板命令）。`command-menu` 增加分组 / 命令图标派生（复用 lucide，无新依赖）。
+- **验证**（2026-12-24）：
+  - `pnpm check`：引擎 102 + 前端 **367**（新增 motifs 6 + 命令菜单 / panels / store 断言）；`semantic:check`（旧类 0 / 63 映射）、`docs:check` 通过；
+  - 12 套 office 几何探针差异全 0；world / history 不变；810 台切换 24 次：中位 **62.0 ms**、p95 **74.3 ms**、最大 **82.2 ms**；
+  - Canvas 母题：A1 hatch、A2 反白卡头 / 点阵 / 块面标签、C1 点阵网格截图（浅深）与 B2/B1 对照；`render/__tests__/motifs.test.ts` 6 项；
+  - C1：`verify-c1.mjs` **28/28**（ARIA / 四个工具 / LOD 边界 / 地图定位 / 避让 / 仅 C1 / 0 error）；810 台 C1 切换 / 平移 p95 ≤ 120 ms；空格从工具轨 / 小地图起手可平移；
+  - B 系：`verify-bdetails.mjs` 1600 / 1280 × light/dark × B1/B2/B4 与图例 / 帮助 / 流控 / 卡片零重叠、`elementFromPoint` = `CANVAS`、0 console error；
+  - 命令面板 / 矩阵：`verify-palette-matrix.mjs` **50/50**（1600 / 1440；5 页签 / 矩阵只在矩阵页 / 36 条命令 / 6 分组图标 / 键盘 / 导入导出 / 旧存档迁移 / 拖拽 / 0 error）；`palette-test.mjs` 36 条全通过；
+  - 构建：单包 JS **586.04 kB**（gzip 183.50 kB）+ jsx-runtime 8.77 kB + A1 装饰 4.61 kB ≈ **599 kB 初始**（离 600 kB 预算很近）；CSS **125.15 kB**（gzip 20.23 kB）；
+  - 12 套生产截图重新拍摄；README 主图更新。
+- **代价 / 后续**：
+  - 工具轨 / LOD 条覆盖 left ruler 刻度带（有意取舍：不让默认设备卡被遮）；C1 画布 < 448px 时隐藏整组控件；
+  - 矩阵独立页签后右栏 5 页签一次只显示一页；旧 `verify-ia.mjs` 的 4 页签断言由 `palette-matrix/verify-palette-matrix.mjs` 取代；
+  - A2 mockup 的「最近」左栏页 / 分组编号 / `S-01` 编号等元数据细节、验收自动化（IDC 低缩放截图矩阵 / 矩阵单元对比度门禁 / CI 视觉回归）仍未做；
+  - A2 正交走线、每皮肤速率色等仍按 `CANVAS-CONTRACT` 不采用。
+- **状态**：✅ 生效（2026-12-24）；提交到 PR #2（Issue #6）。

@@ -47,6 +47,16 @@ function TopRuler(): ReactNode {
         />
       ))}
       <span className="absolute top-0 right-0 h-[4px] w-px bg-surface-700/80" />
+      {/* 分格内细分刻度（1/4 分格），蓝图草图的制图细节 */}
+      {COLUMN_LABELS.map((label, index) =>
+        [0.25, 0.5, 0.75].map((fraction) => (
+          <span
+            key={label + fraction}
+            className="absolute top-0 h-[2px] w-px bg-surface-700/45"
+            style={{ left: ((index + fraction) / COLUMN_LABELS.length) * 100 + '%' }}
+          />
+        )),
+      )}
       <div className="absolute inset-x-0 top-[9px] flex font-mono text-[9px] leading-[10px] text-ink-500">
         {COLUMN_LABELS.map((label) => (
           <span key={label} className="flex-1 text-center">
@@ -73,6 +83,16 @@ function LeftRuler(): ReactNode {
         />
       ))}
       <span className="absolute bottom-0 left-0 h-px w-[4px] bg-surface-700/80" />
+      {/* 行内细分刻度（1/4 分格） */}
+      {ROW_LABELS.map((label, index) =>
+        [0.25, 0.5, 0.75].map((fraction) => (
+          <span
+            key={label + fraction}
+            className="absolute left-0 h-px w-[2px] bg-surface-700/45"
+            style={{ top: ((index + fraction) / ROW_LABELS.length) * 100 + '%' }}
+          />
+        )),
+      )}
       <div className="absolute inset-y-0 left-[5px] flex w-[11px] flex-col font-mono text-[9px] leading-none text-ink-500">
         {ROW_LABELS.map((label) => (
           <span key={label} className="flex flex-1 items-center justify-center">
@@ -110,6 +130,27 @@ export function B4Ornament(): ReactNode {
 
   return (
     <>
+      {/*
+       * 蓝图水洗：低透明度蓝墨只压在画布外沿 20px 内（不压卡片 / 端口 / 标签的可用区），
+       * pointer-events-none 让命中测试直接穿透到 CANVAS。
+       */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[12px] bg-[linear-gradient(180deg,var(--skin-sky-500)_0%,transparent_100%)] opacity-[0.16]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[12px] bg-[linear-gradient(0deg,var(--skin-sky-500)_0%,transparent_100%)] opacity-[0.16]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-0 w-[12px] bg-[linear-gradient(90deg,var(--skin-sky-500)_0%,transparent_100%)] opacity-[0.16]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 w-[12px] bg-[linear-gradient(270deg,var(--skin-sky-500)_0%,transparent_100%)] opacity-[0.16]"
+      />
+
       {/* 双线图框：外框 / 内框都收在 11px 以内，让开自 12px 起的三个交互浮层 */}
       <div
         aria-hidden="true"
@@ -122,6 +163,21 @@ export function B4Ornament(): ReactNode {
 
       {!linkMode && <TopRuler />}
       <LeftRuler />
+
+      {/* 制图注记：图号 / 修订 / 比例，压在右下内框线之上，让开右侧帮助按钮 */}
+      {!linkMode && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[52px] bottom-[13px] hidden items-center gap-1.5 font-mono text-[7px] leading-none tracking-[0.12em] text-ink-500 min-[1500px]:flex"
+        >
+          <span className="text-ink-500/60">DWG</span>
+          <span>TS-2026-12-23</span>
+          <span className="text-ink-500/60">·</span>
+          <span>REV B</span>
+          <span className="text-ink-500/60">·</span>
+          <span>SCALE 1:1</span>
+        </div>
+      )}
 
       {/*
        * 校核单：蓝图上的「CHECK SHEET」纸卡，不是 dashboard 卡片 ——

@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CARD_IDS,
+  DEFAULT_CARDS,
   DEFAULT_ACTIVE_RIGHT,
   DEFAULT_ACTIVE_LEFT,
   DEFAULT_LEFT_W,
@@ -143,7 +144,7 @@ describe('布局读写与容错', () => {
   it('默认布局：页面按登记表归位，左栏停在设备目录、右栏停在检查器，宽度 240 / 560', () => {
     const layout = defaultLayout();
     expect(layout.left).toEqual(['palette', 'tree']);
-    expect(layout.right).toEqual(['inspector', 'diagnostics', 'diff', 'exam']);
+    expect(layout.right).toEqual(['inspector', 'diagnostics', 'matrix', 'diff', 'exam']);
     expect(layout.activeLeft).toBe('palette');
     expect(layout.activeRight).toBe(DEFAULT_ACTIVE_RIGHT);
     expect(layout.activeRight).toBe('inspector');
@@ -155,7 +156,17 @@ describe('布局读写与容错', () => {
     expect(layout.weights).toEqual(DEFAULT_RIGHT_WEIGHTS);
     expect([...layout.left, ...layout.right].sort()).toEqual([...CARD_IDS].sort());
     expect(layout.left).toContain('tree');
-    expect(layout.right).toEqual(['inspector', 'diagnostics', 'diff', 'exam']);
+    expect(layout.right).toEqual(['inspector', 'diagnostics', 'matrix', 'diff', 'exam']);
+  });
+
+  it('登记表：矩阵是右栏独立页，紧跟在连通性诊断之后', () => {
+    const index = DEFAULT_CARDS.findIndex((card) => card.id === 'matrix');
+    expect(index).toBeGreaterThan(0);
+    expect(DEFAULT_CARDS[index]).toEqual({ id: 'matrix', title: '矩阵', side: 'right' });
+    expect(DEFAULT_CARDS[index - 1]?.id).toBe('diagnostics');
+    expect(DEFAULT_CARDS[index + 1]?.id).toBe('diff');
+    expect(CARD_IDS).toContain('matrix');
+    expect(CARD_IDS).toHaveLength(7);
   });
 
   it('坏存档被整理成合法布局：不重复、不丢失、不出现未知页面', () => {
@@ -168,7 +179,8 @@ describe('布局读写与容错', () => {
       rightWidth: 'wide',
     });
     expect(layout.left).toEqual(['tree', 'palette']);
-    expect(layout.right).toEqual(['diagnostics', 'inspector', 'diff', 'exam']);
+    // 新页「矩阵」补在右栏末尾，其余卡片按默认侧补回
+    expect(layout.right).toEqual(['diagnostics', 'inspector', 'diff', 'exam', 'matrix']);
     // 折叠只记"确实折叠了"的页面（false 项被丢掉）；左栏页面是页签，折叠状态被忽略
     // 存档给了 collapsed（哪怕没提 diff），就以存档为准：不再合并默认折叠
     expect(layout.collapsed).toEqual({ tree: true });
@@ -235,7 +247,10 @@ describe('布局读写与容错', () => {
     ).toBe('exam');
     // 右栏被搬空 → 空串（渲染为空，不硬塞一个不在右栏的页面）
     expect(
-      normalizeLayout({ left: ['palette', 'tree', 'inspector', 'diagnostics', 'diff', 'exam'], right: [] })
+      normalizeLayout({
+        left: ['palette', 'tree', 'inspector', 'diagnostics', 'matrix', 'diff', 'exam'],
+        right: [],
+      })
         .activeRight,
     ).toBe('');
   });
@@ -244,7 +259,50 @@ describe('布局读写与容错', () => {
     // 用户把检查器拖到了左栏：它必须留在左栏，而不是因为"默认在右侧"被补回去
     const layout = normalizeLayout({ left: ['inspector', 'palette'], right: ['tree'] });
     expect(layout.left).toEqual(['inspector', 'palette']);
-    expect(layout.right).toEqual(['tree', 'diagnostics', 'diff', 'exam']);
+    expect(layout.right).toEqual(['tree', 'diagnostics', 'diff', 'exam', 'matrix']);
+    expect([...layout.left, ...layout.right].sort()).toEqual([...CARD_IDS].sort());
+  });
+
+  it('旧存档没有 matrix：补到右栏末尾，用户顺序 / activeRight / 宽度 / 折叠全部保留', () => {
+    const layout = normalizeLayout({
+      left: ['tree', 'palette'],
+      right: ['exam', 'diff', 'diagnostics', 'inspector'],
+      activeLeft: 'palette',
+      activeRight: 'exam',
+      collapsed: { diff: true, exam: true },
+      weights: { inspector: 1.1, diagnostics: 1.4, diff: 1 },
+      leftWidth: 260,
+      rightWidth: 420,
+    });
+    expect(layout.left).toEqual(['tree', 'palette']);
+    expect(layout.right).toEqual(['exam', 'diff', 'diagnostics', 'inspector', 'matrix']);
+    expect(layout.activeLeft).toBe('palette');
+    expect(layout.activeRight).toBe('exam');
+    expect(layout.leftWidth).toBe(260);
+    expect(layout.rightWidth).toBe(420);
+    expect(layout.collapsed).toEqual({ diff: true, exam: true });
+    expect(layout.weights['inspector']).toBe(1.1);
+    expect([...layout.left, ...layout.right].sort()).toEqual([...CARD_IDS].sort());
+  });
+
+  it('没有旧存档（null / 空对象）：按登记表顺序建默认布局，矩阵在连通性诊断之后', () => {
+    expect(normalizeLayout(null).right).toEqual(['inspector', 'diagnostics', 'matrix', 'diff', 'exam']);
+    expect(normalizeLayout({}).right).toEqual(['inspector', 'diagnostics', 'matrix', 'diff', 'exam']);
+    expect(normalizeLayout(undefined).right).toEqual(['inspector', 'diagnostics', 'matrix', 'diff', 'exam']);
+  });
+
+  it('旧存档已经把矩阵拖到左栏：原样留在左栏，不会重复补到右栏', () => {
+    const layout = normalizeLayout({
+      left: ['palette', 'matrix', 'tree'],
+      right: ['inspector', 'diagnostics', 'diff', 'exam'],
+      activeLeft: 'matrix',
+      activeRight: 'matrix',
+    });
+    expect(layout.left).toEqual(['palette', 'matrix', 'tree']);
+    expect(layout.right).toEqual(['inspector', 'diagnostics', 'diff', 'exam']);
+    expect(layout.activeLeft).toBe('matrix');
+    // activeRight 指向已搬去左栏的矩阵 → 回落默认的检查器
+    expect(layout.activeRight).toBe('inspector');
     expect([...layout.left, ...layout.right].sort()).toEqual([...CARD_IDS].sort());
   });
 

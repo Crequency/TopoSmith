@@ -4,7 +4,6 @@ import { useMemo } from 'react';
 import { addressesOf, type DiagResult, type DiagStep } from '@toposmith/anvil';
 import { formatMbpsAsBytesPerSecond, formatSpeed } from '@toposmith/catalog';
 import { useApp } from '../state/store';
-import { BatchMatrix } from './BatchMatrix';
 import { Button, Field, TextInput } from './ui';
 
 const LEVEL_STYLE: Record<DiagStep['level'], { dot: string; text: string; label: string }> = {
@@ -65,7 +64,7 @@ export function Diagnostics() {
          * 放到诊断内容顶部 —— 诊断页被拖到左栏时动作也跟着页面走。
          */}
         <div className="flex items-center justify-between gap-2 border-b border-line-800 px-3 py-1.5">
-          <span className="min-w-0 truncate text-[10px] text-ink-500">批量矩阵与单对诊断</span>
+          <span className="min-w-0 truncate text-[10px] text-ink-500">单对诊断</span>
           <button
             type="button"
             onClick={clearDnsCache}
@@ -74,10 +73,6 @@ export function Diagnostics() {
           >
             DNS 缓存 {cacheSize} 条 · 清空
           </button>
-        </div>
-
-        <div className="border-b border-line-800 p-3">
-          <BatchMatrix />
         </div>
 
         <div className="flex flex-col gap-2 border-b border-line-800 p-3">
