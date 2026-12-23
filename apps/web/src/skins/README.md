@@ -41,7 +41,8 @@ pnpm skins          # node scripts/build-skins.mjs：重写 skins.css，输出�
 
 ## 范围与后续
 
-- **M1（本目录当前）**：12 套 token 可即时切换、外观选择器、命令面板、持久化、无闪烁、Canvas/SVG/内联/原生表面、设置恢复默认、Gate 文案提示。
-- **M2**：语义 token 逐组件迁移；区域材质（B2 黑右栏、C1 亮壳暗画布、B1 CRT 绿屏等）；A2/B1/B4 画布保真稿；对比度校准。
-- **M3**：各皮肤签名装饰（A1 图框/标尺/图签、B2 工单条、B4 校核章、A2 巨型 01、B1 CH 读数）；**与门 Gate 品牌资产**替换。
+- **M1（已完成）**：12 套 token 可即时切换、外观选择器、命令面板、持久化、无闪烁、Canvas/SVG/内联/原生表面、设置恢复默认、与门 Gate 品牌资产。
+- **M2（已完成）**：区域材质（B2 黑色右栏 / A2 黑页签+黄选中 / B4 蓝墨标题条）；覆盖填充在浅色画布减淡；A2/B1/B4 走现役 Canvas + token，不再另造 mockup 几何（几何探针 12 套 0 差异）。
+- **M3（已完成）**：签名装饰通过 `components/SkinOrnaments.tsx` + `components/skin-ornaments/*`（按皮肤懒加载、pointer-events-none）：A1 图框/标尺/图签、C1 标尺/坐标 HUD、B2 工单条、B4 蓝图图框/校核单/章、A2 FIG.01 + 巨型 01、B1 CH 读数窗/扫描线/螺丝。
+- **构建**：弹窗与六套装饰都按需加载；2026-12-24 实测单包 578.33 kB（gzip 181.11 kB），初始另加载 jsx-runtime 8.77 kB + 当前皮肤装饰（A1 4.62 kB），合计约 592 kB；CSS 116.52 kB（gzip 19.17 kB）。
 - 默认皮肤、语义色政策等决策见 `docs/DECISIONS.md` 的 D-73。

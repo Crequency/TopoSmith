@@ -19,7 +19,7 @@
   <a href="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml"><img src="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/tests-102%20engine%20%C2%B7%20348%20web-brightgreen" alt="Tests">
-  <img src="https://img.shields.io/badge/build-565%20kB%20%C2%B7%20177%20kB%20gzip-blue" alt="Build size">
+  <img src="https://img.shields.io/badge/build-578%20kB%20%C2%B7%20181%20kB%20gzip-blue" alt="Build size">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6" alt="TypeScript strict">
   <img src="https://img.shields.io/badge/backend-none-8b5cf6" alt="No backend">
   <img src="https://img.shields.io/badge/status-M0-orange" alt="Status: M0">
@@ -56,7 +56,7 @@ TopoSmith 不是逐包网络仿真器，而是**确定性推演器**：从拓扑
 - 撤销重做（含拖动事务合并）、导入导出、节点树（搜索 / 排序 / 双击定位）
 - **侧栏页面可排版**：左侧栏用页签切换「设备目录 / 节点树」，右侧栏把「检查器 / 诊断」上下堆叠、高度可拖；页面可拖到另一侧栏，两侧侧栏宽度可拖（都会记住）
 - **命令菜单** `Ctrl/Cmd+Shift+P`：VSCode 习惯的面板（搜索 / 分组 / 键盘导航）；外观命令已接入，其余仍是占位
-- **Skin 系统**：六种设计语言（A1 测绘图 / C1 工位 / B2 机架面牌 / B4 蓝图工作台 / A2 瑞士网格 / B1 示波器台）× 浅 / 深 = 12 套；「设置 → 外观」即时切换、按设备记住、不进场景与分享链接；画布几何、物理、命中与推演结果都不变（[D-73](docs/DECISIONS.md)）
+- **Skin 系统**：六种设计语言（A1 测绘图 / C1 工位 / B2 机架面牌 / B4 蓝图工作台 / A2 瑞士网格 / B1 示波器台）× 浅 / 深 = 12 套；「设置 → 外观」即时切换、按设备记住、不进场景与分享链接；画布几何、物理、命中与推演结果都不变。区域材质（B2 黑右栏 / A2 黑页签 / B4 蓝墨标题条）与每套皮肤的签名装饰（A1 图框 / 标尺 / 图签、C1 坐标 HUD、B2 工单条、B4 蓝图图框 / 校核章、A2 巨型 01、B1 CH 读数）已就位（[D-73](docs/DECISIONS.md)、[D-74](docs/DECISIONS.md)）
 
 **推演与诊断（四类，全部带证据链）**
 - **可达性**：能不能通，不通卡在哪一跳、原因码是什么

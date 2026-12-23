@@ -740,10 +740,12 @@ function drawCoverageShape(
     ctx.closePath();
   }
 
-  ctx.fillStyle = withAlpha(tint, selected ? 0.13 : 0.07);
+  // 浅色画布上覆盖填充减淡，避免纸面/白底被大片蓝灰洗掉（几何与覆盖判定不变）
+  const lightCanvas = palette.mode === 'light';
+  ctx.fillStyle = withAlpha(tint, selected ? (lightCanvas ? 0.07 : 0.13) : lightCanvas ? 0.025 : 0.07);
   ctx.fill();
 
-  ctx.strokeStyle = withAlpha(tint, selected || active ? 0.95 : 0.42);
+  ctx.strokeStyle = withAlpha(tint, selected || active ? 0.95 : lightCanvas ? 0.55 : 0.42);
   ctx.lineWidth = selected || active ? 1.6 : 1;
   // 虚线随缩放变密会糊成实线，所以屏幕空间用固定节奏
   ctx.setLineDash(selected || active ? [] : [6, 5]);

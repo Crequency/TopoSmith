@@ -343,6 +343,85 @@ function build() {
     .map((v) => '/* ' + v.skin.label + ' · ' + (v.mode === 'light' ? '浅色' : '深色') + ' */\n' + block(v.skin, v.mode, v.tokens))
     .join('\n\n');
 
+  /*
+   * 区域材质（M2）：B2 机架面牌的右栏是独立于左栏/画布的**黑色 TEST PANEL** ——
+   * 浅色模式下也保持深色面板（mockup 的关键特征）。这里利用 CSS 变量继承：
+   * 在 [data-sidebar="right"] 上重新声明一套深色 ramp，右栏内所有既有 Tailwind 类
+   * 自动跟随，不改组件结构、不影响左栏/画布。
+   * 这是「区域级 token 覆盖」，不是每个皮肤各写一套组件。
+   */
+  const b2Dark = variants.find((v) => v.skin.id === 'b2-rackface' && v.mode === 'dark');
+  const panelSlate = {
+    100: '#F8F5EF', 200: '#EDEAE3', 300: '#D8D5CE', 400: '#B6B5B2', 500: '#A3A3A1',
+    600: '#8A8C8F', 700: '#404346', 800: '#2B2E31', 900: '#1B1E21', 950: '#121416',
+  };
+  const panelTokens = {};
+  for (const [step, value] of Object.entries(panelSlate)) panelTokens['--skin-slate-' + step] = value;
+  for (const family of ['sky', 'amber', 'emerald', 'rose']) {
+    for (const [key, value] of Object.entries(b2Dark.tokens)) {
+      if (key.startsWith('--skin-' + family + '-')) panelTokens[key] = value;
+    }
+  }
+  panelTokens['--skin-white'] = b2Dark.tokens['--skin-white'];
+  Object.assign(panelTokens, {
+    '--skin-surface-canvas': '#121416',
+    '--skin-surface-panel': '#1B1E21',
+    '--skin-surface-raised': '#2B2E31',
+    '--skin-surface-tooltip': 'rgba(12, 14, 16, 0.94)',
+    '--skin-scrollbar-track': '#121416',
+    '--skin-scrollbar-thumb': '#404346',
+    '--skin-scrollbar-thumb-hover': '#55585B',
+    '--skin-scrollbar-thumb-active': b2Dark.tokens['--skin-sky-500'],
+    '--skin-selection': b2Dark.tokens['--skin-canvas-selection'] ?? '#E8551D',
+  });
+  const regionCss = [
+    '/* B2 机架面牌：右栏 = 黑色 TEST PANEL（浅色 / 深色模式都保持深色面板；区域级 token 覆盖） */',
+    ':root[data-skin="b2-rackface"] [data-sidebar="right"] {',
+    Object.entries(panelTokens).map(([key, value]) => '  ' + key + ': ' + value + ';').join('\n'),
+    '}',
+  ].join('\n');
+
+  /**
+   * 另两处区域材质（M2）：A2 瑞士网格的左侧页签条是黑色高对比条（选中项用黄），
+   * B4 蓝图的页签 / 卡片标题条是蓝墨实底条 + 米白字。同样只覆盖区域内的 CSS 变量，
+   * 不改组件结构、不影响画布/正文。
+   */
+  const rampTokensOf = (variant, families) => {
+    const out = {};
+    for (const family of families) {
+      for (const [key, value] of Object.entries(variant.tokens)) {
+        if (key.startsWith('--skin-' + family + '-')) out[key] = value;
+      }
+    }
+    out['--skin-white'] = variant.tokens['--skin-white'];
+    return out;
+  };
+  const a2Dark = variants.find((v) => v.skin.id === 'a2-swiss' && v.mode === 'dark');
+  const b4Dark = variants.find((v) => v.skin.id === 'b4-blueprint' && v.mode === 'dark');
+  const a2TabTokens = {
+    ...rampTokensOf(a2Dark, ['slate', 'amber', 'emerald', 'rose']),
+    // 页签选中态走 sky-*：在 A2 里改用黄色（与 mockup 的黄色选中页签一致）
+    ...Object.fromEntries(
+      Object.entries(a2Dark.tokens)
+        .filter(([key]) => key.startsWith('--skin-amber-'))
+        .map(([key, value]) => [key.replace('--skin-amber-', '--skin-sky-'), value]),
+    ),
+  };
+  const a2Region = [
+    '/* A2 瑞士网格：左侧页签条 = 黑色高对比条（选中项黄色） */',
+    ':root[data-skin="a2-swiss"] [role="tablist"] {',
+    Object.entries(a2TabTokens).map(([key, value]) => '  ' + key + ': ' + value + ';').join('\n'),
+    '}',
+  ].join('\n');
+  const b4BarTokens = rampTokensOf(b4Dark, ['slate', 'sky', 'amber', 'emerald', 'rose']);
+  const b4Region = [
+    '/* B4 蓝图工作台：页签 / 卡片标题条 = 蓝墨实底条 + 米白字 */',
+    ':root[data-skin="b4-blueprint"] [role="tablist"],',
+    ':root[data-skin="b4-blueprint"] [data-card-header] {',
+    Object.entries(b4BarTokens).map(([key, value]) => '  ' + key + ': ' + value + ';').join('\n'),
+    '}',
+  ].join('\n');
+
   const css = [
     '/*',
     ' * 由 scripts/build-skins.mjs 从 scripts/skins-data.mjs 生成 —— 不要手改。',
@@ -358,6 +437,12 @@ function build() {
     '}',
     '',
     body,
+    '',
+    regionCss,
+    '',
+    a2Region,
+    '',
+    b4Region,
     '',
   ].join('\n');
 

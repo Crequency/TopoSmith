@@ -15,6 +15,7 @@ import { LeftPanel } from './components/LeftPanel';
 import { RightSidebar } from './components/RightSidebar';
 import { Toast } from './components/Toast';
 import { Toolbar } from './components/Toolbar';
+import { SkinOrnaments } from './components/SkinOrnaments';
 import { useApp } from './state/store';
 
 export default function App() {
@@ -90,6 +91,9 @@ export default function App() {
 
         <main className="relative min-w-0 flex-1">
           <TopologyCanvas />
+
+          {/* 皮肤签名装饰（纯装饰层，pointer-events: none；不改画布/命中/布局） */}
+          <SkinOrnaments />
 
           {!hasStored && (
             <div className="absolute inset-0 flex items-center justify-center">
