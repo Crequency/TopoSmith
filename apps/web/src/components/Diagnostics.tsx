@@ -7,10 +7,10 @@ import { useApp } from '../state/store';
 import { Button, Field, TextInput } from './ui';
 
 const LEVEL_STYLE: Record<DiagStep['level'], { dot: string; text: string; label: string }> = {
-  ok: { dot: 'bg-emerald-400', text: 'text-emerald-300', label: '通过' },
-  info: { dot: 'bg-slate-500', text: 'text-slate-300', label: '信息' },
-  warn: { dot: 'bg-amber-400', text: 'text-amber-300', label: '提示' },
-  error: { dot: 'bg-rose-500', text: 'text-rose-300', label: '失败' },
+  ok: { dot: 'bg-success-400', text: 'text-success-300', label: '通过' },
+  info: { dot: 'bg-surface-500', text: 'text-ink-300', label: '信息' },
+  warn: { dot: 'bg-warning-400', text: 'text-warning-300', label: '提示' },
+  error: { dot: 'bg-danger-500', text: 'text-danger-300', label: '失败' },
 };
 
 export function Diagnostics() {
@@ -22,6 +22,8 @@ export function Diagnostics() {
   const setDiagDst = useApp((s) => s.setDiagDst);
   const setDnsName = useApp((s) => s.setDnsName);
   const runDiag = useApp((s) => s.runDiag);
+  const clearDnsCache = useApp((s) => s.clearDnsCache);
+  const cacheSize = useApp((s) => s.diag.cache.size);
 
   // 可选源：有地址的设备优先（没有地址的设备作为源只会得到"无地址"结论）
   const sourceOptions = useMemo(
@@ -57,9 +59,25 @@ export function Diagnostics() {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex flex-col gap-2 border-b border-slate-800 p-3">
+        {/*
+         * 诊断页的常驻动作：原先挂在诊断卡片标题栏上；页签化之后标题栏没了，
+         * 放到诊断内容顶部 —— 诊断页被拖到左栏时动作也跟着页面走。
+         */}
+        <div className="flex items-center justify-between gap-2 border-b border-line-800 px-3 py-1.5">
+          <span className="min-w-0 truncate text-[10px] text-ink-500">单对诊断</span>
+          <button
+            type="button"
+            onClick={clearDnsCache}
+            title="清空后下次解析会走完整链路（教学演示用）"
+            className="shrink-0 rounded border border-line-700 px-1.5 py-0.5 text-[10px] text-ink-400 transition hover:border-primary-600 hover:text-primary-300"
+          >
+            DNS 缓存 {cacheSize} 条 · 清空
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-2 border-b border-line-800 p-3">
           {diag.fromSelection && (
-            <div className="rounded border border-sky-800 bg-sky-500/10 px-2 py-1 text-[10px] leading-snug text-sky-200">
+            <div className="rounded border border-primary-800 bg-primary-500/10 px-2 py-1 text-[10px] leading-snug text-primary-200">
               已由选中设备填入：<span className="font-semibold">
                 {world.devices.get(diag.fromSelection.srcId)?.name ?? diag.fromSelection.srcId}
               </span>
@@ -72,7 +90,7 @@ export function Diagnostics() {
           )}
           <Field label="源设备">
             <select
-              className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
+              className="w-full rounded-md border border-line-700 bg-surface-950 px-2 py-1.5 text-xs text-ink-100 outline-none focus:border-primary-500"
               value={diag.srcId}
               onChange={(event) => setDiagSrc(event.target.value)}
             >
@@ -96,7 +114,7 @@ export function Diagnostics() {
                 type="button"
                 onClick={() => setDiagDst(suggestion.ip)}
                 title={suggestion.label}
-                className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[10px] text-slate-400 hover:border-sky-600 hover:text-sky-300"
+                className="rounded border border-line-700 bg-surface-950 px-1.5 py-0.5 text-[10px] text-ink-400 hover:border-primary-600 hover:text-primary-300"
               >
                 {suggestion.ip}
               </button>
@@ -111,7 +129,7 @@ export function Diagnostics() {
             <Button onClick={() => runDiag('bandwidth')}>通讯速度</Button>
           </div>
 
-          <div className="mt-1 border-t border-slate-800 pt-2">
+          <div className="mt-1 border-t border-line-800 pt-2">
             <Field label="域名解析">
               <TextInput value={diag.dnsName} onChange={setDnsName} placeholder="www.example.com" />
             </Field>
@@ -122,12 +140,12 @@ export function Diagnostics() {
         </div>
 
         {stale && (
-          <div className="border-b border-slate-800 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">
+          <div className="border-b border-line-800 bg-warning-500/10 px-3 py-2 text-[11px] text-warning-300">
             拓扑已改动，下方结果来自改动之前 —— 请重新运行诊断。
           </div>
         )}
 
-        {diag.result ? <ResultView result={diag.result} /> : <EmptyHint />}
+        {diag.result ? <DiagResultView result={diag.result} /> : <EmptyHint />}
       </div>
     </section>
   );
@@ -135,18 +153,19 @@ export function Diagnostics() {
 
 function EmptyHint() {
   return (
-    <div className="p-3 text-[11px] leading-relaxed text-slate-500">
+    <div className="p-3 text-[11px] leading-relaxed text-ink-500">
       选择源设备与目标，然后运行诊断。
       <br />
       每个结论都会给出**证据链**：不只告诉你通不通，还告诉你卡在哪一层、为什么。
       <br />
-      建议先试：笔记本 → <span className="text-slate-400">203.0.113.10</span>（云侧），
-      再试 <span className="text-slate-400">192.168.1.2</span>（同网段交换机）。
+      建议先试：笔记本 → <span className="text-ink-400">203.0.113.10</span>（云侧），
+      再试 <span className="text-ink-400">192.168.1.2</span>（同网段交换机）。
     </div>
   );
 }
 
-function ResultView({ result }: { result: DiagResult }) {
+/** 诊断结果渲染（单对诊断与批量矩阵的单元格共用同一份证据链视图） */
+export function DiagResultView({ result }: { result: DiagResult }) {
   const firstErrorIndex = result.steps.findIndex((step) => step.level === 'error');
 
   return (
@@ -154,8 +173,8 @@ function ResultView({ result }: { result: DiagResult }) {
       <div
         className={`rounded-lg border px-3 py-2 text-xs ${
           result.ok
-            ? 'border-emerald-700 bg-emerald-500/10 text-emerald-200'
-            : 'border-rose-800 bg-rose-500/10 text-rose-200'
+            ? 'border-success-700 bg-success-500/10 text-success-200'
+            : 'border-danger-800 bg-danger-500/10 text-danger-200'
         }`}
       >
         <div className="font-semibold">{result.ok ? '✓ 推演通过' : '✗ 推演失败'}</div>
@@ -166,35 +185,35 @@ function ResultView({ result }: { result: DiagResult }) {
 
       {result.hops.length > 0 && (
         <div>
-          <h3 className="mb-1 text-[11px] font-semibold text-slate-400">
+          <h3 className="mb-1 text-[11px] font-semibold text-ink-400">
             {result.kind === 'dns' ? '解析链' : '逐跳路径'}
           </h3>
           <ol className="flex flex-col gap-1">
             {result.hops.map((hop) => (
               <li
                 key={`${hop.index}-${hop.deviceId}`}
-                className="rounded border border-slate-800 bg-slate-950/60 px-2 py-1 text-[11px]"
+                className="rounded border border-line-800 bg-surface-950/60 px-2 py-1 text-[11px]"
               >
                 <div className="flex items-baseline gap-1.5">
-                  <span className="w-4 shrink-0 text-right font-mono text-slate-500">
+                  <span className="w-4 shrink-0 text-right font-mono text-ink-500">
                     {hop.index + 1}
                   </span>
-                  <span className="font-medium text-slate-200">{hop.deviceName}</span>
-                  {hop.inPort && <span className="text-slate-500">入 {hop.inPort}</span>}
-                  {hop.outPort && <span className="text-slate-500">出 {hop.outPort}</span>}
+                  <span className="font-medium text-ink-200">{hop.deviceName}</span>
+                  {hop.inPort && <span className="text-ink-500">入 {hop.inPort}</span>}
+                  {hop.outPort && <span className="text-ink-500">出 {hop.outPort}</span>}
                   {hop.linkSpeedMbps !== undefined && hop.linkSpeedMbps > 0 && (
-                    <span className="ml-auto shrink-0 text-slate-400">
+                    <span className="ml-auto shrink-0 text-ink-400">
                       {hop.linkFamily === 'wireless' ? 'WiFi ' : ''}
                       {formatSpeed(hop.linkSpeedMbps)}
                     </span>
                   )}
                 </div>
                 {hop.nextHopIp && (
-                  <div className="pl-5 text-[10px] text-slate-500">下一跳 {hop.nextHopIp}</div>
+                  <div className="pl-5 text-[10px] text-ink-500">下一跳 {hop.nextHopIp}</div>
                 )}
-                {hop.note && <div className="pl-5 text-[10px] text-emerald-400">{hop.note}</div>}
+                {hop.note && <div className="pl-5 text-[10px] text-success-400">{hop.note}</div>}
                 {hop.linkIssues?.map((issue) => (
-                  <div key={issue} className="pl-5 text-[10px] text-amber-400">
+                  <div key={issue} className="pl-5 text-[10px] text-warning-400">
                     {issue}
                   </div>
                 ))}
@@ -205,7 +224,7 @@ function ResultView({ result }: { result: DiagResult }) {
       )}
 
       <div>
-        <h3 className="mb-1 text-[11px] font-semibold text-slate-400">
+        <h3 className="mb-1 text-[11px] font-semibold text-ink-400">
           证据链（{result.steps.length} 步）
         </h3>
         <ol className="flex flex-col gap-1">
@@ -215,16 +234,16 @@ function ResultView({ result }: { result: DiagResult }) {
               <li key={`${step.code}-${index}`}>
                 <details
                   open={index === firstErrorIndex}
-                  className="rounded border border-slate-800 bg-slate-950/60"
+                  className="rounded border border-line-800 bg-surface-950/60"
                 >
                   <summary className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[11px]">
                     <span className={`size-2 shrink-0 rounded-full ${style.dot}`} />
                     <span className={`font-medium ${style.text}`}>{step.title}</span>
-                    <code className="ml-auto shrink-0 font-mono text-[9px] text-slate-600">
+                    <code className="ml-auto shrink-0 font-mono text-[9px] text-ink-600">
                       {step.code}
                     </code>
                   </summary>
-                  <p className="border-t border-slate-800/60 px-2 py-1.5 text-[11px] leading-relaxed text-slate-400">
+                  <p className="border-t border-line-800/60 px-2 py-1.5 text-[11px] leading-relaxed text-ink-400">
                     {step.detail}
                   </p>
                 </details>
@@ -241,8 +260,8 @@ function MetricsView({ result }: { result: DiagResult }) {
   const metrics = result.metrics;
   if (!metrics) return null;
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">
-      <h3 className="mb-1.5 text-[11px] font-semibold text-slate-400">速度测算</h3>
+    <div className="rounded-lg border border-line-800 bg-surface-950/60 p-2.5">
+      <h3 className="mb-1.5 text-[11px] font-semibold text-ink-400">速度测算</h3>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
         <Metric label="瓶颈链路" value={formatSpeed(metrics.bottleneckMbps)} />
         <Metric label="单流有效吞吐" value={formatSpeed(metrics.effectiveMbps)} />
@@ -254,7 +273,7 @@ function MetricsView({ result }: { result: DiagResult }) {
           value={formatMbpsAsBytesPerSecond(metrics.effectiveMbps)}
         />
       </dl>
-      <p className="mt-1.5 text-[10px] leading-snug text-slate-500">
+      <p className="mt-1.5 text-[10px] leading-snug text-ink-500">
         瓶颈：{metrics.bottleneckLabel}
         {metrics.hasWireless && ` · 无线段共享，并发客户端 ${metrics.wirelessConcurrency} 台`}
       </p>
@@ -265,8 +284,8 @@ function MetricsView({ result }: { result: DiagResult }) {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-[10px] text-slate-500">{label}</dt>
-      <dd className="font-mono text-slate-200">{value}</dd>
+      <dt className="text-[10px] text-ink-500">{label}</dt>
+      <dd className="font-mono text-ink-200">{value}</dd>
     </div>
   );
 }

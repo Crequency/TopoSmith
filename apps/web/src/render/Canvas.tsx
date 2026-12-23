@@ -12,6 +12,8 @@
  */
 
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -74,8 +76,14 @@ import { drawSignals, signalLinks } from './signals';
 import { ContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { WirelessMeasurePanel } from '../components/WirelessMeasure';
 import { SpeedLegend } from '../components/SpeedLegend';
-import { ShortcutDialog } from '../components/ShortcutDialog';
+
+/** 快捷键弹窗按需加载（与 Toolbar 的三个弹窗同一理由：把首屏 JS 压回 600 kB 预算内） */
+const ShortcutDialog = lazy(() =>
+  import('../components/ShortcutDialog').then((m) => ({ default: m.ShortcutDialog })),
+);
 import { deviceSide, hasRearPorts, visiblePortGlyphs } from '../lib/ports';
+import { dragMoves, previewWorld, type DeviceMove } from '../lib/drag-preview';
+import type { World } from '@toposmith/anvil';
 import { useApp, type LinkDraft } from '../state/store';
 import {
   drawScene,
@@ -89,12 +97,10 @@ import {
 } from './draw';
 import { nearestRatio } from '../lib/polyline';
 import { createSway, isSwaySettled, stepSway, swayScaleForSpan } from '../lib/cable-physics';
-import {
-  clampWirelessLabelRatio,
-  linkAnchorMidpoint,
-  linkSpan,
-} from '../lib/link-path';
+import { clampWirelessLabelRatio } from '../lib/link-path';
+import { linkEndpoints } from '../lib/link-endpoints';
 import type { CableSway } from '../lib/cable-physics';
+import { currentCanvasPalette, type CanvasPalette } from './palette';
 
 const NO_GUIDES: SnapGuides = { vertical: [], horizontal: [] };
 
@@ -203,6 +209,15 @@ interface DragState {
   coverageGrabOffsetDeg?: number;
   /** 从哪个端口开始拖的连线（FR-79） */
   linkSource?: LinkDraft;
+  /**
+   * 拖动中的临时落位（**不写 store**）。
+   *
+   * 拖动期间每帧写一次 store 会让所有订阅 world 的面板整棵重渲染，
+   * 实测占掉一半以上的帧时间（810 台：51 ms/帧，纯绘制 24 ms）。
+   * 于是这里只更新这个 ref，绘制时用一个"只替换被移动设备"的 World 视图
+   * （lib/drag-preview.ts），松手时才把最终坐标一次性写进 store。
+   */
+  moves?: DeviceMove[];
 }
 
 /** 超过这个屏幕像素距离才算拖动（否则视为单击） */
@@ -256,6 +271,17 @@ export function TopologyCanvas() {
   const linkDraft = useApp((s) => s.linkDraft);
   const diagResult = useApp((s) => s.diag.result);
   const animation = useApp((s) => s.animation);
+  /*
+   * 外观：只订阅 Canvas 自己需要的这一小块（不要订阅整个 App —— 810 台场景下
+   * 整棵树重渲染是几百毫秒级）。换肤只重渲染本组件 → 下面的无依赖绘制 effect
+   * 重建闭包并重画主画布 + 信号覆盖层；不碰 world / camera / selection。
+   */
+  const appearance = useApp((s) => s.settings.appearance);
+  /** 调色板按 skin|mode 缓存；只在 appearance 变化时重新读取（applyAppearance 已先写 DOM） */
+  const palette = useMemo(() => currentCanvasPalette(), [appearance]);
+  /** 动画循环跨渲染保持同一闭包时，用它读最新调色板（避免旧闭包停在旧皮肤） */
+  const paletteRef = useRef<CanvasPalette>(palette);
+  paletteRef.current = palette;
 
   const [hoverPort, setHoverPort] = useState<LinkDraft | null>(null);
   const [hoverRackId, setHoverRackId] = useState<string | null>(null);
@@ -270,7 +296,14 @@ export function TopologyCanvas() {
   );
   const [resizeDeviceId, setResizeDeviceId] = useState<string | null>(null);
   const [dragLabelId, setDragLabelId] = useState<string | null>(null);
-  const [cursor, setCursor] = useState<Point | null>(null);
+  /**
+   * 指针位置（屏幕坐标，容器内）。
+   *
+   * **只走 ref**：它每次移动都变，而画布这一帧本来就要重画（scheduleRender），
+   * 用 useState 会让 React 每次重渲染（810 台场景里一次 20–40 ms）。
+   * 绘制层读 ref.current 就够；需要 React 知道的是 hoverXxx 那一组状态。
+   */
+  const cursorRef = useRef<Point | null>(null);
   /** 拖拽连线时橡皮筋的末端（世界坐标）；null = 没有正在拖的连线（FR-79） */
   const [linkPreview, setLinkPreview] = useState<Point | null>(null);
   /** 右键上下文菜单（FR-80）：位置是容器内坐标，worldPoint 是它对应的世界点 */
@@ -278,9 +311,12 @@ export function TopologyCanvas() {
   /** 无线测量（FR-80）：点（世界坐标）+ 弹面板的锚点（容器内坐标） */
   const [measure, setMeasure] = useState<{ point: Point; at: { x: number; y: number } } | null>(null);
   const [marquee, setMarquee] = useState<Box | null>(null);
-  const [guides, setGuides] = useState<SnapGuides>(NO_GUIDES);
+  /** 吸附引导线：只被绘制层消费，因此用 ref（每帧都变，走 state 会每帧重渲染） */
+  const guidesRef = useRef<SnapGuides>(NO_GUIDES);
   const [size, setSize] = useState({ width: 800, height: 600 });
   const [spaceHeld, setSpaceHeld] = useState(false);
+  /** 与 state 双写：指针按下时读 ref，避免 Space 与 pointerdown 同帧时读到旧 state */
+  const spaceHeldRef = useRef(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   /* ── 连线摆动物理（FR-50）：每一帧推进一次弹簧模型 ── */
@@ -309,6 +345,43 @@ export function TopologyCanvas() {
   });
   const flowRuntime = useRef<FlowRuntime | null>(null);
   const renderRef = useRef<() => void>(() => {});
+  /**
+   * 合并重绘：同一帧里被要求重画多次（指针移动一次 + 摆动步进一次 ……）只画一遍。
+   *
+   * 拖动一帧的绘制成本是 8–10 ms（810 台），**画两遍就必然掉帧**。
+   * 拖动期间指针事件与摆动物理各要一帧新画面，不合并的话每个 rAF 就是两次全量绘制。
+   */
+  const renderDirty = useRef(false);
+  const renderLoopFrame = useRef(0);
+  const scheduleRender = useCallback(() => {
+    renderDirty.current = true;
+    if (renderLoopFrame.current !== 0) return;
+    renderLoopFrame.current = requestAnimationFrame(() => {
+      renderLoopFrame.current = 0;
+      if (!renderDirty.current) return;
+      renderDirty.current = false;
+      renderRef.current();
+    });
+  }, []);
+  /**
+   * 拖动中"还没落盘"的落位坐标。
+   *
+   * 与 drag.moves 是同一份数据，但**渲染闭包只读这个 ref**：drawScene 的闭包在
+   * 每次 React 渲染后重建；用独立 ref 更直白 —— 变了就调 scheduleRender() 重画，不触发 React。
+   */
+  const dragPreview = useRef<DeviceMove[] | null>(null);
+
+  /**
+   * "当前画面上的 World"：拖动中有未落位的临时坐标时叠加它们。
+   *
+   * 摆动、信号波、命中测试都要看**画出来的那一帧**，而不是 store 里还没更新的坐标 ——
+   * 否则拖动时连线不甩、无线波不跟手（那正是 FR-50 要的效果）。
+   */
+  const sceneWorld = useCallback((): World => {
+    const base = useApp.getState().world;
+    const preview = dragPreview.current;
+    return preview && preview.length > 0 ? previewWorld(base, preview) : base;
+  }, []);
 
   /* ── 信号波动画（独立覆盖层，见 render/signals.ts） ── */
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -356,6 +429,7 @@ export function TopologyCanvas() {
 
       if (event.code === 'Space') {
         event.preventDefault();
+        spaceHeldRef.current = true;
         setSpaceHeld(true);
       } else if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
@@ -382,13 +456,29 @@ export function TopologyCanvas() {
       }
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.code === 'Space') setSpaceHeld(false);
+      if (event.code === 'Space') {
+        spaceHeldRef.current = false;
+        setSpaceHeld(false);
+      }
+    };
+    /*
+     * 窗口失焦（Alt+Tab、切标签页、弹系统面板）时 keyup 不会到达 ——
+     * 必须主动放开空格，否则回来后会一直停在「手型模式」，左键再也选不中东西。
+     */
+    const releaseSpace = () => {
+      if (!spaceHeldRef.current) return;
+      spaceHeldRef.current = false;
+      setSpaceHeld(false);
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', releaseSpace);
+    document.addEventListener('visibilitychange', releaseSpace);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', releaseSpace);
+      document.removeEventListener('visibilitychange', releaseSpace);
     };
   }, []);
 
@@ -484,7 +574,7 @@ export function TopologyCanvas() {
    * 因此主场景每重画一次（相机变了、设备动了），它也必须重画一次 —— 否则
    * 信号波会停在旧位置上。
    */
-  const drawOverlay = useCallback((phase: number) => {
+  const drawOverlay = useCallback((phase: number, framePalette: CanvasPalette = paletteRef.current) => {
     const canvas = overlayRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return 0;
@@ -505,15 +595,18 @@ export function TopologyCanvas() {
     ctx.clearRect(0, 0, width, height);
     const store = useApp.getState();
     return drawSignals(ctx, {
-      world: store.world,
+      // 拖动中的信号波也要跟着预览坐标走
+      world: sceneWorld(),
       camera: store.viewport,
       width,
       height,
       phase,
       // 形态来自用户设置 + 每台设备的单独设置（FR-86）
       animation: store.settings.wirelessAnimation,
+      // 主场景重绘时传入当前调色板；动画循环里缺省读 paletteRef.current（只读缓存）
+      palette: framePalette,
     });
-  }, []);
+  }, [sceneWorld]);
 
   const stepSignals = useCallback(
     (now: number) => {
@@ -536,10 +629,10 @@ export function TopologyCanvas() {
   /** 启动信号波动画（幂等）。屏幕上没有可动的关联时不会启动 */
   const kickSignals = useCallback(() => {
     if (signalFrame.current !== 0 || reducedMotion.current) return;
-    if (signalLinks(useApp.getState().world).length === 0) return;
+    if (signalLinks(sceneWorld()).length === 0) return;
     signalLastDraw.current = performance.now();
     signalFrame.current = requestAnimationFrame(stepSignals);
-  }, [stepSignals]);
+  }, [stepSignals, sceneWorld]);
 
   useEffect(
     () => () => {
@@ -579,7 +672,8 @@ export function TopologyCanvas() {
       const dt = Math.min(0.05, Math.max(0.001, (now - swayLast.current) / 1000));
       swayLast.current = now;
 
-      const current = useApp.getState().world;
+      // 拖动中要看到"预览坐标"上的连线：否则线不甩（store 里还是旧坐标）
+      const current = sceneWorld();
       const mids = new Map<string, Point>();
       let active = false;
       let moving = false;
@@ -589,8 +683,17 @@ export function TopologyCanvas() {
       for (const link of current.links) {
         // 无线不是电缆：没有下垂与惯性，标签也不该跟着抖（FR-85）
         if (link.family === 'wireless') continue;
-        const mid = linkAnchorMidpoint(current, link);
-        if (!mid) continue;
+        /*
+         * 锚点中点 = 两端接入点的中点，**不需要**采样整条贝塞尔。
+         *
+         * 原来调 linkAnchorMidpoint + linkSpan，各算一次 linkPath（每次 19 个采样点 +
+         * 两次 pointAtRatio）—— 807 条线每帧两次，实测 2.3 ms/帧。
+         * 而物理只用到 (from+to)/2 与 |to-from|，直接按同一口径（端口图元接入点）算即可，
+         * 结果与 linkAnchorMidpoint 完全一致（link-path 单测对齐两者）。
+         */
+        const anchor = linkEndpoints(current, link);
+        if (!anchor) continue;
+        const mid = { x: (anchor.from.x + anchor.to.x) / 2, y: (anchor.from.y + anchor.to.y) / 2 };
         mids.set(link.id, mid);
         const sway = swayRef.current.get(link.id) ?? createSway();
         swayRef.current.set(link.id, sway);
@@ -601,7 +704,8 @@ export function TopologyCanvas() {
           const vx = ((mid.x - prev.x) / dt) * wakeScale;
           const vy = ((mid.y - prev.y) / dt) * wakeScale;
           if (Math.hypot(vx, vy) > 0.5) moving = true;
-          stepSway(sway, { x: vx, y: vy }, dt, swayScaleForSpan(linkSpan(current, link)));
+          const span = Math.hypot(anchor.to.x - anchor.from.x, anchor.to.y - anchor.from.y);
+          stepSway(sway, { x: vx, y: vy }, dt, swayScaleForSpan(span));
         }
         if (!isSwaySettled(sway)) active = true;
       }
@@ -617,13 +721,13 @@ export function TopologyCanvas() {
       swayPrevTime.current = now;
       if (swayWarmup.current > 0) swayWarmup.current -= 1;
 
-      renderRef.current();
+      scheduleRender();
       // 只要还在动（或被刚唤醒）就继续跑；否则停掉，静止时不烧 CPU
       if (active || moving || swayWarmup.current > 0) {
         swayFrame.current = requestAnimationFrame(stepSwayPhysics);
       }
     },
-    [],
+    [sceneWorld, scheduleRender],
   );
 
   /**
@@ -657,8 +761,16 @@ export function TopologyCanvas() {
     api['swaySnapshot'] = () =>
       [...swayRef.current.entries()].map(([id, sway]) => ({ id, ...sway }));
     api['camera'] = () => ({ ...useApp.getState().viewport });
+    /**
+     * 拖动中的落位坐标（还没写进 store）。
+     *
+     * 端到端脚本要断言拖动中连线跟着走，而被拖设备的坐标此刻**只存在于画布里**；
+     * 用同一个预览 World 去问 linkPath，就是画布正在画的那条曲线。
+     */
+    api['dragPreviewSnapshot'] = () => (dragPreview.current ? [...dragPreview.current] : null);
     return () => {
       delete api['swaySnapshot'];
+      delete api['dragPreviewSnapshot'];
     };
   }, []);
 
@@ -700,6 +812,13 @@ export function TopologyCanvas() {
         });
       }
 
+      /*
+       * 拖动中的画面用"预览 World"来画（只替换被移动的设备对象），
+       * 于是连线、端口、标签都跟着设备走，而 store 一次都没被写。
+       */
+      const preview = dragPreview.current;
+      const sceneWorldForFrame = preview && preview.length > 0 ? previewWorld(world, preview) : world;
+
       const runtime = flowRuntime.current;
       const flow: FlowView | null =
         flowPath && runtime
@@ -713,8 +832,9 @@ export function TopologyCanvas() {
           : null;
 
       drawScene(ctx, {
-        world,
+        world: sceneWorldForFrame,
         camera: viewport,
+        palette,
         cableSway: swayRef.current,
         linkPreview,
         measurePoint: measure?.point ?? null,
@@ -733,9 +853,9 @@ export function TopologyCanvas() {
         hoverRackId,
         hoverDeviceId,
         activeLabelId: dragLabelId ?? hoverLabelId,
-        cursor,
+        cursor: cursorRef.current,
         marquee,
-        guides,
+        guides: guidesRef.current,
         pathDeviceIds,
         pathLinkIds,
         pathStepByDevice,
@@ -743,7 +863,7 @@ export function TopologyCanvas() {
       });
 
       // 信号波画在独立覆盖层上（见 render/signals.ts）：主场景一重画就得跟着重画
-      signalVisible.current = drawOverlay(reducedMotion.current ? 0 : signalPhase.current);
+      signalVisible.current = drawOverlay(reducedMotion.current ? 0 : signalPhase.current, palette);
     };
     renderRef.current();
     // 屏幕上有信号波才启动低频动画循环；没有就让它保持停止（不烧 CPU）
@@ -763,6 +883,34 @@ export function TopologyCanvas() {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return { x: 0, y: 0 };
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+
+  /*
+   * 按住空格（或中键）时的平移在**容器 capture 阶段**接管：
+   * 起点落在画布上的任何 DOM 浮层（速率图例、帮助、流向控制、签名装饰区域）
+   * 也能起手，pointer capture 交给主 canvas，后续 move/up 走原有 pan 分支。
+   * 不用 Space 时直接返回，不影响浮层按钮、右键菜单与普通选择。
+   */
+  const onPanPointerDownCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const wantsPan = event.button === 1 || (event.button === 0 && spaceHeldRef.current);
+    if (!wantsPan) return;
+    // 画布根容器里还挂着快捷键弹窗（role=dialog）：模态里的点击不应被手型模式吞掉
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('[role="dialog"]')) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const pos = pointerPos(event);
+    event.preventDefault();
+    event.stopPropagation();
+    drag.current = {
+      mode: 'pan',
+      armed: true,
+      startX: pos.x,
+      startY: pos.y,
+      originX: viewport.x,
+      originY: viewport.y,
+    };
+    canvas.setPointerCapture(event.pointerId);
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -809,7 +957,15 @@ export function TopologyCanvas() {
         ...selection.cables,
         ...(diagResult?.hops ?? []).flatMap((hop) => hop.transitLinkIds ?? []),
       ];
-      const label = hitCableLabel(world, viewport, point.x, point.y, swayRef.current, emphasized);
+      const label = hitCableLabel(
+        world,
+        viewport,
+        point.x,
+        point.y,
+        swayRef.current,
+        emphasized,
+        palette,
+      );
       if (label) {
         if (!selection.cables.includes(label.id)) store.selectOneCable(label.id);
         setDragLabelId(label.id);
@@ -997,61 +1153,93 @@ export function TopologyCanvas() {
 
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const pos = pointerPos(event);
-    setCursor(pos);
     const point = screenToWorld(viewport, pos.x, pos.y);
     const current = drag.current;
-
-    const hoverTarget = hitDevice(world, point.x, point.y);
-    const hoverGlyphId = hoverTarget
-      ? hitVisiblePort(world, hoverTarget, point.x, point.y)
-      : undefined;
-    if (hoverTarget && hoverGlyphId) {
-      setHoverPort({ deviceId: hoverTarget.id, portId: hoverGlyphId });
-    } else if (hoverPort) {
-      setHoverPort(null);
-    }
-    // 悬浮机柜 → 半透明；移开则恢复
-    const rackHovered = rackUnder(world, point.x, point.y);
-    setHoverRackId(rackHovered?.id ?? null);
+    /*
+     * 指针位置先写 ref：拖动中它每帧都变，走 state 会触发整棵 React 重渲染
+     * （810 台场景一次 20–40 ms），而画布这一帧本来就要重画。
+     * 非拖动态才同步到 state —— 那时一次重渲染是预期的（光标、悬浮提示要跟着变）。
+     */
+    cursorRef.current = pos;
 
     /*
-     * 悬浮"有背板端口的设备" → 卡片半透明 + 露出背面的端口图元（FR-48）。
-     *
-     * 只在没有拖动进行时才淡出：拖动中把卡片变半透明会让人看不清自己在把设备拖到哪里；
-     * 机柜本身不参与（它有自己那条路径），否则会与 hoverRackId 重复淡出。
+     * 命中测试看"画出来的那一帧"：拖动中卡片画在预览坐标上，
+     * 命中若还用 store 的旧坐标，光标会对着画面上已经挪走的卡片。
      */
-    const hoverDevice =
-      current.mode === 'none' && hoverTarget && hoverTarget.kind !== 'rack' && hasRearPorts(hoverTarget)
-        ? hoverTarget.id
-        : null;
-    setHoverDeviceId(hoverDevice);
+    const dragging = current.mode === 'device';
+    const hitWorld = dragging ? sceneWorld() : world;
 
-    // 悬浮设备右边缘 → 显示拖拽把手 + col-resize 光标（FR-49）
-    const edgeUnder =
-      current.mode === 'none' ? deviceEdgeUnder(world, viewport, point.x, point.y) : null;
-    setHoverResizeId(edgeUnder);
+    /*
+     * 拖动中**不做悬浮探测**：这一刻的视觉反馈由"卡片跟着指针走"本身表达，
+     * 而 hoverPort / hoverRackId / hoverDeviceId 每次 setState 都是一次 React 重渲染。
+     */
+    if (!dragging) {
+      const hoverTarget = hitDevice(hitWorld, point.x, point.y);
+      const hoverGlyphId = hoverTarget
+        ? hitVisiblePort(hitWorld, hoverTarget, point.x, point.y)
+        : undefined;
+      if (hoverTarget && hoverGlyphId) {
+        setHoverPort({ deviceId: hoverTarget.id, portId: hoverGlyphId });
+      } else if (hoverPort) {
+        setHoverPort(null);
+      }
+      // 悬浮机柜 → 半透明；移开则恢复
+      setHoverRackId(rackUnder(hitWorld, point.x, point.y)?.id ?? null);
 
-    // 悬浮覆盖手柄/圈边 → 高亮 + 对应光标（D-56）
-    const coverageUnder =
-      current.mode === 'none' && !linkMode
-        ? coverageHitTest(coverageViews(world.ordered), point, COVERAGE_EDGE_TOL_PX / viewport.k, {
-            edgeAllowed: hoverTarget === undefined,
-            handleWorld: (COVERAGE_HANDLE_PX * 1.6) / viewport.k,
-          })
-        : null;
-    setHoverCoverage(
-      coverageUnder ? { deviceId: coverageUnder.view.deviceId, handle: coverageUnder.handle } : null,
-    );
+      /*
+       * 悬浮"有背板端口的设备" → 卡片半透明 + 露出背面的端口图元（FR-48）。
+       *
+       * 只在没有拖动进行时才淡出：拖动中把卡片变半透明会让人看不清自己在把设备拖到哪里；
+       * 机柜本身不参与（它有自己那条路径），否则会与 hoverRackId 重复淡出。
+       */
+      const hoverDevice =
+        current.mode === 'none' && hoverTarget && hoverTarget.kind !== 'rack' && hasRearPorts(hoverTarget)
+          ? hoverTarget.id
+          : null;
+      setHoverDeviceId(hoverDevice);
 
-    // 悬浮连线标签 → 高亮 + 手型光标（否则用户不知道标签可以拖，FR-46）
-    const labelHovered =
-      current.mode === 'label'
-        ? undefined
-        : hitCableLabel(world, viewport, point.x, point.y, swayRef.current, [
-            ...selection.cables,
-            ...(diagResult?.hops ?? []).flatMap((hop) => hop.transitLinkIds ?? []),
-          ]);
-    setHoverLabelId(labelHovered?.id ?? null);
+      // 悬浮设备右边缘 → 显示拖拽把手 + col-resize 光标（FR-49）
+      const edgeUnder =
+        current.mode === 'none' ? deviceEdgeUnder(world, viewport, point.x, point.y) : null;
+      setHoverResizeId(edgeUnder);
+
+      // 悬浮覆盖手柄/圈边 → 高亮 + 对应光标（D-56）
+      const coverageUnder =
+        current.mode === 'none' && !linkMode
+          ? coverageHitTest(coverageViews(world.ordered), point, COVERAGE_EDGE_TOL_PX / viewport.k, {
+              edgeAllowed: hoverTarget === undefined,
+              handleWorld: (COVERAGE_HANDLE_PX * 1.6) / viewport.k,
+            })
+          : null;
+      setHoverCoverage(
+        coverageUnder ? { deviceId: coverageUnder.view.deviceId, handle: coverageUnder.handle } : null,
+      );
+
+      // 悬浮连线标签 → 高亮 + 手型光标（否则用户不知道标签可以拖，FR-46）
+      const labelHovered =
+        current.mode === 'label'
+          ? undefined
+          : hitCableLabel(
+              world,
+              viewport,
+              point.x,
+              point.y,
+              swayRef.current,
+              [
+                ...selection.cables,
+                ...(diagResult?.hops ?? []).flatMap((hop) => hop.transitLinkIds ?? []),
+              ],
+              palette,
+            );
+      setHoverLabelId(labelHovered?.id ?? null);
+
+      /*
+       * 光标本身也要重画：卡片右上角的翻转按钮在指针悬停时会高亮并弹提示
+       * （drawDeviceCard 读 cursor）。旧实现靠 setCursor 触发 React 重渲染顺带重画；
+       * 现在 cursor 只在 ref 里，所以显式请求一帧。
+       */
+      if (current.mode === 'none') scheduleRender();
+    }
 
     if (current.mode === 'pan') {
       useApp.getState().setViewport({
@@ -1094,18 +1282,32 @@ export function TopologyCanvas() {
         );
         snapDx = snap.dx;
         snapDy = snap.dy;
-        setGuides(snap.guides);
+        /*
+         * 引导线也走 ref：拖动中它跟着吸附结果变，每变一次 setState 就是一次 React 重渲染。
+         * 画布这一帧反正要重画（下面紧接着 scheduleRender），所以 ref 就够了。
+         */
+        guidesRef.current = snap.guides;
       } else {
-        setGuides(NO_GUIDES);
+        guidesRef.current = NO_GUIDES;
       }
 
-      useApp.getState().moveDevices(
-        current.origins.map((origin) => ({
-          deviceId: origin.deviceId,
-          x: origin.x + dx + snapDx,
-          y: origin.y + dy + snapDy,
-        })),
-      );
+      /*
+       * 拖动中**不写 store**：只更新这块临时坐标并重画一帧。
+       *
+       * 这里省掉的是两件事（实测占拖动帧时间一半以上）：
+       *   1. store 的一次提交 → 所有订阅 world 的面板（节点树/检查器/侧栏）整棵重渲染；
+       *   2. zustand 订阅者的逐个通知与 React 调度。
+       * 绘制侧仍然每帧重画（预览 World）—— 连线、端口、标签都跟手走，摆动也会被唤醒。
+       */
+      current.moves = dragMoves(current.origins, dx, dy, snapDx, snapDy);
+      dragPreview.current = current.moves;
+      scheduleRender();
+      /*
+       * 必须显式唤醒摆动（FR-50）：摆动循环原本由"world 变了"触发，
+       * 而拖动期间 world 不变（这正是本次优化的目的），不补这一下就不甩了。
+       * kickSway 是幂等的（循环已在跑就什么都不做），每帧调用没有额外开销。
+       */
+      kickSway();
       return;
     }
 
@@ -1216,13 +1418,34 @@ export function TopologyCanvas() {
       setMarquee(null);
     }
     if (current.mode === 'device') {
-      setGuides(NO_GUIDES);
+      guidesRef.current = NO_GUIDES;
       const store = useApp.getState();
+      /*
+       * 松手才落位：拖动期间坐标只在这块 ref 里（见 onPointerMove）。
+       *
+       * 写 store 一次就够 —— moveDevices 内部仍然负责"机柜带柜内设备一起走"
+       * 与"拖出机柜自动下架"两条语义；这里传入的是拖动轨迹的**最终坐标**。
+       * 事务（beginHistory 在越过 4 px 阈值时打开）保证整段拖动仍只记一条历史。
+       */
+      const moves = current.moves;
+      dragPreview.current = null;
+      current.moves = undefined;
       if (current.armed && current.anchorId) {
+        if (moves && moves.length > 0) {
+          store.moveDevices(moves, { label: idsLabel(moves.map((move) => move.deviceId)) });
+        }
+        /*
+         * 顺序与旧实现一致：先把"移动"这条事务提交掉，再补上架。
+         * 旧实现松手时也是先 commitHistory() 再 mountDevice() —— 后者会再记一条
+         * "上架 X" 的历史。若把 mountDevice 塞进事务里，两条历史会被并成一条，
+         * 撤销粒度就和以前不一样了。
+         */
         store.commitHistory();
         // 拖放上架：把机架式设备放到机柜上（柜内拖动则重新排 U 位）
         const anchor = store.world.devices.get(current.anchorId);
-        const pointer = cursor ? screenToWorld(viewport, cursor.x, cursor.y) : null;
+        const pointer = cursorRef.current
+          ? screenToWorld(viewport, cursorRef.current.x, cursorRef.current.y)
+          : null;
         const rack = pointer ? rackUnder(store.world, pointer.x, pointer.y) : undefined;
         if (anchor && anchor.kind !== 'rack' && rack?.rack && pointer) {
           store.mountDevice(anchor.id, rack.id, rackSlotAt(rack, pointer.y));
@@ -1243,9 +1466,11 @@ export function TopologyCanvas() {
        * 松手就该给出结果，而不是留下一个"半连线"状态等用户再点一下）。
        * 真正的校验交给 store.clickPort —— 与点两次完全同一条路径。
        */
-      if (current.armed && current.linkSource && cursor) {
+      // 指针位置读 ref（拖动中不写 state，见 onPointerMove）
+      const at = cursorRef.current;
+      if (current.armed && current.linkSource && at) {
         const store = useApp.getState();
-        const pointer = screenToWorld(viewport, cursor.x, cursor.y);
+        const pointer = screenToWorld(viewport, at.x, at.y);
         const target = hitDevice(store.world, pointer.x, pointer.y);
         const portId = target ? hitVisiblePort(store.world, target, pointer.x, pointer.y) : undefined;
         const samePort =
@@ -1278,10 +1503,18 @@ export function TopologyCanvas() {
     if (linkMode) return;
     const pos = pointerPos(event);
     const point = screenToWorld(viewport, pos.x, pos.y);
-    const label = hitCableLabel(world, viewport, point.x, point.y, swayRef.current, [
-      ...selection.cables,
-      ...(diagResult?.hops ?? []).flatMap((hop) => hop.transitLinkIds ?? []),
-    ]);
+    const label = hitCableLabel(
+      world,
+      viewport,
+      point.x,
+      point.y,
+      swayRef.current,
+      [
+        ...selection.cables,
+        ...(diagResult?.hops ?? []).flatMap((hop) => hop.transitLinkIds ?? []),
+      ],
+      palette,
+    );
     if (!label) return;
     if (label.cable.labelRatio === undefined) return;
     useApp.getState().patchCable(label.id, { labelRatio: DEFAULT_LABEL_RATIO });
@@ -1322,7 +1555,8 @@ export function TopologyCanvas() {
     setHoverDeviceId(null);
     setHoverLabelId(null);
     setHoverResizeId(null);
-    setCursor(null);
+    cursorRef.current = null;
+    scheduleRender();
   };
 
   const onDrop = (event: ReactDragEvent<HTMLCanvasElement>) => {
@@ -1366,7 +1600,13 @@ export function TopologyCanvas() {
     : undefined;
 
   return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-slate-950">
+    <div
+      ref={containerRef}
+      data-space-held={spaceHeld ? 'true' : undefined}
+      onPointerDownCapture={onPanPointerDownCapture}
+      className="relative h-full w-full overflow-hidden bg-surface-950"
+      style={{ backgroundColor: palette.canvasBg }}
+    >
       <canvas
         ref={canvasRef}
         className={`block h-full w-full ${
@@ -1437,7 +1677,7 @@ export function TopologyCanvas() {
 
       {/* 左上角：模式提示 */}
       {linkMode && (
-        <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+        <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-warning-500/40 bg-warning-500/10 px-3 py-2 text-xs text-warning-200">
           {linkDraft
             ? '已选择起点端口，请点击目标设备的端口完成连线（Esc 取消）'
             : '连线模式：点击设备底部的小方块选择端口（Esc 退出）'}
@@ -1446,15 +1686,15 @@ export function TopologyCanvas() {
 
       {/* 右上角：规模与选择状态 */}
       <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-1 text-[11px]">
-        <div className="rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-1.5 text-slate-400">
+        <div className="rounded-lg border border-line-800 bg-surface-900/80 px-3 py-1.5 text-ink-400">
           {world.ordered.length} 台设备 · {world.links.length} 条链路 · 缩放{' '}
           {Math.round(viewport.k * 100)}%
         </div>
-        <div className="pointer-events-auto rounded-lg border border-slate-800 bg-slate-900/85 px-3 py-2">
+        <div className="pointer-events-auto rounded-lg border border-line-800 bg-surface-900/85 px-3 py-2">
           <SpeedLegend compact />
         </div>
         {(deviceCount > 0 || cableCount > 0 || portSelection) && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-amber-200">
+          <div className="rounded-lg border border-warning-500/30 bg-warning-500/10 px-3 py-1 text-warning-200">
             {portSelection
               ? `端口 ${portSelection.name}`
               : `已选 ${deviceCount > 0 ? `${deviceCount} 台设备` : ''}${
@@ -1475,21 +1715,25 @@ export function TopologyCanvas() {
           onClick={() => setShortcutsOpen(true)}
           title="按键与鼠标操作（点击查看）"
           aria-label="按键与鼠标操作"
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-700 bg-slate-900/90 text-slate-400 shadow-lg transition hover:border-sky-500 hover:text-sky-300"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-line-700 bg-surface-900/90 text-ink-400 shadow-lg transition hover:border-primary-500 hover:text-primary-300"
         >
           <Icon node={uiIcon('help')} size={16} />
         </button>
       </div>
 
-      {shortcutsOpen && <ShortcutDialog onClose={() => setShortcutsOpen(false)} />}
+      {shortcutsOpen && (
+        <Suspense fallback={null}>
+          <ShortcutDialog onClose={() => setShortcutsOpen(false)} />
+        </Suspense>
+      )}
 
       {/* 流向动画控制条 */}
       {flowPath && (
-        <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/90 px-2 py-1.5 shadow-lg">
+        <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-lg border border-line-800 bg-surface-900/90 px-2 py-1.5 shadow-lg">
           <button
             type="button"
             onClick={useApp.getState().toggleFlow}
-            className="flex items-center gap-1 rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-200 hover:border-sky-600 hover:text-sky-300"
+            className="flex items-center gap-1 rounded border border-line-700 px-2 py-1 text-[11px] text-ink-200 hover:border-primary-600 hover:text-primary-300"
           >
             <Icon node={uiIcon(animation.playing ? 'pause' : 'play')} size={12} />
             {animation.playing ? '暂停' : '播放'}
@@ -1497,7 +1741,7 @@ export function TopologyCanvas() {
           <button
             type="button"
             onClick={useApp.getState().replayFlow}
-            className="flex items-center gap-1 rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-200 hover:border-sky-600 hover:text-sky-300"
+            className="flex items-center gap-1 rounded border border-line-700 px-2 py-1 text-[11px] text-ink-200 hover:border-primary-600 hover:text-primary-300"
           >
             <Icon node={uiIcon('replay')} size={12} />
             重放
@@ -1505,7 +1749,7 @@ export function TopologyCanvas() {
           <select
             value={String(animation.rate)}
             onChange={(event) => useApp.getState().setFlowRate(Number(event.target.value))}
-            className="rounded border border-slate-700 bg-slate-950 px-1 py-1 text-[11px] text-slate-200"
+            className="rounded border border-line-700 bg-surface-950 px-1 py-1 text-[11px] text-ink-200"
             title="播放倍率"
           >
             {[0.5, 1, 2, 4].map((rate) => (
@@ -1514,7 +1758,7 @@ export function TopologyCanvas() {
               </option>
             ))}
           </select>
-          <span className="text-[10px] text-slate-500">
+          <span className="text-[10px] text-ink-500">
             {flowPath.kind === 'failed'
               ? '数据在阻断点停止'
               : `最慢一跳 ${formatSpeed(flowPath.minSpeedMbps)}`}

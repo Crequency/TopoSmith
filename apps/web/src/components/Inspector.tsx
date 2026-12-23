@@ -59,6 +59,8 @@ import {
   type AlignMode,
 } from '../lib/geometry';
 import { speedColor } from '../lib/speed-color';
+import { resolveAppearance } from '../lib/appearance';
+import { currentCanvasPalette } from '../render/palette';
 import {
   animationChoiceOf,
   animationSource,
@@ -129,16 +131,16 @@ export function Inspector() {
   }
 
   return (
-    <div className="p-3 text-[11px] leading-relaxed text-slate-500">
+    <div className="p-3 text-[11px] leading-relaxed text-ink-500">
       在画布上选中一台设备或一条线缆，这里会显示它的全部可编辑参数。
       <br />
       <br />
       · 设备：端口速率与介质、VLAN、IP 与路由、DHCP / DNS / NAT
       <br />
-      · 线缆：类型与长度 —— 它们<strong className="text-slate-400">参与计算</strong>，不是装饰字段
+      · 线缆：类型与长度 —— 它们<strong className="text-ink-400">参与计算</strong>，不是装饰字段
       <br />
       <br />
-      <span className="text-slate-600">多选：</span>按住 <kbd className="rounded bg-slate-800 px-1">Shift</kbd>{' '}
+      <span className="text-ink-600">多选：</span>按住 <kbd className="rounded bg-surface-800 px-1">Shift</kbd>{' '}
       点选多个设备，或在空白处拖动框选。
     </div>
   );
@@ -148,6 +150,10 @@ export function Inspector() {
 
 function PortInspector({ device, port, world }: { device: Device; port: Port; world: World }) {
   const selection = useApp((s) => s.selection);
+  // 速率色只随解析后的明暗模式变化；危险墨色来自当前皮肤调色板
+  const appearance = useApp((s) => s.settings.appearance);
+  const mode = resolveAppearance(appearance).mode;
+  const palette = currentCanvasPalette();
   const patchPort = useApp((s) => s.patchPort);
   const patchCable = useApp((s) => s.patchCable);
   const removeCable = useApp((s) => s.removeCable);
@@ -171,19 +177,19 @@ function PortInspector({ device, port, world }: { device: Device; port: Port; wo
 
   return (
     <div className="flex flex-col gap-3 p-3 text-xs">
-      <section className="flex flex-col gap-2 border-b border-slate-800 pb-3">
+      <section className="flex flex-col gap-2 border-b border-line-800 pb-3">
         <div className="flex items-center gap-2">
-          <Icon node={portIcon(port.medium)} size={18} className="shrink-0 text-sky-300" />
+          <Icon node={portIcon(port.medium)} size={18} className="shrink-0 text-primary-300" />
           <div className="min-w-0">
-            <h3 className="truncate text-[12px] font-semibold text-slate-200">
+            <h3 className="truncate text-[12px] font-semibold text-ink-200">
               {device.name} · {port.name}
             </h3>
-            <p className="text-[10px] text-slate-500">{PORT_MEDIUM_LABEL[port.medium]}</p>
+            <p className="text-[10px] text-ink-500">{PORT_MEDIUM_LABEL[port.medium]}</p>
           </div>
           <button
             type="button"
             onClick={() => selectOneDevice(device.id)}
-            className="ml-auto shrink-0 rounded border border-slate-700 px-2 py-1 text-[10px] text-slate-300 hover:border-sky-600 hover:text-sky-300"
+            className="ml-auto shrink-0 rounded border border-line-700 px-2 py-1 text-[10px] text-ink-300 hover:border-primary-600 hover:text-primary-300"
           >
             设备详情
           </button>
@@ -262,27 +268,27 @@ function PortInspector({ device, port, world }: { device: Device; port: Port; wo
         )}
       </section>
 
-      <section className="flex flex-col gap-2 border-b border-slate-800 pb-3">
-        <h3 className="text-[11px] font-semibold tracking-wide text-slate-400">连接情况</h3>
+      <section className="flex flex-col gap-2 border-b border-line-800 pb-3">
+        <h3 className="text-[11px] font-semibold tracking-wide text-ink-400">连接情况</h3>
         {link && peerDevice && peerPort ? (
           <>
-            <div className="rounded border border-slate-800 bg-slate-950/60 p-2 text-[11px]">
-              <div className="font-mono text-slate-200">
+            <div className="rounded border border-line-800 bg-surface-950/60 p-2 text-[11px]">
+              <div className="font-mono text-ink-200">
                 {device.name} {port.name}
-                <span className="mx-1 text-slate-500">↔</span>
+                <span className="mx-1 text-ink-500">↔</span>
                 {peerDevice.name} {peerPort.name}
               </div>
               <div className="mt-1 flex items-center gap-2">
                 <span
                   className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
                   style={{
-                    color: link.up ? speedColor(link.speedMbps) : '#fca5a5',
-                    border: `1px solid ${link.up ? speedColor(link.speedMbps) : '#fca5a5'}`,
+                    color: link.up ? speedColor(link.speedMbps, mode) : palette.dangerInk,
+                    border: `1px solid ${link.up ? speedColor(link.speedMbps, mode) : palette.dangerInk}`,
                   }}
                 >
                   {link.up ? formatSpeed(link.speedMbps) : '链路不可用'}
                 </span>
-                <span className="text-[10px] text-slate-500">
+                <span className="text-[10px] text-ink-500">
                   {link.duplex === 'half' ? '半双工' : '全双工'} ·{' '}
                   {link.family === 'wireless'
                     ? '无线'
@@ -313,8 +319,8 @@ function PortInspector({ device, port, world }: { device: Device; port: Port; wo
                 key={`${issue.code}-${index}`}
                 className={`rounded border px-2 py-1 text-[10px] leading-snug ${
                   issue.level === 'error'
-                    ? 'border-rose-800 bg-rose-500/10 text-rose-200'
-                    : 'border-amber-700 bg-amber-500/10 text-amber-200'
+                    ? 'border-danger-800 bg-danger-500/10 text-danger-200'
+                    : 'border-warning-700 bg-warning-500/10 text-warning-200'
                 }`}
               >
                 {issue.text}
@@ -325,7 +331,7 @@ function PortInspector({ device, port, world }: { device: Device; port: Port; wo
             </Button>
           </>
         ) : (
-          <div className="rounded border border-slate-800 bg-slate-950/60 p-2 text-[10px] leading-snug text-slate-500">
+          <div className="rounded border border-line-800 bg-surface-950/60 p-2 text-[10px] leading-snug text-ink-500">
             这个端口没有连接线缆。点顶部「连线」后依次点击两个端口即可接线。
           </div>
         )}
@@ -333,13 +339,13 @@ function PortInspector({ device, port, world }: { device: Device; port: Port; wo
 
       <section className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <h3 className="text-[11px] font-semibold tracking-wide text-slate-400">
+          <h3 className="text-[11px] font-semibold tracking-wide text-ink-400">
             该设备的其他端口
           </h3>
           <button
             type="button"
             onClick={() => removePort(device.id, port.id)}
-            className="rounded border border-rose-800 px-2 py-0.5 text-[10px] text-rose-300 hover:bg-rose-500/10"
+            className="rounded border border-danger-800 px-2 py-0.5 text-[10px] text-danger-300 hover:bg-danger-500/10"
             title="删除该端口（同时移除挂在其上的连线与三层接口）"
           >
             删除此端口
@@ -354,8 +360,8 @@ function PortInspector({ device, port, world }: { device: Device; port: Port; wo
               title={`${item.name} · ${PORT_MEDIUM_LABEL[item.medium]}`}
               className={`rounded border px-1.5 py-0.5 text-[10px] ${
                 item.id === port.id
-                  ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                  : 'border-slate-700 text-slate-400 hover:border-sky-600 hover:text-sky-300'
+                  ? 'border-warning-400 bg-warning-500/20 text-warning-200'
+                  : 'border-line-700 text-ink-400 hover:border-primary-600 hover:text-primary-300'
               }`}
             >
               {item.name}
@@ -388,7 +394,7 @@ function AddPortRow({
   void deviceId;
 
   return (
-    <div className="flex items-end gap-1.5 rounded border border-dashed border-slate-700 p-1.5">
+    <div className="flex items-end gap-1.5 rounded border border-dashed border-line-700 p-1.5">
       <div className="flex-1">
         <Select<PortMedium>
           value={medium}
@@ -460,7 +466,7 @@ function RackMountRow({ device, world }: { device: Device; world: World }) {
 
   if (racks.length === 0) {
     return (
-      <div className="rounded border border-slate-800 bg-slate-950/60 p-2 text-[10px] leading-snug text-slate-500">
+      <div className="rounded border border-line-800 bg-surface-950/60 p-2 text-[10px] leading-snug text-ink-500">
         这是机架式设备。从左侧「机架与容器」拖一个机柜进画布后，把本设备拖到机柜上即可上架；
         也可以在这里选择机柜后点「上架」。
       </div>
@@ -471,8 +477,8 @@ function RackMountRow({ device, world }: { device: Device; world: World }) {
   const rack = mounted ? world.devices.get(mounted.rackId) : undefined;
 
   return (
-    <div className="flex flex-col gap-1.5 rounded border border-slate-800 bg-slate-950/60 p-2">
-      <span className="text-[11px] font-medium text-slate-400">机柜安装</span>
+    <div className="flex flex-col gap-1.5 rounded border border-line-800 bg-surface-950/60 p-2">
+      <span className="text-[11px] font-medium text-ink-400">机柜安装</span>
       <Field
         label="设备高度（U）"
         hint={`${MIN_RACK_UNITS}–${MAX_RACK_UNITS}U：一个设备可以占多个 U，卡片高度与面板宽度会随之变化`}
@@ -485,10 +491,10 @@ function RackMountRow({ device, world }: { device: Device; world: World }) {
         />
       </Field>
       {mounted && rack ? (
-        <div className="flex items-center gap-2 text-[11px] text-slate-300">
+        <div className="flex items-center gap-2 text-[11px] text-ink-300">
           <span>
-            已装在 <span className="text-sky-300">{rack.name}</span> 第{' '}
-            <span className="text-sky-300">
+            已装在 <span className="text-primary-300">{rack.name}</span> 第{' '}
+            <span className="text-primary-300">
               {mounted.startU}
               {units > 1 ? `–${mounted.startU + units - 1}` : ''}U
             </span>
@@ -553,7 +559,7 @@ function RackInspector({ device, world }: { device: Device; world: World }) {
             </Button>
           </Field>
         </div>
-        <p className="text-[10px] leading-snug text-slate-500">
+        <p className="text-[10px] leading-snug text-ink-500">
           鼠标悬浮在机柜上时机柜会半透明，直接看到另一面的端口；点标题栏右侧的翻转图标按钮切换观察面。
           已用 {usedUnits}/{heightU}U（按各设备占用的 U 数累计）。
         </p>
@@ -561,7 +567,7 @@ function RackInspector({ device, world }: { device: Device; world: World }) {
 
       <Section title={`柜内设备（${mounted.length}）`}>
         {mounted.length === 0 ? (
-          <p className="text-[10px] leading-snug text-slate-500">
+          <p className="text-[10px] leading-snug text-ink-500">
             还没有设备上架。把机架式设备（机架服务器 / 交换机 / OLT）拖到机柜上即可。
           </p>
         ) : (
@@ -569,24 +575,24 @@ function RackInspector({ device, world }: { device: Device; world: World }) {
             {mounted.map((item) => (
               <li
                 key={item.id}
-                className="flex items-center gap-2 rounded border border-slate-800 bg-slate-950/60 px-2 py-1"
+                className="flex items-center gap-2 rounded border border-line-800 bg-surface-950/60 px-2 py-1"
               >
-                <span className="w-14 shrink-0 font-mono text-[10px] text-sky-300">
+                <span className="w-14 shrink-0 font-mono text-[10px] text-primary-300">
                   {item.mount
                     ? `${item.mount.startU}${rackUnitsOf(item) > 1 ? `–${item.mount.startU + rackUnitsOf(item) - 1}` : ''}U`
                     : ''}
                 </span>
-                <Icon node={deviceIcon(item.kind, item.subtype)} size={13} className="text-slate-400" />
+                <Icon node={deviceIcon(item.kind, item.subtype)} size={13} className="text-ink-400" />
                 <button
                   type="button"
-                  className="truncate text-[11px] text-slate-300 hover:text-sky-300"
+                  className="truncate text-[11px] text-ink-300 hover:text-primary-300"
                   onClick={() => useApp.getState().selectOneDevice(item.id)}
                 >
                   {item.name}
                 </button>
                 <button
                   type="button"
-                  className="ml-auto shrink-0 text-[10px] text-slate-500 hover:text-rose-400"
+                  className="ml-auto shrink-0 text-[10px] text-ink-500 hover:text-danger-400"
                   onClick={() => unmountDevice(item.id)}
                 >
                   下架
@@ -625,10 +631,10 @@ function MultiSelectInspector() {
     <div className="flex flex-col gap-3 p-3 text-xs">
       <section className="flex flex-col gap-2">
         <div>
-          <h3 className="text-[11px] font-semibold tracking-wide text-slate-400">
+          <h3 className="text-[11px] font-semibold tracking-wide text-ink-400">
             已选 {devices.length} 台设备
           </h3>
-          <p className="mt-0.5 text-[10px] leading-snug text-slate-600">
+          <p className="mt-0.5 text-[10px] leading-snug text-ink-600">
             对齐与分布以当前选区包围盒为基准；拖动其中任意一台会带动全部选中设备一起移动。
           </p>
         </div>
@@ -640,7 +646,7 @@ function MultiSelectInspector() {
               type="button"
               onClick={() => alignSelection(item.mode)}
               title={item.label}
-              className="flex flex-col items-center gap-1 rounded-md border border-slate-700 bg-slate-950/60 px-1 py-2 text-[10px] text-slate-300 transition hover:border-sky-600 hover:text-sky-300"
+              className="flex flex-col items-center gap-1 rounded-md border border-line-700 bg-surface-950/60 px-1 py-2 text-[10px] text-ink-300 transition hover:border-primary-600 hover:text-primary-300"
             >
               <Icon node={uiIcon(item.icon)} size={15} />
               {item.label}
@@ -653,7 +659,7 @@ function MultiSelectInspector() {
             type="button"
             onClick={() => distributeSelection('horizontal')}
             title="水平等距分布（首尾不动，中间平分间隙）"
-            className="flex items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-950/60 px-2 py-1.5 text-[10px] text-slate-300 transition hover:border-sky-600 hover:text-sky-300"
+            className="flex items-center justify-center gap-1.5 rounded-md border border-line-700 bg-surface-950/60 px-2 py-1.5 text-[10px] text-ink-300 transition hover:border-primary-600 hover:text-primary-300"
           >
             <Icon node={uiIcon('distribute-x')} size={14} />
             水平等距
@@ -662,7 +668,7 @@ function MultiSelectInspector() {
             type="button"
             onClick={() => distributeSelection('vertical')}
             title="垂直等距分布（首尾不动，中间平分间隙）"
-            className="flex items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-950/60 px-2 py-1.5 text-[10px] text-slate-300 transition hover:border-sky-600 hover:text-sky-300"
+            className="flex items-center justify-center gap-1.5 rounded-md border border-line-700 bg-surface-950/60 px-2 py-1.5 text-[10px] text-ink-300 transition hover:border-primary-600 hover:text-primary-300"
           >
             <Icon node={uiIcon('distribute-y')} size={14} />
             垂直等距
@@ -677,14 +683,14 @@ function MultiSelectInspector() {
         </div>
       </section>
 
-      <section className="flex flex-col gap-1 border-t border-slate-800 pt-3">
-        <h3 className="text-[11px] font-semibold tracking-wide text-slate-400">选中清单</h3>
+      <section className="flex flex-col gap-1 border-t border-line-800 pt-3">
+        <h3 className="text-[11px] font-semibold tracking-wide text-ink-400">选中清单</h3>
         <ul className="flex flex-col gap-0.5">
           {devices.map((device) => (
-            <li key={device.id} className="flex items-center gap-1.5 text-[11px] text-slate-400">
-              <Icon node={deviceIcon(device.kind, device.subtype)} size={13} className="text-slate-500" />
+            <li key={device.id} className="flex items-center gap-1.5 text-[11px] text-ink-400">
+              <Icon node={deviceIcon(device.kind, device.subtype)} size={13} className="text-ink-500" />
               <span className="truncate">{device.name}</span>
-              <span className="ml-auto shrink-0 font-mono text-[10px] text-slate-600">
+              <span className="ml-auto shrink-0 font-mono text-[10px] text-ink-600">
                 {device.x},{device.y}
               </span>
             </li>
@@ -717,14 +723,14 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
   return (
     <div className="flex flex-col gap-3 p-3 text-xs">
       {affectedLoops.length > 0 && (
-        <section className="flex flex-col gap-1 rounded border border-amber-700 bg-amber-500/10 p-2 text-[10px] leading-snug text-amber-200">
+        <section className="flex flex-col gap-1 rounded border border-warning-700 bg-warning-500/10 p-2 text-[10px] leading-snug text-warning-200">
           <div className="text-[11px] font-semibold">
             所在广播域有 {affectedLoops.length} 处二层环路（VLAN{' '}
             {[...new Set(affectedLoops.map((loop) => loop.vlan))].join('、')}）
           </div>
           <ul className="flex flex-col gap-0.5">
             {affectedLoops.map((loop) => (
-              <li key={`${loop.vlan}-${loop.linkIds.join(',')}`} className="font-mono text-amber-100/90">
+              <li key={`${loop.vlan}-${loop.linkIds.join(',')}`} className="font-mono text-warning-100/90">
                 {loop.label}
               </li>
             ))}
@@ -801,7 +807,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
           {device.l3.interfaces.map((itf) => (
             <div key={itf.id} className="grid grid-cols-[1fr_1.2fr_52px_24px] items-center gap-1">
               <select
-                className="rounded border border-slate-700 bg-slate-950 px-1 py-1 text-[10px] text-slate-200"
+                className="rounded border border-line-700 bg-surface-950 px-1 py-1 text-[10px] text-ink-200"
                 value={itf.portId}
                 onChange={(event) =>
                   patchDevice(device.id, (d) => {
@@ -817,7 +823,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
                 ))}
               </select>
               <input
-                className="rounded border border-slate-700 bg-slate-950 px-1.5 py-1 font-mono text-[10px] text-slate-100"
+                className="rounded border border-line-700 bg-surface-950 px-1.5 py-1 font-mono text-[10px] text-ink-100"
                 value={itf.ip}
                 onChange={(event) =>
                   patchDevice(device.id, (d) => {
@@ -830,7 +836,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
                 type="number"
                 min={0}
                 max={32}
-                className="rounded border border-slate-700 bg-slate-950 px-1 py-1 text-[10px] text-slate-100"
+                className="rounded border border-line-700 bg-surface-950 px-1 py-1 text-[10px] text-ink-100"
                 value={itf.prefix}
                 onChange={(event) =>
                   patchDevice(device.id, (d) => {
@@ -841,7 +847,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
               />
               <button
                 type="button"
-                className="text-slate-500 hover:text-rose-400"
+                className="text-ink-500 hover:text-danger-400"
                 title="删除该接口"
                 onClick={() =>
                   patchDevice(device.id, (d) => {
@@ -884,11 +890,11 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
         </Field>
 
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-slate-400">静态路由</span>
+          <span className="text-[11px] font-medium text-ink-400">静态路由</span>
           {device.l3.staticRoutes.map((route) => (
             <div key={route.id} className="grid grid-cols-[1.2fr_52px_1.2fr_24px] items-center gap-1">
               <input
-                className="rounded border border-slate-700 bg-slate-950 px-1.5 py-1 font-mono text-[10px] text-slate-100"
+                className="rounded border border-line-700 bg-surface-950 px-1.5 py-1 font-mono text-[10px] text-ink-100"
                 value={route.dst}
                 onChange={(event) =>
                   patchDevice(device.id, (d) => {
@@ -901,7 +907,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
                 type="number"
                 min={0}
                 max={32}
-                className="rounded border border-slate-700 bg-slate-950 px-1 py-1 text-[10px] text-slate-100"
+                className="rounded border border-line-700 bg-surface-950 px-1 py-1 text-[10px] text-ink-100"
                 value={route.prefix}
                 onChange={(event) =>
                   patchDevice(device.id, (d) => {
@@ -911,7 +917,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
                 }
               />
               <input
-                className="rounded border border-slate-700 bg-slate-950 px-1.5 py-1 font-mono text-[10px] text-slate-100"
+                className="rounded border border-line-700 bg-surface-950 px-1.5 py-1 font-mono text-[10px] text-ink-100"
                 value={route.nextHop}
                 onChange={(event) =>
                   patchDevice(device.id, (d) => {
@@ -922,7 +928,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
               />
               <button
                 type="button"
-                className="text-slate-500 hover:text-rose-400"
+                className="text-ink-500 hover:text-danger-400"
                 onClick={() =>
                   patchDevice(device.id, (d) => {
                     d.l3.staticRoutes = d.l3.staticRoutes.filter((r) => r.id !== route.id);
@@ -949,12 +955,12 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
           </Button>
         </div>
 
-        <div className="rounded border border-slate-800 bg-slate-950/60 p-2">
-          <div className="mb-1 text-[10px] font-semibold text-slate-500">推演得到的地址</div>
+        <div className="rounded border border-line-800 bg-surface-950/60 p-2">
+          <div className="mb-1 text-[10px] font-semibold text-ink-500">推演得到的地址</div>
           {addresses.length === 0 ? (
-            <div className="text-[10px] text-slate-500">
+            <div className="text-[10px] text-ink-500">
               {lease?.failure ? (
-                <span className="text-rose-300">{lease.detail}</span>
+                <span className="text-danger-300">{lease.detail}</span>
               ) : (
                 '没有地址'
               )}
@@ -962,9 +968,9 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
           ) : (
             <ul className="flex flex-col gap-0.5">
               {addresses.map((address) => (
-                <li key={address.ip} className="font-mono text-[10px] text-slate-300">
+                <li key={address.ip} className="font-mono text-[10px] text-ink-300">
                   {address.ip}/{address.prefix}
-                  <span className="ml-1 font-sans text-slate-500">
+                  <span className="ml-1 font-sans text-ink-500">
                     {address.source === 'dhcp' ? '（DHCP）' : '（静态）'}
                     {address.gateway ? ` 网关 ${address.gateway}` : ''}
                   </span>
@@ -1057,7 +1063,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
           }
         />
 
-        <div className="rounded border border-slate-800 p-2">
+        <div className="rounded border border-line-800 p-2">
           <Checkbox
             checked={device.services.dhcp?.enabled === true}
             label="本机作为 DHCP 服务器"
@@ -1125,7 +1131,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
           )}
         </div>
 
-        <div className="rounded border border-slate-800 p-2">
+        <div className="rounded border border-line-800 p-2">
           <Checkbox
             checked={device.services.dns?.enabled === true}
             label="本机作为 DNS 服务器"
@@ -1157,7 +1163,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
                 {device.services.dns.records.map((record) => (
                   <div key={record.id} className="grid grid-cols-[1.3fr_1fr_24px] gap-1">
                     <input
-                      className="rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-[10px] text-slate-100"
+                      className="rounded border border-line-700 bg-surface-950 px-1.5 py-1 text-[10px] text-ink-100"
                       value={record.name}
                       onChange={(event) =>
                         patchDevice(device.id, (d) => {
@@ -1167,7 +1173,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
                       }
                     />
                     <input
-                      className="rounded border border-slate-700 bg-slate-950 px-1.5 py-1 font-mono text-[10px] text-slate-100"
+                      className="rounded border border-line-700 bg-surface-950 px-1.5 py-1 font-mono text-[10px] text-ink-100"
                       value={record.ip}
                       onChange={(event) =>
                         patchDevice(device.id, (d) => {
@@ -1178,7 +1184,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
                     />
                     <button
                       type="button"
-                      className="text-slate-500 hover:text-rose-400"
+                      className="text-ink-500 hover:text-danger-400"
                       onClick={() =>
                         patchDevice(device.id, (d) => {
                           if (d.services.dns)
@@ -1332,7 +1338,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
       {device.wireless?.mode === 'ap' && <CoverageSection device={device} world={world} />}
       {device.wireless?.mode === 'ap' && <AnimationSection device={device} />}
 
-      <p className="text-[10px] leading-snug text-slate-600">
+      <p className="text-[10px] leading-snug text-ink-600">
         当前待用线缆：{cableLabel(cableTypeLabel)}（在顶部工具栏切换）。端口仅展示介质与速率，
         线缆类别与长度在选中线缆后编辑。
       </p>
@@ -1393,9 +1399,9 @@ function AnimationSection({ device }: { device: Device }) {
         />
       </Field>
 
-      <p className="text-[10px] leading-snug text-slate-500">
-        当前生效：<span className="text-slate-300">{WIRELESS_ANIMATION_META[effective].label}</span>
-        <span className="text-slate-600"> · {WIRELESS_ANIMATION_META[effective].form}</span>
+      <p className="text-[10px] leading-snug text-ink-500">
+        当前生效：<span className="text-ink-300">{WIRELESS_ANIMATION_META[effective].label}</span>
+        <span className="text-ink-600"> · {WIRELESS_ANIMATION_META[effective].form}</span>
         <br />
         来源：{sourceText}
         {setting.mode === 'unified' && (
@@ -1495,7 +1501,7 @@ function NearbyPicker({
 
   if (candidates.length === 0) {
     return (
-      <p className="rounded border border-slate-800 bg-slate-950/40 px-2 py-1 text-[10px] leading-snug text-slate-500">
+      <p className="rounded border border-line-800 bg-surface-950/40 px-2 py-1 text-[10px] leading-snug text-ink-500">
         这台设备的位置收不到任何{kind === 'plmn' ? '蜂窝网络' : 'WiFi 信号'}：
         检查它是否落在提供方的覆盖范围内（可以拖覆盖圈，或把设备拖近一点）。
       </p>
@@ -1644,16 +1650,16 @@ function CoverageSection({ device, world }: { device: Device; world: World }) {
             </div>
           )}
 
-          <p className="text-[10px] leading-snug text-slate-500">
+          <p className="text-[10px] leading-snug text-ink-500">
             画布按 1 米 = 20 世界单位绘制（D-56）。当前圈内 {inside.length} 台设备 · 无线关联{' '}
             {links.length} 条
             {broken.length > 0 ? (
-              <span className="text-amber-300/90">，其中 {broken.length} 条不可用</span>
+              <span className="text-warning-300/90">，其中 {broken.length} 条不可用</span>
             ) : null}
             。
           </p>
           {broken.length > 0 && (
-            <ul className="flex flex-col gap-0.5 text-[10px] text-amber-200/90">
+            <ul className="flex flex-col gap-0.5 text-[10px] text-warning-200/90">
               {broken.map((link) => {
                 const peerId = link.a.deviceId === device.id ? link.b.deviceId : link.a.deviceId;
                 const peer = world.devices.get(peerId);
@@ -1693,47 +1699,47 @@ function PortRow({
 
   return (
     <div
-      className="rounded border border-slate-800 bg-slate-950/50 p-1.5 transition hover:border-slate-700"
+      className="rounded border border-line-800 bg-surface-950/50 p-1.5 transition hover:border-line-700"
     >
       <div className="flex items-center gap-2">
         <button
           type="button"
           title="点击编辑该端口详情"
           onClick={() => selectPort(deviceId, port.id)}
-          className="shrink-0 text-slate-400 hover:text-sky-300"
+          className="shrink-0 text-ink-400 hover:text-primary-300"
         >
           <Icon node={portIcon(port.medium)} size={13} />
         </button>
         <button
           type="button"
           onClick={() => selectPort(deviceId, port.id)}
-          className="w-16 shrink-0 text-left text-[11px] font-medium text-slate-200 hover:text-sky-300"
+          className="w-16 shrink-0 text-left text-[11px] font-medium text-ink-200 hover:text-primary-300"
         >
           {port.name}
         </button>
-        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] text-slate-400">
+        <span className="rounded bg-surface-800 px-1.5 py-0.5 text-[9px] text-ink-400">
           {PORT_MEDIUM_LABEL[port.medium]}
         </span>
         {cableType && (
-          <span className="truncate text-[9px] text-slate-500">
+          <span className="truncate text-[9px] text-ink-500">
             {cableLabel(cableType)} · {link?.cable.lengthM} m
           </span>
         )}
         {link && (
           <span
             className={`ml-auto shrink-0 text-[9px] font-semibold ${
-              link.up ? 'text-emerald-400' : 'text-rose-400'
+              link.up ? 'text-success-400' : 'text-danger-400'
             }`}
           >
             {link.up ? formatSpeed(link.speedMbps) : '不可用'}
           </span>
         )}
-        {!link && <span className="ml-auto shrink-0 text-[9px] text-slate-600">未连接</span>}
+        {!link && <span className="ml-auto shrink-0 text-[9px] text-ink-600">未连接</span>}
       </div>
 
       <div className="mt-1 grid grid-cols-3 gap-1">
         <select
-          className="rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-[10px] text-slate-200"
+          className="rounded border border-line-700 bg-surface-950 px-1 py-0.5 text-[10px] text-ink-200"
           value={port.speedMbps}
           onChange={(event) => onPatch({ speedMbps: Number(event.target.value) })}
         >
@@ -1744,7 +1750,7 @@ function PortRow({
           ))}
         </select>
         <select
-          className="rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-[10px] text-slate-200"
+          className="rounded border border-line-700 bg-surface-950 px-1 py-0.5 text-[10px] text-ink-200"
           value={port.role}
           onChange={(event) => onPatch({ role: event.target.value as PortRole })}
         >
@@ -1756,7 +1762,7 @@ function PortRow({
         </select>
         {port.role === 'trunk' ? (
           <input
-            className="rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-[10px] text-slate-100"
+            className="rounded border border-line-700 bg-surface-950 px-1 py-0.5 text-[10px] text-ink-100"
             value={(port.allowedVlans ?? []).join(',')}
             title="允许通过的 VLAN（逗号分隔）"
             onChange={(event) =>
@@ -1773,7 +1779,7 @@ function PortRow({
             type="number"
             min={1}
             max={4094}
-            className="rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-[10px] text-slate-100"
+            className="rounded border border-line-700 bg-surface-950 px-1 py-0.5 text-[10px] text-ink-100"
             value={defaultVlanOf(port)}
             title="VLAN ID（PVID）"
             onChange={(event) => onPatch({ vlan: Number(event.target.value) })}
@@ -1782,7 +1788,7 @@ function PortRow({
       </div>
 
       {port.medium !== 'wifi' && port.role !== 'trunk' && (
-        <div className="mt-0.5 text-[9px] text-slate-600">
+        <div className="mt-0.5 text-[9px] text-ink-600">
           承载 VLAN {defaultVlanOf(port)}
           {portCarriesVlan(port, defaultVlanOf(port)) ? '' : '（配置异常）'}
         </div>
@@ -1823,12 +1829,12 @@ function CableInspector({ linkId, world }: { linkId: string; world: World }) {
   return (
     <div className="flex flex-col gap-3 p-3 text-xs">
       <Section title="链路两端">
-        <div className="rounded border border-slate-800 bg-slate-950/60 p-2 font-mono text-[11px] text-slate-300">
+        <div className="rounded border border-line-800 bg-surface-950/60 p-2 font-mono text-[11px] text-ink-300">
           {deviceA?.name} {link.a.port.name}
-          <span className="mx-1 text-slate-500">↔</span>
+          <span className="mx-1 text-ink-500">↔</span>
           {deviceB?.name} {link.b.port.name}
         </div>
-        <div className="text-[10px] leading-snug text-slate-500">
+        <div className="text-[10px] leading-snug text-ink-500">
           端口介质：{PORT_MEDIUM_LABEL[link.a.port.medium]} / {PORT_MEDIUM_LABEL[link.b.port.medium]}
         </div>
       </Section>
@@ -1849,7 +1855,7 @@ function CableInspector({ linkId, world }: { linkId: string; world: World }) {
             />
           </Field>
         )}
-        <div className="text-[10px] text-slate-500">
+        <div className="text-[10px] text-ink-500">
           标准：{spec.standard} · 长度上限 {spec.maxLengthM} m
           {spec.alias ? ` · 实际标准名为 ${spec.label}，「${spec.alias}」是市面俗称` : ''}
         </div>
@@ -1874,7 +1880,7 @@ function CableInspector({ linkId, world }: { linkId: string; world: World }) {
               : '链路聚合至少要两根成员线缆'
           }
         />
-        <div className="text-[10px] leading-snug text-slate-500">
+        <div className="text-[10px] leading-snug text-ink-500">
           {bondable
             ? '勾上之后：拓扑上视为「一条」链路，因此不再形成二层环路；' +
               '速率仍按单根计算（带宽叠加不在 M0 范围内，见 D-50）。'
@@ -1884,7 +1890,7 @@ function CableInspector({ linkId, world }: { linkId: string; world: World }) {
 
       <Section title="标签位置（纯展示）">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-ink-400">
             {ratio === DEFAULT_LABEL_RATIO
               ? '连线中点（默认）'
               : `${linkDirection(ratio)}侧 ${Math.round(ratio * 100)}%`}
@@ -1901,31 +1907,31 @@ function CableInspector({ linkId, world }: { linkId: string; world: World }) {
             </span>
           </Button>
         </div>
-        <div className="text-[10px] leading-snug text-slate-500">
+        <div className="text-[10px] leading-snug text-ink-500">
           直接拖动画布上的速率标签即可沿连线移动（双击标签也能复位）。
           位置按连线弧长比例保存 —— 缩放、移动设备之后仍贴着同一条线；不影响任何推演结果。
         </div>
       </Section>
 
       <Section title="协商结果（派生，不可直接编辑）">
-        <div className="rounded border border-slate-800 bg-slate-950/60 p-2">
+        <div className="rounded border border-line-800 bg-surface-950/60 p-2">
           <div className="flex items-baseline justify-between">
-            <span className="text-[11px] text-slate-400">链路状态</span>
+            <span className="text-[11px] text-ink-400">链路状态</span>
             <span
-              className={`text-[11px] font-semibold ${link.up ? 'text-emerald-400' : 'text-rose-400'}`}
+              className={`text-[11px] font-semibold ${link.up ? 'text-success-400' : 'text-danger-400'}`}
             >
               {link.up ? '可用' : '不可用'}
             </span>
           </div>
           <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-[11px] text-slate-400">协商速率</span>
-            <span className="font-mono text-[11px] text-slate-200">
+            <span className="text-[11px] text-ink-400">协商速率</span>
+            <span className="font-mono text-[11px] text-ink-200">
               {link.up ? formatSpeed(link.speedMbps) : '—'}
             </span>
           </div>
           <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-[11px] text-slate-400">双工</span>
-            <span className="font-mono text-[11px] text-slate-200">
+            <span className="text-[11px] text-ink-400">双工</span>
+            <span className="font-mono text-[11px] text-ink-200">
               {link.duplex === 'half' ? '半双工' : '全双工'}
             </span>
           </div>
@@ -1938,8 +1944,8 @@ function CableInspector({ linkId, world }: { linkId: string; world: World }) {
                 key={`${issue.code}-${index}`}
                 className={`rounded border px-2 py-1 text-[10px] leading-snug ${
                   issue.level === 'error'
-                    ? 'border-rose-800 bg-rose-500/10 text-rose-200'
-                    : 'border-amber-700 bg-amber-500/10 text-amber-200'
+                    ? 'border-danger-800 bg-danger-500/10 text-danger-200'
+                    : 'border-warning-700 bg-warning-500/10 text-warning-200'
                 }`}
               >
                 {issue.text}
@@ -1947,7 +1953,7 @@ function CableInspector({ linkId, world }: { linkId: string; world: World }) {
             ))}
           </ul>
         ) : (
-          <div className="rounded border border-emerald-900 bg-emerald-500/10 px-2 py-1 text-[10px] text-emerald-300">
+          <div className="rounded border border-success-900 bg-success-500/10 px-2 py-1 text-[10px] text-success-300">
             两端端口能力与线缆能力匹配，按标称速率协商。
           </div>
         )}
@@ -1968,10 +1974,10 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-2 border-b border-slate-800 pb-3 last:border-b-0">
+    <section className="flex flex-col gap-2 border-b border-line-800 pb-3 last:border-b-0">
       <div>
-        <h3 className="text-[11px] font-semibold tracking-wide text-slate-400">{title}</h3>
-        {hint && <p className="mt-0.5 text-[10px] leading-snug text-slate-600">{hint}</p>}
+        <h3 className="text-[11px] font-semibold tracking-wide text-ink-400">{title}</h3>
+        {hint && <p className="mt-0.5 text-[10px] leading-snug text-ink-600">{hint}</p>}
       </div>
       {children}
     </section>
@@ -1989,8 +1995,8 @@ function linkDirection(ratio: number): string {
 function ReadOnly({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium text-slate-400">{label}</span>
-      <span className="rounded-md border border-slate-800 bg-slate-950/60 px-2 py-1.5 text-[11px] text-slate-400">
+      <span className="text-[11px] font-medium text-ink-400">{label}</span>
+      <span className="rounded-md border border-line-800 bg-surface-950/60 px-2 py-1.5 text-[11px] text-ink-400">
         {value}
       </span>
     </div>

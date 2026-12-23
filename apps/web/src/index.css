@@ -1,25 +1,159 @@
 @import 'tailwindcss';
+@import './skins/skins.css';
 
 /*
  * 全局基线。
  *
  * 项目约定（用户指定）：样式一律写在 className 上，不新增语义化 CSS 类。
- * 这里只保留无法用 Tailwind 类表达的基线规则，以及字体族声明。
+ * 这里只保留无法用 Tailwind 类表达的基线规则（滚动条、空格平移光标），以及字体族声明。
+ *
+ * Skin 系统（2026-12）：`skins.css` 只声明 --skin-* 自定义属性（12 套设计令牌），
+ * 不写选择器样式；组件只用 Tailwind 类。@theme inline 把 --skin-* 映射为语义色族
+ * （surface / ink / line / primary / success / warning / danger / on-emphasis）与旧色阶
+ * 兼容层，于是所有类名随皮肤变化，不需要给 JSX 加分支（M4 起组件只用语义类，见 D-75）。
  */
 
 /*
- * 字体族必须显式列出中文字体。
- *
- * 本机（开发容器）没有安装任何 CJK 字体，`sans-serif` 会回退到 DejaVu Sans，
- * 中文全部渲染成方框；而在 Windows / macOS 客户端上若不点名，
- * 浏览器也可能回退到字形不匹配的字体。显式列出主流中文字体即可稳定。
+ * 语义层 + 兼容层：43 个颜色色阶、圆角、阴影、模糊、字体全部映射到 --skin-*。
+ * 每个皮肤块（:root[data-skin][data-mode]）只覆盖 --skin-* 的值；:root 里有 A1 浅色兜底。
+ * 组件使用语义色族（surface / ink / line / primary / success / warning / danger / on-emphasis）；
+ * 旧色阶名只保留给兼容与历史文档（`scripts/check-semantic.mjs` 禁止组件重新使用它们）。
  */
-@theme {
-  --font-sans:
-    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
-    'Source Han Sans SC', 'WenQuanYi Micro Hei', ui-sans-serif, system-ui, sans-serif;
-  --font-mono:
-    ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+@theme inline {
+  --color-slate-100: var(--skin-slate-100);
+  --color-slate-200: var(--skin-slate-200);
+  --color-slate-300: var(--skin-slate-300);
+  --color-slate-400: var(--skin-slate-400);
+  --color-slate-500: var(--skin-slate-500);
+  --color-slate-600: var(--skin-slate-600);
+  --color-slate-700: var(--skin-slate-700);
+  --color-slate-800: var(--skin-slate-800);
+  --color-slate-900: var(--skin-slate-900);
+  --color-slate-950: var(--skin-slate-950);
+
+  --color-sky-100: var(--skin-sky-100);
+  --color-sky-200: var(--skin-sky-200);
+  --color-sky-300: var(--skin-sky-300);
+  --color-sky-400: var(--skin-sky-400);
+  --color-sky-500: var(--skin-sky-500);
+  --color-sky-600: var(--skin-sky-600);
+  --color-sky-700: var(--skin-sky-700);
+  --color-sky-800: var(--skin-sky-800);
+
+  --color-amber-100: var(--skin-amber-100);
+  --color-amber-200: var(--skin-amber-200);
+  --color-amber-300: var(--skin-amber-300);
+  --color-amber-400: var(--skin-amber-400);
+  --color-amber-500: var(--skin-amber-500);
+  --color-amber-600: var(--skin-amber-600);
+  --color-amber-700: var(--skin-amber-700);
+  --color-amber-800: var(--skin-amber-800);
+
+  --color-emerald-200: var(--skin-emerald-200);
+  --color-emerald-300: var(--skin-emerald-300);
+  --color-emerald-400: var(--skin-emerald-400);
+  --color-emerald-500: var(--skin-emerald-500);
+  --color-emerald-700: var(--skin-emerald-700);
+  --color-emerald-900: var(--skin-emerald-900);
+  --color-emerald-950: var(--skin-emerald-950);
+
+  --color-rose-50: var(--skin-rose-50);
+  --color-rose-100: var(--skin-rose-100);
+  --color-rose-200: var(--skin-rose-200);
+  --color-rose-300: var(--skin-rose-300);
+  --color-rose-400: var(--skin-rose-400);
+  --color-rose-500: var(--skin-rose-500);
+  --color-rose-600: var(--skin-rose-600);
+  --color-rose-700: var(--skin-rose-700);
+  --color-rose-800: var(--skin-rose-800);
+
+  --color-white: var(--skin-white);
+
+  /* ── 语义层（M4）：组件只写语义类，色阶与 --skin-* 的绑定集中在这里 ── */
+  /* 中性面（surface）、文字（ink）、描边（line）都来自 slate 色阶，但按角色命名 */
+  --color-surface-100: var(--skin-slate-100);
+  --color-surface-200: var(--skin-slate-200);
+  --color-surface-300: var(--skin-slate-300);
+  --color-surface-400: var(--skin-slate-400);
+  --color-surface-500: var(--skin-slate-500);
+  --color-surface-600: var(--skin-slate-600);
+  --color-surface-700: var(--skin-slate-700);
+  --color-surface-800: var(--skin-slate-800);
+  --color-surface-900: var(--skin-slate-900);
+  --color-surface-950: var(--skin-slate-950);
+  --color-ink-100: var(--skin-slate-100);
+  --color-ink-200: var(--skin-slate-200);
+  --color-ink-300: var(--skin-slate-300);
+  --color-ink-400: var(--skin-slate-400);
+  --color-ink-500: var(--skin-slate-500);
+  --color-ink-600: var(--skin-slate-600);
+  --color-ink-700: var(--skin-slate-700);
+  --color-ink-800: var(--skin-slate-800);
+  --color-ink-900: var(--skin-slate-900);
+  --color-ink-950: var(--skin-slate-950);
+  --color-line-100: var(--skin-slate-100);
+  --color-line-200: var(--skin-slate-200);
+  --color-line-300: var(--skin-slate-300);
+  --color-line-400: var(--skin-slate-400);
+  --color-line-500: var(--skin-slate-500);
+  --color-line-600: var(--skin-slate-600);
+  --color-line-700: var(--skin-slate-700);
+  --color-line-800: var(--skin-slate-800);
+  --color-line-900: var(--skin-slate-900);
+  --color-line-950: var(--skin-slate-950);
+
+  /* 语义色：sky → primary / emerald → success / amber → warning / rose → danger */
+  --color-primary-100: var(--skin-sky-100);
+  --color-primary-200: var(--skin-sky-200);
+  --color-primary-300: var(--skin-sky-300);
+  --color-primary-400: var(--skin-sky-400);
+  --color-primary-500: var(--skin-sky-500);
+  --color-primary-600: var(--skin-sky-600);
+  --color-primary-700: var(--skin-sky-700);
+  --color-primary-800: var(--skin-sky-800);
+  --color-success-200: var(--skin-emerald-200);
+  --color-success-300: var(--skin-emerald-300);
+  --color-success-400: var(--skin-emerald-400);
+  --color-success-500: var(--skin-emerald-500);
+  --color-success-700: var(--skin-emerald-700);
+  --color-success-900: var(--skin-emerald-900);
+  --color-success-950: var(--skin-emerald-950);
+  --color-warning-100: var(--skin-amber-100);
+  --color-warning-200: var(--skin-amber-200);
+  --color-warning-300: var(--skin-amber-300);
+  --color-warning-400: var(--skin-amber-400);
+  --color-warning-500: var(--skin-amber-500);
+  --color-warning-600: var(--skin-amber-600);
+  --color-warning-700: var(--skin-amber-700);
+  --color-warning-800: var(--skin-amber-800);
+  --color-danger-50: var(--skin-rose-50);
+  --color-danger-100: var(--skin-rose-100);
+  --color-danger-200: var(--skin-rose-200);
+  --color-danger-300: var(--skin-rose-300);
+  --color-danger-400: var(--skin-rose-400);
+  --color-danger-500: var(--skin-rose-500);
+  --color-danger-600: var(--skin-rose-600);
+  --color-danger-700: var(--skin-rose-700);
+  --color-danger-800: var(--skin-rose-800);
+
+  /* 落在实色上的文字 / 图标（白） */
+  --color-on-emphasis: var(--skin-white);
+  --radius: var(--skin-radius-base);
+  --radius-sm: var(--skin-radius-sm);
+  --radius-md: var(--skin-radius-md);
+  --radius-lg: var(--skin-radius-lg);
+  --radius-xl: var(--skin-radius-xl);
+  --radius-full: var(--skin-radius-full);
+
+  --shadow-lg: var(--skin-shadow-float);
+  --shadow-xl: var(--skin-shadow-toast);
+  --shadow-2xl: var(--skin-shadow-overlay);
+
+  --blur: var(--skin-blur);
+  --blur-sm: var(--skin-blur-sm);
+
+  --font-sans: var(--skin-font-sans);
+  --font-mono: var(--skin-font-mono);
 }
 
 html,
@@ -31,8 +165,9 @@ body,
 body {
   margin: 0;
   overscroll-behavior: none;
-  background-color: #020617;
+  background-color: var(--skin-surface-canvas, #020617);
   font-family: var(--font-sans);
+  color-scheme: light dark;
 }
 
 /* 画布需要吃掉浏览器默认的触摸手势，否则平移会变成页面滚动 */
@@ -54,7 +189,7 @@ canvas {
  */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #334155 #0b1220;
+  scrollbar-color: var(--skin-scrollbar-thumb, #334155) var(--skin-scrollbar-track, #0b1220);
 }
 
 ::-webkit-scrollbar {
@@ -63,25 +198,45 @@ canvas {
 }
 
 ::-webkit-scrollbar-track {
-  background-color: #0b1220;
+  background-color: var(--skin-scrollbar-track, #0b1220);
 }
 
 ::-webkit-scrollbar-thumb {
   /* 描边用轨道色 + background-clip，等于给滑块做出"内缩圆角"的效果 */
-  background-color: #334155;
-  border: 2px solid #0b1220;
+  background-color: var(--skin-scrollbar-thumb, #334155);
+  border: 2px solid var(--skin-scrollbar-track, #0b1220);
   border-radius: 6px;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #475569;
+  background-color: var(--skin-scrollbar-thumb-hover, #475569);
 }
 
 ::-webkit-scrollbar-thumb:active {
-  background-color: #0ea5e9;
+  background-color: var(--skin-scrollbar-thumb-active, #0ea5e9);
 }
 
 ::-webkit-scrollbar-corner {
-  background-color: #0b1220;
+  background-color: var(--skin-scrollbar-track, #0b1220);
+}
+
+/*
+ * 按住空格平移画布：整块画布（含画布上的 DOM 浮层 / 按钮）切换成「手型」光标。
+ * 光标属于交互状态而不是皮肤，所以放在全局基线；`!important` 用来盖住
+ * 浮层自己的 cursor 类。松开空格后 data-space-held 消失，一切恢复。
+ */
+[data-space-held='true'],
+[data-space-held='true'] * {
+  cursor: grab !important;
+}
+
+/*
+ * C1 工位控件（工具轨 / 小地图 / LOD）挂在 Canvas 根容器之外的兄弟层：
+ * 按住空格时让它们暂时 pointer-events-none，指针穿透到下方 Canvas，
+ * 从工具轨 / 小地图上起手也能平移；松开空格立刻恢复可点击。
+ */
+:root:has([data-space-held='true']) [data-skin-workbench],
+:root:has([data-space-held='true']) [data-skin-workbench] * {
+  pointer-events: none !important;
 }

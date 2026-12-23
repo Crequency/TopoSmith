@@ -66,17 +66,17 @@ export function WirelessMeasurePanel({
     <div
       role="dialog"
       aria-label="无线信号测量"
-      className="absolute z-30 flex w-[340px] flex-col rounded-lg border border-slate-700 bg-slate-900/97 shadow-2xl backdrop-blur"
+      className="absolute z-30 flex w-[340px] flex-col rounded-lg border border-line-700 bg-surface-900/97 shadow-2xl backdrop-blur"
       style={{ left, top, height }}
     >
-      <div className="flex items-center gap-2 border-b border-slate-800 px-3 py-2">
+      <div className="flex items-center gap-2 border-b border-line-800 px-3 py-2">
         <Icon node={uiIcon('measure')} size={14} />
-        <span className="flex-1 text-xs font-semibold text-slate-200">无线信号测量</span>
+        <span className="flex-1 text-xs font-semibold text-ink-200">无线信号测量</span>
         <button
           type="button"
           aria-label="关闭测量面板"
           onClick={onClose}
-          className="rounded px-1 text-slate-500 transition hover:text-slate-200"
+          className="rounded px-1 text-ink-500 transition hover:text-ink-200"
         >
           ✕
         </button>
@@ -84,18 +84,18 @@ export function WirelessMeasurePanel({
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-2 text-[11px]">
         {/* 概览 */}
-        <div className="rounded border border-slate-800 bg-slate-950/60 p-2 leading-snug text-slate-300">
+        <div className="rounded border border-line-800 bg-surface-950/60 p-2 leading-snug text-ink-300">
           {result.signals.length === 0 ? (
             <>
               这一点收不到任何无线信号：附近没有启用覆盖的无线设备，或者测量点落在它们的覆盖范围之外。
             </>
           ) : (
             <>
-              可收到 <span className="font-mono text-sky-300">{result.signals.length}</span> 个信号
+              可收到 <span className="font-mono text-primary-300">{result.signals.length}</span> 个信号
               {result.best && (
                 <>
                   ，其中最强的是{' '}
-                  <span className="text-slate-100">{result.best.deviceName}</span>
+                  <span className="text-ink-100">{result.best.deviceName}</span>
                   （{QUALITY_LABEL[result.best.quality]} · {bandLabel(result.best)}
                   {result.best.channel ? ` · 信道 ${result.best.channel}` : ''}）
                 </>
@@ -110,29 +110,29 @@ export function WirelessMeasurePanel({
           <div
             key={signal.deviceId}
             data-signal={signal.deviceId}
-            className="flex flex-col gap-1 rounded border border-slate-800 bg-slate-950/40 p-2"
+            className="flex flex-col gap-1 rounded border border-line-800 bg-surface-950/40 p-2"
           >
             <div className="flex items-baseline gap-2">
-              <span className="flex-1 truncate text-slate-100" title={signal.deviceName}>
+              <span className="flex-1 truncate text-ink-100" title={signal.deviceName}>
                 {signal.deviceName}
               </span>
               <span className={`font-mono text-[10px] ${QUALITY_TEXT[signal.quality]}`}>
                 {QUALITY_LABEL[signal.quality]}
               </span>
-              <span className="font-mono text-[10px] text-slate-400">
+              <span className="font-mono text-[10px] text-ink-400">
                 {signal.estimatedRssiDbm} dBm
               </span>
             </div>
 
             {/* 质量条：几何余量的可视化（不是 RSSI 柱） */}
-            <div className="h-1 w-full overflow-hidden rounded bg-slate-800">
+            <div className="h-1 w-full overflow-hidden rounded bg-surface-800">
               <div
                 className={`h-full ${QUALITY_COLOR[signal.quality]}`}
                 style={{ width: `${Math.round(QUALITY_RATIO[signal.quality] * 100)}%` }}
               />
             </div>
 
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-slate-400">
+            <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-ink-400">
               <span>{DEVICE_KIND_LABEL[world.devices.get(signal.deviceId)?.kind ?? 'ap']}</span>
               <span>{RADIO_STANDARD_LABEL[signal.standard]}</span>
               <span>{bandLabel(signal)}</span>
@@ -140,14 +140,14 @@ export function WirelessMeasurePanel({
               <span>{identityOf(signal)}</span>
             </div>
 
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-slate-500">
+            <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-ink-500">
               <span>距离 {formatDistanceM(signal.distanceM)}</span>
               <span>覆盖 {signal.radiusM} m</span>
               <span>余量 {formatDistanceM(signal.marginM)}</span>
               <span>
                 标称 {formatSpeed(signal.nominalMbps)} → 估算 {formatSpeed(signal.estimatedMbps)}
               </span>
-              {signal.peers > 0 && <span className="text-amber-300/90">同一提供方已连 {signal.peers} 台</span>}
+              {signal.peers > 0 && <span className="text-warning-300/90">同一提供方已连 {signal.peers} 台</span>}
             </div>
           </div>
         ))}
@@ -155,11 +155,11 @@ export function WirelessMeasurePanel({
         {/* 信道占用与重叠图 */}
         {result.channels.length > 0 && (
           <div className="flex flex-col gap-1">
-            <div className="text-[10px] font-semibold tracking-wide text-slate-400">信道情况</div>
+            <div className="text-[10px] font-semibold tracking-wide text-ink-400">信道情况</div>
             <ChannelChart channels={result.channels} />
             <table className="w-full border-collapse text-[10px]">
               <thead>
-                <tr className="text-slate-500">
+                <tr className="text-ink-500">
                   <th className="py-0.5 text-left font-normal">频段</th>
                   <th className="py-0.5 text-left font-normal">信道</th>
                   <th className="py-0.5 text-left font-normal">频点</th>
@@ -169,14 +169,14 @@ export function WirelessMeasurePanel({
               </thead>
               <tbody className="font-mono">
                 {result.channels.map((usage) => (
-                  <tr key={`${usage.band}-${usage.channel}`} className="border-t border-slate-800/70">
-                    <td className="py-0.5 text-slate-300">{usage.band === 'cellular' ? '蜂窝' : usage.band}</td>
-                    <td className="py-0.5 text-slate-300">{usage.channel === 0 ? '—' : usage.channel}</td>
-                    <td className="py-0.5 text-slate-500">{usage.frequencyMhz} MHz</td>
-                    <td className="py-0.5 text-right text-slate-300">{usage.signals.length}</td>
+                  <tr key={`${usage.band}-${usage.channel}`} className="border-t border-line-800/70">
+                    <td className="py-0.5 text-ink-300">{usage.band === 'cellular' ? '蜂窝' : usage.band}</td>
+                    <td className="py-0.5 text-ink-300">{usage.channel === 0 ? '—' : usage.channel}</td>
+                    <td className="py-0.5 text-ink-500">{usage.frequencyMhz} MHz</td>
+                    <td className="py-0.5 text-right text-ink-300">{usage.signals.length}</td>
                     <td
                       className={`py-0.5 text-right ${
-                        usage.interference === 'none' ? 'text-slate-500' : 'text-amber-300'
+                        usage.interference === 'none' ? 'text-ink-500' : 'text-warning-300'
                       }`}
                     >
                       {INTERFERENCE_LABEL[usage.interference]}
@@ -189,7 +189,7 @@ export function WirelessMeasurePanel({
         )}
 
         {/* 简化披露 */}
-        <div className="flex flex-col gap-0.5 rounded border border-slate-800 bg-slate-950/30 p-2 text-[10px] leading-snug text-slate-500">
+        <div className="flex flex-col gap-0.5 rounded border border-line-800 bg-surface-950/30 p-2 text-[10px] leading-snug text-ink-500">
           {result.notes.map((note) => (
             <p key={note}>· {note}</p>
           ))}

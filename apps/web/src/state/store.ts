@@ -19,23 +19,43 @@ import {
   templateByKey,
 } from '@toposmith/catalog';
 import {
+  batchReachability as runBatchReachability,
   bandwidth as runBandwidth,
   buildWorld,
+  compareReachability,
+  diffScenarios,
   dnsPath as runDnsPath,
   negotiateLink,
   pathTrace as runPathTrace,
   ping as runPing,
+  type BatchMatrix,
+  type BatchMatrixRejection,
   type DiagResult,
   type DnsSessionCache,
+  runExam as runExamAssertions,
+  type ExamOutcome,
+  type ReachabilityImpact,
+  type ScenarioDiff,
   type World,
 } from '@toposmith/anvil';
+import { EXAM_QUESTIONS } from '../lib/exam-questions';
+
+/** 场景对比的结果：结构化差异 + 可达性影响（UI 一次拿到两张表） */
+export interface DiffResult {
+  diff: ScenarioDiff;
+  impact: ReachabilityImpact;
+}
 import {
+  DEFAULT_ACTIVE_RIGHT,
   LAYOUT_STORAGE_KEY,
   LEGACY_SPLIT_KEY,
   clampSidebarWidth,
   defaultLayout,
+  fallbackActiveTab,
   moveCardIds,
   normalizeLayout,
+  pruneRecentDevices,
+  recordRecentDevice,
   type SidebarSide,
   type UiLayout,
 } from '../lib/panels';
@@ -60,6 +80,8 @@ import {
   type UserSettings,
   type WirelessAnimationSetting,
 } from '../lib/settings';
+import { applyAppearance, normalizeAppearance } from '../lib/appearance';
+import type { Appearance } from '../skins/registry';
 import {
   NODE_H,
   NODE_W,
@@ -186,6 +208,67 @@ export interface DiagState {
   cache: DnsSessionCache;
 }
 
+/**
+ * 批量可达性（FR-21）
+ *
+ * 两个集合都存**设备 id**（不是 IP）：矩阵的目标地址由引擎从 World 解析，
+ * 于是"改了某台设备的地址"后重新跑一次就能得到新结论，不需要 UI 自己同步。
+ * 与单对诊断一样，结果带 `ranOn` 版本，拓扑改动后提示过期而不是继续当真。
+ */
+export interface BatchState {
+  srcIds: string[];
+  dstIds: string[];
+  result: BatchMatrix | null;
+  /**
+   * 是否正在计算。
+   *
+   * 批量矩阵目前是**同步**计算：810 台场景里 400 对约 2.5 s。
+   * 为了不让按钮点下去毫无反应，runBatch 先把 running 置 true、让出一帧给浏览器绘制，
+   * 再开始算；UI 在 running 期间显示「计算中…」并禁用按钮。
+   * 2500 对约 15 s —— 这个量级在 M0 只做了"有反馈的阻塞"，worker/增量留到 M1。
+   */
+  running: boolean;
+  /** 超限拒绝：保留实际对数与上限，UI 直接展示，不产生半张矩阵 */
+  rejected: BatchMatrixRejection | null;
+  ranOn: string | null;
+  /** 本次矩阵计算耗时（毫秒，仅 UI 展示；不参与任何推演结论） */
+  durationMs: number | null;
+}
+
+/**
+ * 场景对比（FR-89）
+ *
+ * 「参照」是一份导入的场景快照（通常是改动前的导出），不是历史记录 ——
+ * 用户明确选了哪份就去比哪份，工具不替他猜"上一次"。
+ */
+export interface DiffState {
+  /** 参照场景（导入的 JSON）；null = 还没选 */
+  reference: Scenario | null;
+  /** 参照来自哪个文件名 / 来源，纯展示 */
+  referenceLabel: string | null;
+  /** 对比结果；null = 还没跑 */
+  result: DiffResult | null;
+  running: boolean;
+  /** 超限拒绝：保留实际对数与上限 */
+  rejected: { pairCount: number; maxPairs: number } | null;
+  ranOn: string | null;
+  durationMs: number | null;
+}
+
+/**
+ * 教学判分（FR-90）
+ *
+ * 题目来自内置题库（lib/exam-questions.ts），跑一次得到逐条 pass/fail 与证据链。
+ * 结果里带 ranOn：拓扑改动后提示过期，而不是让用户对着旧结论。
+ */
+export interface ExamState {
+  /** 当前题目 key；null = 还没选 */
+  questionKey: string | null;
+  outcome: ExamOutcome | null;
+  ranOn: string | null;
+  durationMs: number | null;
+}
+
 interface AppState {
   scenario: Scenario;
   world: World;
@@ -199,6 +282,9 @@ interface AppState {
   /** 网格吸附开关（按住 Alt 可临时关闭） */
   snapEnabled: boolean;
   diag: DiagState;
+  batch: BatchState;
+  diff: DiffState;
+  exam: ExamState;
   animation: AnimationState;
   history: HistoryInfo;
   toast: Toast | null;
@@ -217,6 +303,8 @@ interface AppState {
   settings: UserSettings;
   /** 设置弹窗是否打开 */
   settingsOpen: boolean;
+  /** 预置场景弹窗是否打开（工具栏与命令面板共用） */
+  presetOpen: boolean;
 
   /* 视图与选择 */
   select: (selection: Selection) => void;
@@ -230,14 +318,20 @@ interface AppState {
   toggleCardCollapsed: (cardId: string) => void;
   setCardWeights: (weights: Record<string, number>) => void;
   resetLayout: () => void;
+  /** 清空「最近」页的记录（使用偏好，不进撤销历史） */
+  clearRecentDevices: () => void;
   beginCardDrag: (cardId: string, side: SidebarSide) => void;
   setCardDropTarget: (target: { side: SidebarSide; index: number } | null) => void;
   endCardDrag: () => void;
   /* 用户设置（FR-86） */
   setWirelessAnimation: (setting: WirelessAnimationSetting) => void;
+  /** 局部更新外观；先改 DOM 再更新 store，保证订阅者重绘时 CSS 变量已是新皮肤 */
+  setAppearance: (patch: Partial<Appearance>) => void;
   resetSettings: () => void;
   openSettings: () => void;
   closeSettings: () => void;
+  openPresetDialog: () => void;
+  closePresetDialog: () => void;
   /* 命令菜单（FR-71） */
   openPalette: () => void;
   closePalette: () => void;
@@ -281,9 +375,10 @@ interface AppState {
    */
   setBonded: (cableId: string, bonded: boolean) => void;
   /**
-   * 切换左侧栏的当前页面（点页签）。
+   * 切换当前页签（左、右两侧都走这里）：页面在左栏就更新 `activeLeft`，
+   * 在右栏就更新 `activeRight`。
    *
-   * 只接受左栏里真实存在的页面：页签会被拖到右侧栏去，落盘的选中项可能指着
+   * 只接受某一侧真实存在的页面：页签会被拖到另一侧，落盘的选中项可能指着
    * 一个已经搬走的页面（那种情况下保持原选中，渲染时会兜底挑第一页）。
    */
   setActiveTab: (cardId: string) => void;
@@ -321,6 +416,16 @@ interface AppState {
   setDnsName: (name: string) => void;
   runDiag: (kind: 'ping' | 'trace' | 'bandwidth' | 'dns') => void;
   clearDnsCache: () => void;
+  /* 批量可达性（FR-21） */
+  setBatchSources: (deviceIds: string[]) => void;
+  setBatchTargets: (deviceIds: string[]) => void;
+  runBatch: () => void;
+  /* 场景对比（FR-89） */
+  setDiffReference: (reference: Scenario | null, label: string | null) => void;
+  runDiff: () => void;
+  /* 教学判分（FR-90） */
+  setExamQuestion: (key: string | null) => void;
+  runExam: () => void;
   replayFlow: () => void;
   toggleFlow: () => void;
   setFlowRate: (rate: number) => void;
@@ -410,9 +515,55 @@ function initialDiag(world: World): DiagState {
   };
 }
 
+/**
+ * 批量区块的默认选择：**全部有地址的设备**（FR-21 验收 1）。
+ *
+ * 大场景（810 台）里这会立刻超过 2500 对上限 —— 这是有意的：
+ * 用户一打开就能看到"当前范围不可跑"，再按机房/网段缩小，而不是替用户偷偷截断。
+ */
+function initialBatch(world: World): BatchState {
+  const ids = world.ordered
+    .filter((device) => world.addresses.has(device.id))
+    .map((device) => device.id);
+  return {
+    srcIds: ids,
+    dstIds: ids,
+    result: null,
+    running: false,
+    rejected: null,
+    ranOn: null,
+    durationMs: null,
+  };
+}
+
+/** 教学判分的初始状态：默认选中第一题，但还没跑 */
+function initialExam(): ExamState {
+  return { questionKey: EXAM_QUESTIONS[0]?.key ?? null, outcome: null, ranOn: null, durationMs: null };
+}
+
+/** 场景对比的初始状态：没有参照、没有结果 */
+function initialDiff(): DiffState {
+  return {
+    reference: null,
+    referenceLabel: null,
+    result: null,
+    running: false,
+    rejected: null,
+    ranOn: null,
+    durationMs: null,
+  };
+}
+
 const initialWorld = buildWorld(initialScenario);
 /** 侧栏布局：读盘一次，之后由布局动作直接改 store 并落盘 */
 let layoutState = loadStoredLayout();
+// 落盘的最近记录可能来自旧场景：启动时按当前场景剔一遍（不写盘；下次布局变更自然带上）
+{
+  const pruned = pruneRecentDevices(layoutState.recentDevices, initialWorld.devices.keys());
+  if (pruned.length !== layoutState.recentDevices.length) {
+    layoutState = { ...layoutState, recentDevices: pruned };
+  }
+}
 
 function deviceBox(device: Device): Box {
   return { x: device.x, y: device.y, w: cardWidthOf(device), h: cardHeightOf(device) };
@@ -447,6 +598,23 @@ export const useApp = create<AppState>((set, get) => {
   });
 
   /**
+   * 场景换掉 / 设备被删后，把「最近」里已经不在世界里的 id 剔掉。
+   *
+   * 返回整理后的布局；没有变化时返回 null（不落盘、不触发重渲染）。
+   * 只改使用偏好：不写拓扑存档、不进撤销栈。
+   */
+  const pruneRecents = (world: World): UiLayout | null => {
+    const current = get().uiLayout;
+    if (current.recentDevices.length === 0) return null;
+    const pruned = pruneRecentDevices(current.recentDevices, world.devices.keys());
+    if (pruned.length === current.recentDevices.length) return null;
+    const next: UiLayout = { ...current, recentDevices: pruned };
+    layoutState = next;
+    persistLayout(next);
+    return next;
+  };
+
+  /**
    * 拓扑变更的统一入口：克隆 → 改 → 记历史 → 存 → 重建世界。
    * 所有编辑动作都必须走这里，否则会出现"界面改了但推演没跟上"的漂移。
    *
@@ -473,10 +641,18 @@ export const useApp = create<AppState>((set, get) => {
     if (!options.skipHistory) {
       history.record(before, { label: options.label, mergeKey: options.mergeKey });
     }
+    const world = buildWorld(next);
+    // 场景变更可能删掉设备（删除选中 / 恢复快照等）：最近记录里跟着剔除
+    const uiLayout = pruneRecents(world);
     // 拖动事务进行中不写 localStorage：800 台设备的场景一次就是 1 MB，
     // 每帧写一次会明显拖慢帧率；事务提交时统一落盘（见 commitHistory）
     if (!history.depth.inTransaction) persist(next);
-    set({ scenario: next, world: buildWorld(next), history: historyInfo() });
+    set({
+      scenario: next,
+      world,
+      history: historyInfo(),
+      ...(uiLayout ? { uiLayout } : {}),
+    });
   };
 
   /**
@@ -533,7 +709,7 @@ export const useApp = create<AppState>((set, get) => {
    */
   const applySelection = (selection: Selection) => {
     const state = get();
-    const patch: { selection: Selection; diag?: DiagState } = { selection };
+    const patch: { selection: Selection; diag?: DiagState; uiLayout?: UiLayout } = { selection };
     const devices = selection.devices;
 
     if (devices.length >= 2) {
@@ -567,6 +743,27 @@ export const useApp = create<AppState>((set, get) => {
       };
     }
 
+    /*
+     * 记录「最近查看」的设备：设备选中（含 Ctrl 多选）与端口选择都算查看。
+     * 多选列表的末尾是最后点选的设备 —— 依次提到最前，最后点的那台排最前。
+     * 清空选择 / 只选线缆不碰记录（viewed 为空，原样保留）。
+     */
+    const viewed = devices.length > 0 ? devices : selection.port ? [selection.port.deviceId] : [];
+    let recent = state.uiLayout.recentDevices;
+    for (const id of viewed) {
+      if (!state.world.devices.has(id)) continue;
+      recent = recordRecentDevice(recent, id);
+    }
+    const recentChanged =
+      recent.length !== state.uiLayout.recentDevices.length ||
+      recent.some((id, index) => id !== state.uiLayout.recentDevices[index]);
+    if (recentChanged) {
+      const nextLayout: UiLayout = { ...state.uiLayout, recentDevices: recent };
+      layoutState = nextLayout;
+      persistLayout(nextLayout);
+      patch.uiLayout = nextLayout;
+    }
+
     set(patch);
   };
 
@@ -580,8 +777,12 @@ export const useApp = create<AppState>((set, get) => {
     linkDraft: null,
     settings: loadStoredSettings(),
     settingsOpen: false,
+    presetOpen: false,
     cableDefaults: { type: 'cat6', lengthM: DEFAULT_LENGTH.cat6 },
     diag: initialDiag(initialWorld),
+    batch: initialBatch(initialWorld),
+    diff: initialDiff(),
+    exam: initialExam(),
     animation: { token: 0, playing: false, rate: 1 },
     snapEnabled: true,
     history: { canUndo: false, canRedo: false },
@@ -600,8 +801,13 @@ export const useApp = create<AppState>((set, get) => {
 
     setActiveTab: (cardId) => {
       const current = get().uiLayout;
-      if (!current.left.includes(cardId) || current.activeLeft === cardId) return;
-      const next: UiLayout = { ...current, activeLeft: cardId };
+      let next: UiLayout | null = null;
+      if (current.left.includes(cardId)) {
+        if (current.activeLeft !== cardId) next = { ...current, activeLeft: cardId };
+      } else if (current.right.includes(cardId)) {
+        if (current.activeRight !== cardId) next = { ...current, activeRight: cardId };
+      }
+      if (!next) return;
       layoutState = next;
       persistLayout(next);
       set({ uiLayout: next });
@@ -630,12 +836,23 @@ export const useApp = create<AppState>((set, get) => {
       // 插入位按"移走自己之后"的列表算：同一列表里往下拖不会差一格（见 lib/panels）
       const inserted = moveCardIds(targetList, cardId, index);
       const left = side === 'left' ? inserted : current.left.filter((id) => id !== cardId);
+      const right = side === 'right' ? inserted : current.right.filter((id) => id !== cardId);
+      const wasActiveLeft = current.activeLeft === cardId;
+      const wasActiveRight = current.activeRight === cardId;
+      // 被搬走 / 换位后，选中项必须还落在各自的列表里；落空时右栏优先回到默认的检查器
+      let activeLeft = left.includes(current.activeLeft) ? current.activeLeft : (left[0] ?? '');
+      let activeRight = right.includes(current.activeRight)
+        ? current.activeRight
+        : fallbackActiveTab(right, DEFAULT_ACTIVE_RIGHT);
+      // 把当前选中的页面搬到另一侧：它在新一侧继续选中（"选中跟着页面走"）
+      if (side === 'right' && wasActiveLeft) activeRight = cardId;
+      if (side === 'left' && wasActiveRight) activeLeft = cardId;
       const next: UiLayout = {
         ...current,
         left,
-        right: side === 'right' ? inserted : current.right.filter((id) => id !== cardId),
-        // 选中的页签被搬走 / 被换位后要重新落定，不能指着不在左栏的页面
-        activeLeft: left.includes(current.activeLeft) ? current.activeLeft : (left[0] ?? ''),
+        right,
+        activeLeft,
+        activeRight,
       };
       layoutState = next;
       persistLayout(next);
@@ -667,10 +884,21 @@ export const useApp = create<AppState>((set, get) => {
         // 宽度是"当前窗口下的体感"，不跟着卡片顺序一起重置会更符合预期
         leftWidth: get().uiLayout.leftWidth,
         rightWidth: get().uiLayout.rightWidth,
+        // 「最近」记录是使用历史，不是布局：重置布局不清空它
+        recentDevices: get().uiLayout.recentDevices,
       };
       layoutState = next;
       persistLayout(next);
       set({ uiLayout: next, draggingCard: null, cardDropTarget: null });
+    },
+
+    clearRecentDevices: () => {
+      const current = get().uiLayout;
+      if (current.recentDevices.length === 0) return;
+      const next: UiLayout = { ...current, recentDevices: [] };
+      layoutState = next;
+      persistLayout(next);
+      set({ uiLayout: next });
     },
 
     beginCardDrag: (cardId, side) => set({ draggingCard: { cardId, side } }),
@@ -766,21 +994,38 @@ export const useApp = create<AppState>((set, get) => {
       });
     },
 
-    /* ── 用户设置（FR-86） ── */
+    /* ── 用户设置（FR-86 / 外观） ── */
     setWirelessAnimation: (setting) => {
-      const next: UserSettings = { wirelessAnimation: normalizeWirelessAnimationSetting(setting) };
+      // 只更新这一项：不能重建整个 settings（否则会丢掉外观）
+      const next: UserSettings = {
+        ...get().settings,
+        wirelessAnimation: normalizeWirelessAnimationSetting(setting),
+      };
+      set({ settings: next });
+      persistSettings(next);
+    },
+
+    setAppearance: (patch) => {
+      const current = get().settings;
+      const appearance = normalizeAppearance({ ...current.appearance, ...patch });
+      // 先改 DOM：CSS 变量立即生效；Canvas 等订阅者随后收到的 settings 已是新值。
+      applyAppearance(appearance);
+      const next: UserSettings = { ...current, appearance };
       set({ settings: next });
       persistSettings(next);
     },
 
     resetSettings: () => {
+      applyAppearance(DEFAULT_SETTINGS.appearance);
       set({ settings: DEFAULT_SETTINGS });
       persistSettings(DEFAULT_SETTINGS);
-      get().showToast('已恢复默认设置：无线动画＝信号波（每台设备可单独指定）。', 'info');
+      get().showToast('已恢复默认设置：动画＝信号波，外观＝A1 测绘图（跟随系统）。', 'info');
     },
 
     openSettings: () => set({ settingsOpen: true }),
     closeSettings: () => set({ settingsOpen: false }),
+    openPresetDialog: () => set({ presetOpen: true }),
+    closePresetDialog: () => set({ presetOpen: false }),
 
     /* ── 连线 ── */
     setLinkMode: (on) => set({ linkMode: on, linkDraft: null }),
@@ -1342,12 +1587,15 @@ export const useApp = create<AppState>((set, get) => {
         return;
       }
       persist(restored);
+      const world = buildWorld(restored);
+      const uiLayout = pruneRecents(world);
       set({
         scenario: restored,
-        world: buildWorld(restored),
+        world,
         selection: EMPTY_SELECTION,
         linkDraft: null,
         history: historyInfo(),
+        ...(uiLayout ? { uiLayout } : {}),
       });
       get().showToast(`已撤销：${label ?? '操作'}`, 'info');
     },
@@ -1360,12 +1608,15 @@ export const useApp = create<AppState>((set, get) => {
         return;
       }
       persist(restored);
+      const world = buildWorld(restored);
+      const uiLayout = pruneRecents(world);
       set({
         scenario: restored,
-        world: buildWorld(restored),
+        world,
         selection: EMPTY_SELECTION,
         linkDraft: null,
         history: historyInfo(),
+        ...(uiLayout ? { uiLayout } : {}),
       });
       get().showToast(`已重做：${label ?? '操作'}`, 'info');
     },
@@ -1373,6 +1624,7 @@ export const useApp = create<AppState>((set, get) => {
     loadScenario: (scenario) => {
       persist(scenario);
       const world = buildWorld(scenario);
+      const uiLayout = pruneRecents(world);
       history.clear();
       set({
         scenario,
@@ -1381,7 +1633,11 @@ export const useApp = create<AppState>((set, get) => {
         linkDraft: null,
         animation: { token: 0, playing: false, rate: 1 },
         diag: initialDiag(world),
+        batch: initialBatch(world),
+        diff: initialDiff(),
+        exam: initialExam(),
         history: historyInfo(),
+        ...(uiLayout ? { uiLayout } : {}),
       });
       get().fitView();
     },
@@ -1401,6 +1657,7 @@ export const useApp = create<AppState>((set, get) => {
       const scenario = preset.build();
       persist(scenario);
       const world = buildWorld(scenario);
+      const uiLayout = pruneRecents(world);
       history.clear();
       set({
         scenario,
@@ -1409,7 +1666,11 @@ export const useApp = create<AppState>((set, get) => {
         linkDraft: null,
         animation: { token: 0, playing: false, rate: 1 },
         diag: initialDiag(world),
+        batch: initialBatch(world),
+        diff: initialDiff(),
+        exam: initialExam(),
         history: historyInfo(),
+        ...(uiLayout ? { uiLayout } : {}),
       });
       get().fitView();
       get().showToast(`已载入预置场景「${preset.name}」。`, 'info');
@@ -1423,6 +1684,7 @@ export const useApp = create<AppState>((set, get) => {
       const scenario = buildEmptyScenario();
       persist(scenario);
       const world = buildWorld(scenario);
+      const uiLayout = pruneRecents(world);
       history.clear();
       set({
         scenario,
@@ -1431,8 +1693,12 @@ export const useApp = create<AppState>((set, get) => {
         linkDraft: null,
         animation: { token: 0, playing: false, rate: 1 },
         diag: { ...initialDiag(world), srcId: '' },
+        batch: initialBatch(world),
+        diff: initialDiff(),
+        exam: initialExam(),
         viewport: { x: 60, y: 40, k: 1 },
         history: historyInfo(),
+        ...(uiLayout ? { uiLayout } : {}),
       });
       get().showToast('已清空拓扑。从左侧拖入设备开始绘制。', 'info');
     },
@@ -1499,6 +1765,203 @@ export const useApp = create<AppState>((set, get) => {
       get().showToast('已清空 DNS 缓存，下次解析将走完整链路。', 'info');
     },
 
+    /* ── 批量可达性（FR-21） ── */
+
+    setBatchSources: (deviceIds) =>
+      set((s) => ({
+        batch: {
+          ...s.batch,
+          srcIds: [...deviceIds],
+          result: null,
+          running: false,
+          rejected: null,
+          ranOn: null,
+          durationMs: null,
+        },
+      })),
+
+    setBatchTargets: (deviceIds) =>
+      set((s) => ({
+        batch: {
+          ...s.batch,
+          dstIds: [...deviceIds],
+          result: null,
+          running: false,
+          rejected: null,
+          ranOn: null,
+          durationMs: null,
+        },
+      })),
+
+    runBatch: () => {
+      const { world, scenario, batch } = get();
+      if (batch.running) return;
+      if (batch.srcIds.length === 0 || batch.dstIds.length === 0) {
+        get().showToast('批量可达性：请先选择至少一台源设备与一台目标设备。', 'warn');
+        return;
+      }
+
+      /*
+       * 先置 running 再让出一帧：800 台场景 400 对约 2.5 s，同步算完再 setState 的话
+       * 按钮会看起来"点了没反应"。让出一帧后浏览器先把「计算中…」画出来，再开始算。
+       * 这是 M0 的折中：计算仍是同步的（阻塞期间无法取消），worker/增量留到 M1。
+       */
+      const ranOn = scenario.updatedAt;
+      set({ batch: { ...batch, running: true } });
+
+      const compute = () => {
+        const startedAt = typeof performance === 'undefined' ? Date.now() : performance.now();
+        const outcome = runBatchReachability(world, batch.srcIds, batch.dstIds);
+        const elapsed =
+          (typeof performance === 'undefined' ? Date.now() : performance.now()) - startedAt;
+        const durationMs = Math.round(elapsed * 10) / 10;
+
+        if (!outcome.ok) {
+          set({
+            batch: {
+              ...batch,
+              running: false,
+              result: null,
+              rejected: outcome,
+              ranOn: null,
+              durationMs: null,
+            },
+          });
+          get().showToast(
+            `批量可达性：${outcome.pairCount} 对超过上限 ${outcome.maxPairs}，请缩小源设备或目标设备的范围。`,
+            'warn',
+          );
+          return;
+        }
+
+        const matrix = outcome.matrix;
+        set({
+          batch: {
+            ...batch,
+            running: false,
+            result: matrix,
+            rejected: null,
+            ranOn,
+            durationMs,
+          },
+        });
+        get().showToast(
+          `批量可达性：${matrix.cells.length} 对，通 ${matrix.okCount} / 不通 ${matrix.failCount}（${durationMs} ms）。`,
+          'info',
+        );
+      };
+
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => setTimeout(compute, 0));
+      } else {
+        setTimeout(compute, 0);
+      }
+    },
+
+    /* ── 场景对比（FR-89） ── */
+
+    setDiffReference: (reference, label) =>
+      set((s) => ({
+        diff: {
+          ...s.diff,
+          reference,
+          referenceLabel: label,
+          result: null,
+          rejected: null,
+          ranOn: null,
+          durationMs: null,
+        },
+      })),
+
+    runDiff: () => {
+      const { scenario, world, batch, diff } = get();
+      if (diff.running) return;
+      if (!diff.reference) {
+        get().showToast('场景对比：请先选择一份参照场景（导入改动前的 JSON）。', 'warn');
+        return;
+      }
+
+      /*
+       * 源与目标沿用批量可达性那一组选择 —— 它们是同一个问题：
+       * "这些设备之间通不通"。多选框不重复造一个，改一次两边都跟着变。
+       */
+      if (batch.srcIds.length === 0 || batch.dstIds.length === 0) {
+        get().showToast('场景对比：请先在批量可达性里选好源设备与目标设备。', 'warn');
+        return;
+      }
+
+      const ranOn = scenario.updatedAt;
+      set({ diff: { ...diff, running: true } });
+
+      const compute = () => {
+        const startedAt = typeof performance === 'undefined' ? Date.now() : performance.now();
+        const referenceWorld = buildWorld(diff.reference as Scenario);
+        const outcome = compareReachability(referenceWorld, world, batch.srcIds, batch.dstIds);
+        const elapsed =
+          (typeof performance === 'undefined' ? Date.now() : performance.now()) - startedAt;
+        const durationMs = Math.round(elapsed * 10) / 10;
+
+        if (!outcome.ok) {
+          set({
+            diff: {
+              ...diff,
+              running: false,
+              result: null,
+              rejected: { pairCount: outcome.pairCount, maxPairs: outcome.maxPairs },
+              ranOn: null,
+              durationMs: null,
+            },
+          });
+          get().showToast(
+            `场景对比：${outcome.pairCount} 对超过上限 ${outcome.maxPairs}，请缩小源或目标范围。`,
+            'warn',
+          );
+          return;
+        }
+
+        const result: DiffResult = {
+          diff: diffScenarios(diff.reference as Scenario, scenario),
+          impact: outcome.impact,
+        };
+        set({ diff: { ...diff, running: false, result, rejected: null, ranOn, durationMs } });
+        const c = result.impact.counts;
+        get().showToast(
+          `场景对比：由通变不通 ${c.broken} 对、由不通变通 ${c.restored} 对（${durationMs} ms）。`,
+          'info',
+        );
+      };
+
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => setTimeout(compute, 0));
+      } else {
+        setTimeout(compute, 0);
+      }
+    },
+    /* ── 教学判分（FR-90） ── */
+
+    setExamQuestion: (key) =>
+      set((s) => ({ exam: { ...s.exam, questionKey: key, outcome: null, ranOn: null, durationMs: null } })),
+
+    runExam: () => {
+      const { world, scenario, exam } = get();
+      const question = EXAM_QUESTIONS.find((item) => item.key === exam.questionKey);
+      if (!question) {
+        get().showToast('教学判分：请先选一道题。', 'warn');
+        return;
+      }
+
+      const startedAt = typeof performance === 'undefined' ? Date.now() : performance.now();
+      const outcome = runExamAssertions(world, question.assertions);
+      const elapsed =
+        (typeof performance === 'undefined' ? Date.now() : performance.now()) - startedAt;
+      const durationMs = Math.round(elapsed * 10) / 10;
+
+      set({ exam: { ...exam, outcome, ranOn: scenario.updatedAt, durationMs } });
+      get().showToast(
+        `教学判分：${outcome.passed} / ${outcome.results.length} 通过（${durationMs} ms）。`,
+        outcome.failed === 0 ? 'info' : 'warn',
+      );
+    },
     replayFlow: () =>
       set((s) => ({
         animation: { token: s.animation.token + 1, playing: true, rate: s.animation.rate },

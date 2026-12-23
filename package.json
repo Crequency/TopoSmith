@@ -15,11 +15,19 @@
     "typecheck": "pnpm -r --sequential typecheck",
     "test": "pnpm --filter @toposmith/anvil test",
     "test:web": "pnpm --filter @toposmith/web test",
-    "check": "pnpm typecheck && pnpm test && pnpm test:web",
+    "check": "pnpm typecheck && pnpm test && pnpm test:web && pnpm semantic:check && pnpm contrast:check && pnpm docs:check",
     "brand": "node scripts/build-brand.mjs",
-    "screenshot": "node scripts/screenshot.mjs"
+    "skins": "node scripts/build-skins.mjs",
+    "brand:lockup": "node scripts/brand-lockup.mjs",
+    "brand:social": "node scripts/brand-social.mjs",
+    "screenshot": "node scripts/screenshot.mjs",
+    "semantic:check": "node scripts/check-semantic.mjs",
+    "contrast:check": "node scripts/check-contrast.mjs",
+    "skin:qa": "node scripts/skin-qa.mjs",
+    "docs:check": "node scripts/docs-check.mjs"
   },
   "devDependencies": {
+    "playwright": "1.62.1",
     "typescript": "^7.0.2"
   }
 }

@@ -1,17 +1,17 @@
 /**
- * 右侧栏：检查器 + 连通性诊断（FR-60 / FR-70）
+ * 右侧栏：检查器 / 连通性诊断 / 矩阵 / 场景对比 / 教学判分（FR-60 / FR-70）
  *
- * 两块内容卡片化之后，"高度比例可调"这件事并没有丢：卡片栈的 `weighted` 模式用
- * **权重**分配高度，而 FR-60 的单条分割线正是 N=2 时的特例 —— 原来的默认比例
- * （1.1 : 1.4 ≈ 44% : 56%）仍然是默认权重，老用户存过的比例也会在迁移时读进来。
+ * 右侧栏与左侧栏共用 `SidebarTabs`：五页用**页签**切换，一次显示一页，页签可拖动换位、
+ * 也可拖到左侧栏或把左侧页签拖过来。旧版的上下堆叠（`SidebarStack`）保留作兼容，
+ * 右侧栏不再使用它 —— 所以 `weights` / `collapsed` 对这里不再起作用。
  *
- * 卡片标题栏各带一个动作：诊断卡上是"清空 DNS 缓存"（演示缓存命中用），
- * 放在标题栏而不是内容里，是为了让它永远可见、且不占诊断结果的位置。
+ * "清空 DNS 缓存"是诊断页的动作，随诊断内容一起渲染（Diagnostics 顶部），
+ * 这样诊断页被拖到左侧栏时动作也跟着页面走；检查器的提示则作为页签条尾部的小字。
  */
 
-import { SidebarCardActions, renderSidebarCard, sidebarCardHint } from './cards';
+import { renderSidebarCard, sidebarCardHint } from './cards';
 import { SidebarResizer, useSidebarBounds } from './SidebarResizer';
-import { SidebarStack } from './SidebarStack';
+import { SidebarTabs } from './SidebarTabs';
 
 export function RightSidebar() {
   const { width } = useSidebarBounds('right');
@@ -22,14 +22,9 @@ export function RightSidebar() {
       <aside
         data-sidebar="right"
         style={{ width }}
-        className="flex min-h-0 shrink-0 flex-col bg-slate-900"
+        className="flex min-h-0 shrink-0 flex-col bg-surface-900"
       >
-        <SidebarStack
-          side="right"
-          renderCard={renderSidebarCard}
-          cardHint={sidebarCardHint}
-          cardActions={(cardId) => <SidebarCardActions cardId={cardId} />}
-        />
+        <SidebarTabs side="right" renderPage={renderSidebarCard} tabHint={sidebarCardHint} />
       </aside>
     </>
   );

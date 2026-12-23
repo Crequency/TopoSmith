@@ -1,12 +1,13 @@
 /**
  * 侧栏页面布局（纯函数，FR-69 / FR-70）
  *
- * 每个侧栏由若干**页面**（page）组成，每页是一整块内容：
- *  · **左侧栏**用**页签**切换（页签是页面的标题，也是拖拽手柄）—— 设备目录与节点树
- *    共享同一块空间，一次看一个；这与 VSCode 的主侧栏（一次显示一个视图容器）一致。
- *  · **右侧栏**把页面**上下堆叠**、按权重分配高度、相邻页面之间可拖 ——
- *    因为检查器与诊断要同时可见（FR-60），页签会把其中一块藏起来。
- *  两种排布方式并存不是权宜：左栏是"二选一的工作区"，右栏是"两块常驻面板"。
+ * 每个侧栏由若干**页面**（page）组成，每页是一整块内容；**左右两侧都用页签切换**
+ * （页签是页面的标题，也是拖拽手柄）—— 一次看一个，与 VSCode 的主侧栏（一次显示一个
+ * 视图容器）一致。页面可以在两侧之间搬家，所以"归属"由布局数据决定，不看默认值。
+ *
+ * 旧版右侧栏是上下堆叠、按权重分配高度（`SidebarStack`）；布局里的 `collapsed` /
+ * `weights` 字段与 `DEFAULT_RIGHT_WEIGHTS` 仍保留，作为旧存档迁移与 `SidebarStack`
+ * 兼容之用，新的右侧页签界面不再消费它们。
  *
  * 这些计算全部抽成纯函数放在这里，原因有两个：
  *  1. 指针拖拽最容易出的错（插入位差一格、越界、把某一块拖没）都能用单测钉住，
@@ -28,14 +29,18 @@ export interface CardMeta {
 /**
  * 页面的**默认**归属与顺序（用户改过的顺序存在 localStorage 里）。
  *
- * 左侧两页：设备目录（全部分组在一页里滚动）与节点树 —— 它们共享左侧空间，用页签切换。
- * 右侧两页：检查器与诊断 —— 上下堆叠、高度按权重分配（保 FR-60）。
+ * 左侧三页：设备目录（全部分组在一页里滚动）、节点树与最近（最近查看过的设备）。
+ * 右侧五页：检查器、连通性诊断、矩阵、场景对比、教学判分 —— 同样用页签切换。
  */
 export const DEFAULT_CARDS: CardMeta[] = [
   { id: 'palette', title: '设备目录', side: 'left' },
   { id: 'tree', title: '节点树', side: 'left' },
+  { id: 'recent', title: '最近', side: 'left' },
   { id: 'inspector', title: '检查器', side: 'right' },
   { id: 'diagnostics', title: '连通性诊断', side: 'right' },
+  { id: 'matrix', title: '矩阵', side: 'right' },
+  { id: 'diff', title: '场景对比', side: 'right' },
+  { id: 'exam', title: '教学判分', side: 'right' },
 ];
 
 export const CARD_IDS = DEFAULT_CARDS.map((card) => card.id);
@@ -44,14 +49,68 @@ export function cardTitle(cardId: string): string {
   return DEFAULT_CARDS.find((card) => card.id === cardId)?.title ?? cardId;
 }
 
-/** 右侧栏的默认权重：1.1 : 1.4 ≈ 44% : 56%（与 FR-60 的默认分割一致） */
+/**
+ * 右侧栏旧版堆叠的默认权重：1.1 : 1.4 ≈ 44% : 56%（与 FR-60 的默认分割一致）。
+ * 仅 `SidebarStack` 兼容与旧存档迁移使用；页签界面不消费权重。
+ */
 export const DEFAULT_RIGHT_WEIGHTS: Record<string, number> = {
   inspector: 1.1,
   diagnostics: 1.4,
+  matrix: 1.2,
+  diff: 1,
 };
 
 /** 左侧栏默认显示哪一页（设备目录，与旧版默认页签一致） */
 export const DEFAULT_ACTIVE_LEFT = 'palette';
+/** 右侧栏默认显示哪一页（检查器） */
+export const DEFAULT_ACTIVE_RIGHT = 'inspector';
+
+/* ────────────────────────────── 最近设备 ────────────────────────────── */
+
+/** 「最近」页最多记住多少台设备（超出时丢掉最旧的） */
+export const RECENT_DEVICE_LIMIT = 12;
+
+/**
+ * 把落盘的最近记录整理成合法列表：丢掉非字符串 / 空串，去重，截到上限。
+ *
+ * 最近记录是"最近优先"（下标 0 最新）。这里只做**形状**整理；设备 id 是否还
+ * 存在于当前场景由场景变更时调用 `pruneRecentDevices` 剔除（要拿到世界才知道）。
+ */
+export function normalizeRecentDevices(value: unknown, limit = RECENT_DEVICE_LIMIT): string[] {
+  if (!Array.isArray(value)) return [];
+  const max = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : RECENT_DEVICE_LIMIT;
+  const out: string[] = [];
+  for (const id of value) {
+    if (typeof id !== 'string' || id.length === 0) continue;
+    if (out.includes(id)) continue;
+    out.push(id);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/**
+ * 记下一次"查看"：把设备提到最前；已在列表里的旧位置移除；超上限丢掉最旧的。
+ * 返回新数组（不原地改），方便调用方比较是否真的发生变化。
+ */
+export function recordRecentDevice(
+  list: readonly string[],
+  deviceId: string,
+  limit = RECENT_DEVICE_LIMIT,
+): string[] {
+  if (deviceId.length === 0) return [...list];
+  const max = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : RECENT_DEVICE_LIMIT;
+  return [deviceId, ...list.filter((id) => id !== deviceId)].slice(0, max);
+}
+
+/** 剔除已经不在当前世界里的设备（删设备 / 换场景后调用），保留其余设备的最近顺序 */
+export function pruneRecentDevices(
+  list: readonly string[],
+  validIds: Iterable<string>,
+): string[] {
+  const valid = new Set(validIds);
+  return list.filter((id) => valid.has(id));
+}
 
 /* ────────────────────────────── 侧栏宽度 ────────────────────────────── */
 
@@ -63,7 +122,8 @@ export const SIDEBAR_MAX_W = 560;
 export const MIN_CANVAS_W = 360;
 
 export const DEFAULT_LEFT_W = 240;
-export const DEFAULT_RIGHT_W = 380;
+/** 右侧栏默认宽度：页签化之后 560 才放得下五页签与检查器的端口表（上限同为 560） */
+export const DEFAULT_RIGHT_W = 560;
 
 export interface SidebarWidthOptions {
   /** 浏览器窗口宽度 */
@@ -126,6 +186,36 @@ export function insertionIndex(pointerY: number, boxes: CardBox[]): number {
   return index;
 }
 
+/** 页签条上的一个页签在容器内的横向区间（像素） */
+export interface TabBox {
+  left: number;
+  width: number;
+}
+
+/**
+ * 横向页签条的落点：与每个页签的**中线**比较（`insertionIndex` 的横向版本）。
+ *
+ * 左右两侧现在都是页签，拖拽时按 X 轴算插入位；返回 0‥n，正好是
+ * `moveCardIds` 需要的下标语义。与纵向版本分开命名，避免"哪个轴"要靠调用方猜。
+ */
+export function horizontalInsertionIndex(pointerX: number, boxes: TabBox[]): number {
+  let index = 0;
+  for (const box of boxes) {
+    if (pointerX > box.left + box.width / 2) index += 1;
+  }
+  return index;
+}
+
+/**
+ * 选中页签的兜底：优先默认页（若还在列表里），否则列表第一页；列表为空时返回空串。
+ *
+ * 右侧栏在迁移（旧存档没有 `activeRight`）与"选中的页面被搬走"时共用这一条规则。
+ */
+export function fallbackActiveTab(list: string[], preferred: string): string {
+  if (list.includes(preferred)) return preferred;
+  return list[0] ?? '';
+}
+
 /* ─────────────────── 右侧栏：可拖动的分割（FR-60 的推广） ─────────────────── */
 
 /** 一块面板的最小高度（像素）：低于它面板里连一行都显示不全（FR-60 的约定） */
@@ -160,12 +250,21 @@ export interface UiLayout {
   right: string[];
   /** 左侧栏当前显示哪一页（页签选中项） */
   activeLeft: string;
+  /** 右侧栏当前显示哪一页（页签选中项） */
+  activeRight: string;
   /** 折叠状态（只对右侧栏的堆叠页面有意义，缺省 = 展开） */
   collapsed: Record<string, boolean>;
   /** 右侧栏各页面的权重 */
   weights: Record<string, number>;
   leftWidth: number;
   rightWidth: number;
+  /**
+   * 「最近」页记录过的设备 id（最近优先，最新在前）。
+   *
+   * 属于**使用偏好**，随布局一起落盘：换场景 / 清空拓扑只剔除已不存在的设备，
+   * 不重置其余记录；重置布局也保留它（它不是"布局"）。
+   */
+  recentDevices: string[];
 }
 
 export const LAYOUT_STORAGE_KEY = 'toposmith.ui.layout.v1';
@@ -178,7 +277,13 @@ export const LEGACY_SPLIT_KEY = 'toposmith.ui.sidebarSplit';
  * 左栏不需要折叠概念 —— 页签本身就是"一次只看一页"。折叠只用于右侧栏的堆叠页面
  * （把不常看的诊断收起来，给检查器让高度）。
  */
-export const DEFAULT_COLLAPSED: Record<string, boolean> = {};
+/**
+ * 默认折叠的页面。
+ *
+ * 「场景对比」是低频但重要的工具（评审 / 复盘时用），默认收起，
+ * 免得它一直占着右栏三分之一的高度；标题栏一点就展开。
+ */
+export const DEFAULT_COLLAPSED: Record<string, boolean> = { diff: true, exam: true };
 
 /** 默认布局：页面按登记表归位，宽度取当前界面的实测值 */
 export function defaultLayout(): UiLayout {
@@ -186,10 +291,12 @@ export function defaultLayout(): UiLayout {
     left: DEFAULT_CARDS.filter((card) => card.side === 'left').map((card) => card.id),
     right: DEFAULT_CARDS.filter((card) => card.side === 'right').map((card) => card.id),
     activeLeft: DEFAULT_ACTIVE_LEFT,
+    activeRight: DEFAULT_ACTIVE_RIGHT,
     collapsed: { ...DEFAULT_COLLAPSED },
     weights: { ...DEFAULT_RIGHT_WEIGHTS },
     leftWidth: DEFAULT_LEFT_W,
     rightWidth: DEFAULT_RIGHT_W,
+    recentDevices: [],
   };
 }
 
@@ -220,11 +327,34 @@ export function normalizeLayout(input: unknown, legacyRatio?: number | null): Ui
 
   const left = takeIds(raw.left);
   const right = takeIds(raw.right);
-  // 没被任何一侧提到的卡片（新版本新增的卡片、或存档被改坏）：按默认侧补回去
+  /** 存档里是否真的带了页面顺序：没有（首次打开 / 空存档）就按登记表顺序建默认布局 */
+  const hasStoredLists = Array.isArray(raw.left) || Array.isArray(raw.right);
+  // 没被任何一侧提到的旧卡片（或存档被改坏）：按默认侧补回去
   for (const card of DEFAULT_CARDS) {
+    // 旧存档缺「矩阵」/「最近」时统一补到各自栏末尾（见下）；没有存档时按登记表顺序
+    // 放回诊断之后 / 节点树之后
+    if ((card.id === 'matrix' || card.id === 'recent') && hasStoredLists) continue;
     if (seen.has(card.id)) continue;
     seen.add(card.id);
     (card.side === 'left' ? left : right).push(card.id);
+  }
+  /*
+   * 「最近」是新增的左栏页：旧存档里没有它。与「矩阵」同一策略 —— 补到左栏**末尾**，
+   * 而不是按登记表顺序插在节点树之后 —— 这样用户已排好的左栏顺序与 activeLeft
+   * 原样保留。若用户（在新版本里）已经把最近拖到了右栏，takeIds 已收下它，不会重复补。
+   */
+  if (!seen.has('recent')) {
+    seen.add('recent');
+    left.push('recent');
+  }
+  /*
+   * 「矩阵」是新增的右栏页：旧存档里没有它。一律补到右栏**末尾**，而不是按登记表
+   * 顺序插在中间 —— 用户已排好的顺序与 activeRight 原样保留。若用户已经把矩阵拖到
+   * 左栏，上面 takeIds 已经收下它，这里不会重复补。
+   */
+  if (!seen.has('matrix')) {
+    seen.add('matrix');
+    right.push('matrix');
   }
 
   /*
@@ -262,6 +392,14 @@ export function normalizeLayout(input: unknown, legacyRatio?: number | null): Ui
       typeof raw.activeLeft === 'string' && left.includes(raw.activeLeft)
         ? raw.activeLeft
         : (left[0] ?? DEFAULT_ACTIVE_LEFT),
+    /*
+     * 右侧栏的选中页签：旧存档没有 `activeRight` 字段（页签化之前只有堆叠面板），
+     * 缺失 / 指向已搬走的页面时落到默认的检查器；检查器也被搬到左栏时才退到右栏第一页。
+     */
+    activeRight:
+      typeof raw.activeRight === 'string' && right.includes(raw.activeRight)
+        ? raw.activeRight
+        : fallbackActiveTab(right, DEFAULT_ACTIVE_RIGHT),
     collapsed,
     weights,
     leftWidth:
@@ -272,5 +410,7 @@ export function normalizeLayout(input: unknown, legacyRatio?: number | null): Ui
       typeof raw.rightWidth === 'number' && Number.isFinite(raw.rightWidth)
         ? Math.round(raw.rightWidth)
         : base.rightWidth,
+    // 旧存档没有这个字段 → 默认空列表；坏项 / 重复 / 超上限在读回时整理掉
+    recentDevices: normalizeRecentDevices(raw.recentDevices),
   };
 }

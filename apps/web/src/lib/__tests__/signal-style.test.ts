@@ -23,6 +23,7 @@ import {
   resolveAnimationStyle,
   styleFromChoice,
 } from '../settings';
+import { DEFAULT_APPEARANCE } from '../../skins/registry';
 import {
   beamLocked,
   hexNeighbours,
@@ -104,6 +105,7 @@ describe('两层设置的解析', () => {
     expect(normalizeSettings({})).toEqual(DEFAULT_SETTINGS);
     expect(normalizeSettings({ wirelessAnimation: { mode: 'unified', style: 'nope' } })).toEqual({
       wirelessAnimation: { mode: 'unified', style: DEFAULT_WIRELESS_ANIMATION },
+      appearance: DEFAULT_APPEARANCE,
     });
   });
 

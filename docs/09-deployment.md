@@ -78,6 +78,18 @@ docker compose down
 `docker-compose.yml` 里端口写成 `"${TOPOSMITH_PORT:-41006}:41006"`：**右侧是容器内端口
 （固定），左侧随便换**。映射到 31006 会与开发服务器抢端口。
 
+## 6.1 社交分享卡与 favicon 的缓存
+
+- `og-image.png`（1200×630）由 `pnpm brand` 从 `assets/brand/social-card.svg` 渲染，
+  是**入口级静态资源**（文件名不带内容哈希）：因此不能按 `immutable` 长缓存，
+  否则换图后要等一年才更新。Caddyfile 的入口规则已覆盖它（`no-cache`）。
+- `index.html` 里的 `og:image` 用 `%BASE_URL%og-image.png` 拼；GitHub Pages 子路径部署
+  因此能指到 `/<repo>/og-image.png` 而不是站点根。
+- **favicon 有浏览器与平台缓存**：换图标后旧标签页 / 书签会继续显示缓存图，
+  这是客户端行为。发布后要验证时用无痕窗口或新标签页。
+- 社交平台（微信 / X / Slack）会按 URL 缓存 OG 卡片：同一 URL 换图后可能要等平台重新抓取，
+  或临时改一次页面路径 / 查询串来强制刷新。
+
 ## 7. Caddyfile 的四条约定
 
 - **`/assets/*` 只认真实文件**，缺失就 404，**不参与 SPA 回退** —— 否则缺失的 JS 会返回

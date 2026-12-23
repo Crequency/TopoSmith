@@ -9,16 +9,83 @@
     />
     <title>TopoSmith · 拓扑匠</title>
     <!--
-      favicon 全部由 `pnpm brand` 从 assets/brand/mark.svg 派生（勿手工替换单个文件）：
-      SVG 给现代浏览器（矢量、任何 DPI 都清晰），PNG 兜底旧浏览器与"添加到主屏幕"。
+      外观（Skin）首帧前初始化：先于样式与 React 把 data-skin / data-mode 写到 <html> 上，
+      避免“先闪一下默认纸面、再变成用户皮肤”。逻辑与 lib/appearance.ts 的默认值保持一致
+      （A1 测绘图 + 跟随系统）；宽松校验，坏数据由启动后的 normalizeAppearance 纠正。
+    -->
+    <script>
+      (function () {
+        try {
+          var SKINS = [
+            'a1-survey',
+            'c1-workbench',
+            'b2-rackface',
+            'b4-blueprint',
+            'a2-swiss',
+            'b1-oscilloscope',
+          ];
+          var raw = localStorage.getItem('toposmith.ui.settings.v1');
+          var saved = raw ? JSON.parse(raw) : null;
+          var appearance = saved && saved.appearance ? saved.appearance : null;
+          var skin =
+            appearance && typeof appearance.skin === 'string' && SKINS.indexOf(appearance.skin) !== -1
+              ? appearance.skin
+              : 'a1-survey';
+          var mode =
+            appearance && (appearance.mode === 'light' || appearance.mode === 'dark' || appearance.mode === 'auto')
+              ? appearance.mode
+              : 'auto';
+          if (mode === 'auto') {
+            mode =
+              typeof window.matchMedia === 'function' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          }
+          var root = document.documentElement;
+          root.dataset.skin = skin;
+          root.dataset.mode = mode;
+          root.style.colorScheme = mode;
+        } catch (e) {
+          /* localStorage 不可用或损坏：交给启动后的 normalizeAppearance 回落默认 */
+        }
+      })();
+    </script>
+    <!--
+      favicon 由 `pnpm brand` 从 assets/brand/mark.svg 派生（16px 用简化源 favicon-16.svg；
+      勿手工替换单个文件）：SVG 给现代浏览器（矢量、任何 DPI 都清晰），PNG 兜底旧浏览器与"添加到主屏幕"。
+      当前标识：与门 Gate（纸 / 墨 / 朱红）。
     -->
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="%BASE_URL%favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
-    <!-- 应用本身是深色画布，标签栏配色跟随品牌底色 -->
-    <meta name="theme-color" content="#020617" />
+    <!-- 标签栏配色：默认取 A1 测绘图纸面；启动后由 applyAppearance 按当前 Skin/模式更新 -->
+    <meta name="theme-color" content="#F4EFE2" />
+
+    <!--
+      社交分享卡：og:image 必须是绝对地址，且用 %BASE_URL% 拼出来，
+      否则 GitHub Pages 的子路径部署会指向根路径而 404（D-47 / docs/09）。
+      og-image.png 由 `pnpm brand` 从 assets/brand/social-card.svg 渲染（1200×630，不透明）。
+    -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TopoSmith" />
+    <meta property="og:title" content="TopoSmith · 拓扑匠 — 网络拓扑推演器" />
+    <meta
+      property="og:description"
+      content="浏览器内画网络拓扑，让工具回答通不通、走哪条路、能跑多快、域名怎么解析过去，并给出完整的证据链。"
+    />
+    <meta property="og:image" content="%BASE_URL%og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="TopoSmith · 拓扑匠 — 网络拓扑推演器" />
+    <meta
+      name="twitter:description"
+      content="浏览器内画网络拓扑，让工具回答通不通、走哪条路、能跑多快、域名怎么解析过去，并给出完整的证据链。"
+    />
+    <meta name="twitter:image" content="%BASE_URL%og-image.png" />
   </head>
   <body>
     <div id="root"></div>

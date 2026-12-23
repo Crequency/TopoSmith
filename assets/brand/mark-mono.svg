@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TopoSmith 图形标识 —— **单色版**（与门 Gate，带底砖描边）
+
+  用途：单色印刷 / 图标字体 / 需要跟随 currentColor 的场合。
+  底砖只描边、不填色，门体 / 引线 / 端子全部 currentColor；朱红节点也跟随 currentColor。
+  几何与 mark.svg 完全一致；改几何请改 mark.svg，不要分开维护两套坐标。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TopoSmith 与门 Gate">
+  <rect x="3" y="3" width="58" height="58" rx="11" fill="none" stroke="currentColor" stroke-width="2.2"/>
+  <path d="M18 16 H31 A16 16 0 0 1 31 48 H18 Z" fill="currentColor"/>
+  <path d="M10.2 24 H18 M10.2 40 H18 M47 32 H53.4" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="butt"/>
+  <circle cx="10.2" cy="24" r="4.2" fill="currentColor"/>
+  <circle cx="10.2" cy="40" r="4.2" fill="currentColor"/>
+  <circle cx="53.4" cy="32" r="4.4" fill="currentColor"/>
+</svg>

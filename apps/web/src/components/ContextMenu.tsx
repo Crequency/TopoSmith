@@ -98,7 +98,7 @@ export function ContextMenu({
         aria-label="画布上下文菜单"
         // 在菜单本身上右键：只拦住原生菜单（实测过：不拦的话这里会漏出浏览器菜单）
         onContextMenu={(event) => event.preventDefault()}
-        className="absolute z-30 flex w-60 flex-col rounded-lg border border-slate-700 bg-slate-900/98 p-1 shadow-2xl backdrop-blur"
+        className="absolute z-30 flex w-60 flex-col rounded-lg border border-line-700 bg-surface-900/98 p-1 shadow-2xl backdrop-blur"
         style={{ left, top }}
       >
         {items.map((item) => (
@@ -106,7 +106,7 @@ export function ContextMenu({
             key={item.id}
             type="button"
             role="menuitem"
-            className="flex items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-slate-200 transition hover:bg-sky-500/15 hover:text-sky-100 focus:bg-sky-500/20 focus:text-sky-100 focus:outline-none"
+            className="flex items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-ink-200 transition hover:bg-primary-500/15 hover:text-primary-100 focus:bg-primary-500/20 focus:text-primary-100 focus:outline-none"
             onClick={() => {
               item.onSelect();
               onClose();
@@ -114,7 +114,7 @@ export function ContextMenu({
           >
             {item.icon && <Icon node={uiIcon(item.icon)} size={14} />}
             <span className="flex-1">{item.label}</span>
-            {item.hint && <span className="text-[10px] text-slate-500">{item.hint}</span>}
+            {item.hint && <span className="text-[10px] text-ink-500">{item.hint}</span>}
           </button>
         ))}
       </div>

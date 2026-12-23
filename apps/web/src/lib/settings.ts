@@ -4,7 +4,7 @@
  * 与拓扑存档分开落盘：设置是"我这个人的偏好"，换场景、清空拓扑、导出/导入都不该动它
  * （与布局 FR-69 同一套理由）。这里只放**纯逻辑**（规范化 + 读写），store 负责持有状态。
  *
- * 当前设置项只有一项 —— 无线动画的表现形式（FR-86），两层结构：
+ * 当前设置项：无线动画的表现形式（FR-86，两层结构）+ 外观（Skin 系统）。
  *   · 用户设置：统一覆盖所有无线设备，或遵照每台设备的单独设置；
  *   · 设备设置：某台设备单独指定用它自己的动画。
  */
@@ -14,6 +14,8 @@ import {
   normalizeAnimationStyle,
   type WirelessAnimationStyle,
 } from '@toposmith/schema';
+import { DEFAULT_APPEARANCE, type Appearance } from '../skins/registry';
+import { normalizeAppearance } from './appearance';
 
 export const SETTINGS_STORAGE_KEY = 'toposmith.ui.settings.v1';
 
@@ -31,10 +33,13 @@ export const DEFAULT_WIRELESS_ANIMATION_SETTING: WirelessAnimationSetting = { mo
 
 export interface UserSettings {
   wirelessAnimation: WirelessAnimationSetting;
+  /** 外观：Skin + 浅/深（auto = 跟随系统）。与拓扑分开落盘，不进分享链接。 */
+  appearance: Appearance;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
   wirelessAnimation: DEFAULT_WIRELESS_ANIMATION_SETTING,
+  appearance: DEFAULT_APPEARANCE,
 };
 
 /** 把任意输入规范成合法设置：坏数据一律回落默认，绝不让界面拿到非法值 */
@@ -50,9 +55,17 @@ export function normalizeWirelessAnimationSetting(raw: unknown): WirelessAnimati
 
 export function normalizeSettings(raw: unknown): UserSettings {
   if (!raw || typeof raw !== 'object') return DEFAULT_SETTINGS;
-  const value = raw as { wirelessAnimation?: unknown };
-  if (value.wirelessAnimation === undefined) return DEFAULT_SETTINGS;
-  return { wirelessAnimation: normalizeWirelessAnimationSetting(value.wirelessAnimation) };
+  const value = raw as { wirelessAnimation?: unknown; appearance?: unknown };
+  /*
+   * 逐字段合并，绝不整份重置：
+   * - 旧存档（只有 wirelessAnimation）升级后要补上默认外观；
+   * - 新存档里 appearance 损坏时不能把无线动画一起打回默认；
+   * - 反过来也一样。两处字段都缺席时，结果等于 DEFAULT_SETTINGS。
+   */
+  return {
+    wirelessAnimation: normalizeWirelessAnimationSetting(value.wirelessAnimation),
+    appearance: normalizeAppearance(value.appearance),
+  };
 }
 
 /** 设备的动画选择：'inherit' = 跟随用户设置 */

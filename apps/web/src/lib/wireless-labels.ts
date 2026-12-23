@@ -17,18 +17,18 @@ export const QUALITY_LABEL: Record<SignalQuality, string> = {
 
 /** 质量条的填充色 */
 export const QUALITY_COLOR: Record<SignalQuality, string> = {
-  excellent: 'bg-emerald-500',
-  good: 'bg-sky-500',
-  fair: 'bg-amber-500',
-  weak: 'bg-rose-500',
+  excellent: 'bg-success-500',
+  good: 'bg-primary-500',
+  fair: 'bg-warning-500',
+  weak: 'bg-danger-500',
 };
 
 /** 质量文字色 */
 export const QUALITY_TEXT: Record<SignalQuality, string> = {
-  excellent: 'text-emerald-300',
-  good: 'text-sky-300',
-  fair: 'text-amber-300',
-  weak: 'text-rose-300',
+  excellent: 'text-success-300',
+  good: 'text-primary-300',
+  fair: 'text-warning-300',
+  weak: 'text-danger-300',
 };
 
 /** 质量条长度：与引擎的档位边界一致（只用于视觉比例） */

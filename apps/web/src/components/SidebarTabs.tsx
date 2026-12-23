@@ -1,26 +1,36 @@
 /**
- * 左侧栏：页面 + 页签（FR-43 / FR-70）
+ * 侧栏页签（左右两侧共用；FR-43 / FR-70）
  *
- * 左栏的页面是**二选一的工作区**（设备目录 / 节点树），所以用**页签**切换：
- * 每页占满整个侧栏高度，点页签切页 —— 与旧版的两页签行为一致，
- * 也与 VSCode 主侧栏"一次显示一个视图容器"一致。
+ * 左右侧栏现在都是**页签**：一次只显示一个页面，点页签切换（WAI-ARIA tabs 惯例）。
+ * 左侧是设备目录 / 节点树 / 最近；右侧是检查器 / 连通性诊断 / 矩阵 / 场景对比 / 教学判分，
+ * 批量可达性矩阵已独立成右栏的「矩阵」页（不再嵌在诊断页内）。
  *
  * 页签同时也是**拖拽手柄**：
  *  · 在页签条内左右拖动 = 换位；
- *  · 拖到右侧栏 = 把这一页搬过去（它在那里按堆叠面板的方式呈现）；
- *  · 右侧栏的页面也能拖回来，成为这里的一个页签。
- * 于是"页面在两侧之间挪动"是双向的，且搬过去之后**内容跟着页面走**（见 cards.tsx）。
+ *  · 拖到另一侧栏 = 把这一页搬过去（另一侧也是页签）；
+ *  · 两侧的页面都能互相拖，搬过去之后**内容跟着页面走**（见 cards.tsx）。
+ *
+ * 落点判定与两侧共用 `sidebar-drop.ts`：页签条是横向的，按 X 轴算插入位。
+ * 拖拽指示条用全局的 `draggingCard` / `cardDropTarget`，这样从一侧拖到另一侧时，
+ * 目标侧也能画出插入位（不能只看本组件自己的局部状态）。
  */
 
-import { useRef, useState, type ReactNode } from 'react';
-import { cardTitle } from '../lib/panels';
+import { useRef, type ReactNode } from 'react';
+import { cardTitle, type SidebarSide } from '../lib/panels';
 import { registerSidebar, resolveSidebarDrop } from './sidebar-drop';
 import { useApp } from '../state/store';
 
 /** 拖动启动阈值：小于它的位移算"点页签"（切页） */
 const DRAG_THRESHOLD_PX = 4;
 
-export function SidebarTabs({ renderPage }: { renderPage: (cardId: string) => ReactNode }) {
+export interface SidebarTabsProps {
+  side: SidebarSide;
+  renderPage: (cardId: string) => ReactNode;
+  /** 页签条右侧的小字提示（跟随当前页；例如检查器的"选中设备或线缆"） */
+  tabHint?: (cardId: string) => string | undefined;
+}
+
+export function SidebarTabs({ side, renderPage, tabHint }: SidebarTabsProps) {
   const layout = useApp((s) => s.uiLayout);
   const draggingCard = useApp((s) => s.draggingCard);
   const dropTarget = useApp((s) => s.cardDropTarget);
@@ -31,17 +41,35 @@ export function SidebarTabs({ renderPage }: { renderPage: (cardId: string) => Re
   const setActiveTab = useApp((s) => s.setActiveTab);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  /**
+   * 拖拽的现场状态放 ref：pointerup 那一刻要读到**最新**的落点，
+   * 而事件闭包里的 state 可能是上一帧的。
+   */
   const pending = useRef<{
     cardId: string;
     pointerX: number;
     pointerY: number;
     active: boolean;
-    target: { side: 'left' | 'right'; index: number } | null;
+    target: { side: SidebarSide; index: number } | null;
   } | null>(null);
-  const [dragging, setDragging] = useState(false);
 
-  const tabs = layout.left;
-  const active = tabs.includes(layout.activeLeft) ? layout.activeLeft : tabs[0];
+  const tabs = side === 'left' ? layout.left : layout.right;
+  const activeId = side === 'left' ? layout.activeLeft : layout.activeRight;
+  const active = tabs.includes(activeId) ? activeId : tabs[0];
+  const sideLabel = side === 'left' ? '左侧栏' : '右侧栏';
+  const otherLabel = side === 'left' ? '右侧栏' : '左侧栏';
+
+  /** 把焦点移到另一侧的某个页签（跨栏移动之后键盘用户不丢位置） */
+  const focusTab = (targetSide: SidebarSide, cardId: string) => {
+    if (typeof requestAnimationFrame !== 'function') return;
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>(
+          `[data-sidebar-stack="${targetSide}"] [data-drop-id="${cardId}"]`,
+        )
+        ?.focus();
+    });
+  };
 
   const onTabPointerDown = (cardId: string) => (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -63,8 +91,7 @@ export function SidebarTabs({ renderPage }: { renderPage: (cardId: string) => Re
         Math.abs(event.clientY - drag.pointerY) + Math.abs(event.clientX - drag.pointerX);
       if (moved < DRAG_THRESHOLD_PX) return;
       drag.active = true;
-      setDragging(true);
-      beginCardDrag(drag.cardId, 'left');
+      beginCardDrag(drag.cardId, side);
     }
     drag.target = resolveSidebarDrop(drag.cardId, event.clientX, event.clientY);
     setCardDropTarget(drag.target);
@@ -82,7 +109,6 @@ export function SidebarTabs({ renderPage }: { renderPage: (cardId: string) => Re
       return;
     }
 
-    setDragging(false);
     const target = drag.target;
     if (!target) {
       endCardDrag();
@@ -95,20 +121,19 @@ export function SidebarTabs({ renderPage }: { renderPage: (cardId: string) => Re
       drag.cardId,
       ...without.slice(target.index),
     ];
-    const unchanged = target.side === 'left' && nextOrder.join('|') === list.join('|');
+    // 松手后顺序没变（含"原地放下"）就不写布局：不留无意义的历史与落盘噪音
+    const unchanged = target.side === side && nextOrder.join('|') === list.join('|');
     if (unchanged) endCardDrag();
-    // 拖到右侧栏时，这一页在那里是"堆叠面板"，插入位用同一个 index
     else moveCard(drag.cardId, target.side, target.index);
   };
 
   const onTabPointerCancel = (event: React.PointerEvent<HTMLDivElement>) => {
     pending.current = null;
-    setDragging(false);
     event.currentTarget.releasePointerCapture(event.pointerId);
     endCardDrag();
   };
 
-  /** 页签条的键盘：←/→ 切页（WAI-ARIA tabs 的惯例），Alt+←/→ 把这一页搬到另一侧 */
+  /** 页签条的键盘：←/→ 切页，Alt+↑/↓ 换位，Alt+←/→ 搬到另一侧（两侧对称） */
   const onTabKeyDown = (cardId: string) => (event: React.KeyboardEvent<HTMLDivElement>) => {
     const at = tabs.indexOf(cardId);
     if (event.key === 'Enter' || event.key === ' ') {
@@ -118,22 +143,24 @@ export function SidebarTabs({ renderPage }: { renderPage: (cardId: string) => Re
     }
     if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault();
-      const target = event.key === 'ArrowLeft' ? 'left' : 'right';
-      if (target === 'left') return;
-      const rightCount = layout.right.length;
-      moveCard(cardId, 'right', rightCount);
+      const targetSide: SidebarSide = event.key === 'ArrowLeft' ? 'left' : 'right';
+      if (targetSide === side) return;
+      const targetList = targetSide === 'left' ? layout.left : layout.right;
+      moveCard(cardId, targetSide, targetList.length);
+      focusTab(targetSide, cardId);
       return;
     }
     if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault();
       const next = event.key === 'ArrowUp' ? at - 1 : at + 1;
       if (next < 0 || next >= tabs.length) return;
-      moveCard(cardId, 'left', next);
+      moveCard(cardId, side, next);
       return;
     }
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault();
       const next = (at + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      if (next === at) return;
       setActiveTab(tabs[next]);
       const nextEl = rootRef.current?.querySelector<HTMLElement>(
         `[data-drop-id="${tabs[next]}"]`,
@@ -142,31 +169,48 @@ export function SidebarTabs({ renderPage }: { renderPage: (cardId: string) => Re
     }
   };
 
-  const indicator = (index: number) =>
-    dragging && dropTarget?.side === 'left' && dropTarget.index === index ? (
-      <span data-drop-indicator className="my-1 w-0.5 shrink-0 rounded bg-sky-500" />
+  /*
+   * 拖拽指示条画在"松手后卡片会落在哪个缝隙"：
+   *  · 落点 index 是按"移走被拖页签之后"的列表算的（与 moveCardIds 一致）；
+   *  · 但渲染时被拖页签仍半透明地留在原位，所以同侧拖到它后面时缝隙要补一格；
+   *  · 跨侧拖动时目标侧列表里没有它，直接用落点下标。
+   */
+  const draggedHere = draggingCard?.side === side;
+  const draggedIndex = draggedHere && draggingCard ? tabs.indexOf(draggingCard.cardId) : -1;
+  const indicatorAt = (index: number) => {
+    if (!draggingCard || dropTarget?.side !== side) return null;
+    const shown =
+      draggedHere && draggedIndex >= 0 && dropTarget.index >= draggedIndex
+        ? dropTarget.index + 1
+        : dropTarget.index;
+    return shown === index ? (
+      <span data-drop-indicator className="my-1 w-0.5 shrink-0 rounded bg-primary-500" />
     ) : null;
+  };
+
+  const hint = active ? tabHint?.(active) : undefined;
 
   return (
     <div
       ref={(element) => {
         rootRef.current = element;
-        registerSidebar('left', element);
+        registerSidebar(side, element);
       }}
-      data-sidebar-stack="left"
+      data-sidebar-stack={side}
+      data-sidebar-tabs={side}
       className="flex min-h-0 flex-1 flex-col"
     >
       <div
         role="tablist"
-        aria-label="左侧栏页面"
-        className="flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b border-slate-800 bg-slate-900/80 px-1"
+        aria-label={`${sideLabel}页面`}
+        className="flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b border-line-800 bg-surface-900/80 px-1"
       >
         {tabs.map((cardId, index) => {
           const selected = cardId === active;
           const isDragged = draggingCard?.cardId === cardId;
           return (
-            <div key={cardId} className="flex items-stretch">
-              {indicator(index)}
+            <div key={cardId} className="flex shrink-0 items-stretch">
+              {indicatorAt(index)}
               <div
                 data-drop-item
                 data-drop-id={cardId}
@@ -174,16 +218,16 @@ export function SidebarTabs({ renderPage }: { renderPage: (cardId: string) => Re
                 role="tab"
                 aria-selected={selected}
                 tabIndex={selected ? 0 : -1}
-                title={`${cardTitle(cardId)}｜点击切换 · 拖动换位或拖到右侧栏（Alt+←/→ 换栏）`}
+                title={`${cardTitle(cardId)}｜点击切换 · 拖动换位或拖到${otherLabel} · Alt+↑/↓ 换位、Alt+←/→ 换栏`}
                 onPointerDown={onTabPointerDown(cardId)}
                 onPointerMove={onTabPointerMove}
                 onPointerUp={onTabPointerUp}
                 onPointerCancel={onTabPointerCancel}
                 onKeyDown={onTabKeyDown(cardId)}
-                className={`flex cursor-grab items-center gap-1 border-b-2 px-2.5 py-2 text-[11px] font-medium transition select-none active:cursor-grabbing focus:outline-none ${
+                className={`flex cursor-grab items-center gap-1 border-b-2 px-2.5 py-2 text-[11px] font-medium whitespace-nowrap transition select-none active:cursor-grabbing focus:outline-none ${
                   selected
-                    ? 'border-sky-500 text-sky-300'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                    ? 'border-primary-500 text-primary-300'
+                    : 'border-transparent text-ink-400 hover:text-ink-200'
                 } ${isDragged ? 'opacity-40' : ''}`}
               >
                 {cardTitle(cardId)}
@@ -191,15 +235,29 @@ export function SidebarTabs({ renderPage }: { renderPage: (cardId: string) => Re
             </div>
           );
         })}
-        {indicator(tabs.length)}
+        {indicatorAt(tabs.length)}
+        {hint && (
+          <span
+            title={hint}
+            className="ml-auto min-w-0 max-w-[45%] shrink truncate self-center pl-2 text-[10px] text-ink-600"
+          >
+            {hint}
+          </span>
+        )}
         {tabs.length === 0 && (
-          <span className="px-2 py-2 text-[10px] text-slate-600">
-            这里还没有页面 —— 把右侧栏的页面标题拖过来即可
+          <span className="px-2 py-2 text-[10px] text-ink-600">
+            这里还没有页面 —— 把{otherLabel}的页签拖过来即可
           </span>
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col">{active ? renderPage(active) : null}</div>
+      <div
+        role="tabpanel"
+        aria-label={active ? cardTitle(active) : undefined}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {active ? renderPage(active) : null}
+      </div>
     </div>
   );
 }

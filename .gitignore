@@ -7,6 +7,9 @@ dist/
 *.tsbuildinfo
 .scratch/
 
+# 浏览器 QA（pnpm skin:qa）输出的截图与中间产物；CI 以 artifact 上传
+artifacts/
+
 # 本机验证脚本与产物已迁到工作区级 .meta/（见工作区 AGENTS.md）
 
 # DevHub 登记用的中间文件（probe/register 的输入）

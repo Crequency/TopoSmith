@@ -2,6 +2,10 @@
 
 > 每条决策记录：背景 → 决策 → 理由 → 代价。
 > **已定决策不轻易推翻**；若需推翻，新增一条并标注 `Supersedes: D-xx`。
+>
+> 条目里引用的 `.meta/crequency/toposmith/verify/*.mjs` / `*.png` 是**本机验证产物**，不入库
+> （原仓库内 `.verify/` 已于 2026-11-02 迁出）；路径保留只为可追溯，重跑方法见工作区
+> `.meta/crequency/toposmith/ENVIRONMENT.md`。
 
 ---
 
@@ -260,7 +264,7 @@
   在触控板与鼠标上都够用。阈值按屏幕像素而非世界单位，是为了让手感不随缩放漂移。
 - **代价**：只熟悉"左键拖动平移"的用户需要重新适应（画布右下角常驻操作提示）。
 - **后续**：右键平移 → 右键上下文菜单（D-61）；端口拖拽连线（FR-79）。
-- **状态**：✅ 生效（2026-09-17，右键部分见 D-61 修订）
+- **状态**：✅ 生效（2026-09-17，右键部分见 D-61 修订；空格起始范围与手型 / 失焦复位见 D-76）
 
 ## D-22 流向动画：虚拟粒子 + 速率对数映射 + 失败停在阻断点
 
@@ -574,7 +578,7 @@
 - **代价**：
   - `pnpm brand` 依赖 Playwright 的 Chromium（本仓其它验证脚本同一来源）；
   - 字标不是轮廓化的，换机器字宽会有细微差异（换来的是文案可编辑）。
-- **状态**：✅ 生效（2026-09-17）；目视校验：`.verify/brand-preview.png`（16/24/32/48/96px +
+- **状态**：✅ 生效（2026-09-17）；目视校验：`.meta/crequency/toposmith/verify/brand-preview.png`（16/24/32/48/96px +
   两种主题字标 + 标签栏模拟）
 
 ## D-38 "悬浮半透明"统一给机柜与设备；命中测试里容器让位于具体设备
@@ -841,7 +845,7 @@
   - 多一个环境变量；本地若要复现线上路径需要显式 `BASE_PATH=/TopoSmith/ pnpm build`（README 已写）；
   - `vite.config.ts` 里读环境变量时没有 `@types/node`（本包 tsconfig 只有 DOM 类型），
     用一小段自带类型的读取函数代替引入 node 类型 —— 避免让应用代码也能"合法"使用 node 全局变量。
-- **状态**：✅ 生效（2026-09-17）；验证：`.verify/pages-base.mjs`（子路径下启动 + 资源前缀断言）
+- **状态**：✅ 生效（2026-09-17）；验证：`.meta/crequency/toposmith/verify/pages-base.mjs`（子路径下启动 + 资源前缀断言）
 
 ## D-48 品牌区当按钮、关于弹窗承担"项目自述"；GitHub 标识单独做（Lucide 已移除品牌图标）
 
@@ -866,7 +870,7 @@
   - 关于弹窗需要维护（版本/链接/技术栈三处会随项目演进），已把版本号做成构建期注入；
   - GitHub 标识是品牌图形，仅用于"链接到本仓库"（符合 GitHub 品牌使用指引），
     与其它线性图标在视觉上会有细微差异（填充 vs 描边）——换来的是"一眼认出是 GitHub"。
-- **状态**：✅ 生效（2026-09-17）；验证：`.verify/round17.mjs`（品牌按钮尺寸/弹窗内容/Esc、
+- **状态**：✅ 生效（2026-09-17）；验证：`.meta/crequency/toposmith/verify/round17.mjs`（品牌按钮尺寸/弹窗内容/Esc、
   GitHub 按钮位置与链接、窄窗口下按钮单行）
 
 ## D-49 顶栏 ribbon 化：**暂不采用**（可复议，附复议条件）
@@ -897,7 +901,7 @@
   - 顶栏命令数增长到 **30+**（尤其出现"必须全局可见、与选中无关"的一批命令）；
   - 出现明确的多角色工作流（例如"绘制 / 配置 / 诊断"由不同人使用，需要各自的任务主页）；
   - 实测到"用户找不到某类命令"的具体证据（例如命令面板的使用率与放弃率）。
-- **状态**：⏸ 暂缓（2026-09-17）。评估依据可复现：`.verify/measure-toolbar.mjs`（只读测量，未入库）。
+- **状态**：⏸ 暂缓（2026-09-17）。评估依据可复现：`.meta/crequency/toposmith/verify/measure-toolbar.mjs`（只读测量，未入库）。
 
 ## D-50 链路聚合建模：`Cable.bonded` 只承载**拓扑语义**
 
@@ -943,7 +947,7 @@
 - **代价**：等价多路径下"环"与"刻意设计的冗余"仍可能被混淆（聚合标记是唯一的表达手段）；
   STP 存在时的真实结果不回答。
 - **状态**：✅ 生效（2026-09-17）；验证：引擎 14 项单测、预置场景单测 6 项、
-  端到端 `.verify/loop-preset.mjs`（含勾选聚合 → 环路 3→2 → 撤销回 3）。
+  端到端 `.meta/crequency/toposmith/verify/loop-preset.mjs`（含勾选聚合 → 环路 3→2 → 撤销回 3）。
 
 ## D-52 侧栏的排布：左栏页签、右栏堆叠面板；页面可跨栏搬动
 
@@ -972,8 +976,8 @@
   2. 按 id 分发的地方，未知 id 必须显式处理：第一版左右栏各写一个 `renderCard`，
      把节点树拖到右栏时它落进 else 分支，于是节点树的位置渲染出了诊断面板。
      端到端当时只断言顺序、没断言内容，也没抓到；现在统一走 `cards.tsx` 并补了内容断言。
-- **状态**：✅ 生效（2026-09-17）；验证：16 项布局单测 + 9 项 store 单测 +
-  端到端 `.verify/round18.mjs`（分隔条位置 / 拖宽 / 键盘 / 复位 / 刷新保持 / 切页 /
+- **状态**：✅ 生效（2026-09-17）；**右栏在 M4 改为页签（D-75），原堆叠面板 UI 退出**；验证：16 项布局单测 + 9 项 store 单测 +
+  端到端 `.meta/crequency/toposmith/verify/round18.mjs`（分隔条位置 / 拖宽 / 键盘 / 复位 / 刷新保持 / 切页 /
   整页高度 / 页签换位 / 跨栏双向搬动且内容跟随 / 折叠让高度 / 命令菜单）。
 
 ## D-53 命令菜单先只做 UI：不做"点了没反应的假命令"
@@ -992,7 +996,7 @@
 - **接入路径**：把 `lib/command-menu.ts` 的 `COMMANDS` 视为数据源，接一条就把 `wired` 置真、
   在面板的 `activate` 里分发；过滤 / 分组 / 空查询 / 无命中的行为已有单测覆盖
   （包含"自定义命令集"的用例）。
-- **状态**：✅ 生效（2026-09-17）；验证：7 项单测 + 端到端 `.verify/round18.mjs`
+- **状态**：✅ 生效（2026-09-17）；**M4 已全部接入 35 条命令（D-75），M5 扩为 36 条并视觉重做（D-77）**；验证：7 项单测 + 端到端 `.meta/crequency/toposmith/verify/round18.mjs`
   （打开 / 聚焦 / 分组 / 未接入标注 / ↑↓ / 过滤 / 空状态 / Enter 提示 / Esc / 再按一次关闭）。
 
 ## D-54 推演内核命名为 **Anvil**（包名 `@toposmith/anvil`，目录仍叫 `packages/engine`）
@@ -1093,7 +1097,7 @@
   会在文档与界面上写明是已知简化；半径拖小的操作会**真的**断掉链路，
   用户会经历"我只是把圈画小了怎么网就断了"—— 这正是要教的因果，标签与检查器都要把话说清楚。
 - **验证**：引擎 9 项单测（圈内/圈外、799/801 单位边界、定向扇区正反面、关闭覆盖、
-  制式不匹配、PLMN、回落）；`.verify/coverage.mjs` 端到端：拖半径 → 半径按 20 u/m 变化 →
+  制式不匹配、PLMN、回落）；`.meta/crequency/toposmith/verify/coverage.mjs` 端到端：拖半径 → 半径按 20 u/m 变化 →
   出圈的关联当场断开且原因码正确 → 撤销一次回到原半径；
   "不画线"用**差分**证明：关掉覆盖后同一条关联重新出现虚线描边（细线像素采样 0 → 38）。
 - **状态**：✅ 生效（2026-09-18）。
@@ -1119,7 +1123,7 @@
   并在设备说明里写明"一个小区里所有人分同一份空口资源"。
 - **验证**：引擎 4 项蜂窝单测；预置场景「蜂窝网络」8 项单测（在圈内/扇区外/覆盖外/制式不对
   四种结果各自的原因码、CPE 的 FWA 路径、蜂窝终端能 DHCP 出网）；
-  `.verify/coverage.mjs` 端到端在真实界面上核对三台基站的形状/朝向与三条失败链路的标签。
+  `.meta/crequency/toposmith/verify/coverage.mjs` 端到端在真实界面上核对三台基站的形状/朝向与三条失败链路的标签。
 - **状态**：✅ 生效（2026-09-18）。
 
 ## D-59 信号波动画放独立覆盖层，低频、按需、尊重"降低动效"
@@ -1166,7 +1170,7 @@
   warn + 点名 + 明确后果，既给出结论也给出下一步 —— 与 `WIFI_SHARED_MEDIUM` 一贯的取舍一致。
 - **代价**：多一个原因码（`SSID_MISSING`）；手动加无线口多了一份"自动补配置"的隐式行为，
   用 toast 明说以免用户困惑。换来的是"缺配置"这类问题不再需要用户自己找两端猜。
-- **验证**：引擎 4 项单测 + store 2 项单测；端到端 `.verify/missing-standard.mjs` 12 项断言
+- **验证**：引擎 4 项单测 + store 2 项单测；端到端 `.meta/crequency/toposmith/verify/missing-standard.mjs` 12 项断言
   （自动协商 1201 Mbps 且提示填 SSID → 清掉制式后面板显示「未设置」、报文点名 →
   填回制式立刻恢复 → 补齐 SSID 后告警清零）。
 - **状态**：✅ 生效（2026-09-18）。
@@ -1335,8 +1339,270 @@
 - **代价**：新增一套 23 台设备的场景（多 6 项单测 + 13 项端到端断言）；设备名变长。
   换来的是：九种动画的验收从"九次串行切换 + 截图"变成"载入场景一眼看全"，
   而且**用户设置的两层语义**在这一屏上变成可见的对照实验（切成统一动画，九格立刻同形）。
-- **验证**：`.verify/animations.mjs` 新增 13 项断言（真实 UI 路径从预置弹窗载入 →
+- **验证**：`.meta/crequency/toposmith/verify/animations.mjs` 新增 13 项断言（真实 UI 路径从预置弹窗载入 →
   `animationStyles()` 返回九组九种、每组至少一个对端、MIMO 三波束、十一条关联、零断链、
   覆盖层有像素且两帧不同、切统一动画后九格同形且像素数与混合态不同、切回后恢复九种、
   零 console / pageerror）；`presets.test.ts` 6 项单测；README 预置表与需求 FR-88 同步。
 - **状态**：✅ 生效（2026-09-19）。
+
+## D-69 标识改为 Fanout：扁平、单色、圆角砖，字标轮廓化
+
+- **更正（2026-11-30 晚）**：首次落地时把构图理解成"左侧枢纽向右扇出"，用户指出他选的是
+  **中心枢纽向三个方向放射**（候选 C · Fanout 三分叉）。已按此重做几何并重新生成全部派生资产；
+  决策其余部分（圆角砖、双色、字标轮廓化、单一几何来源）不变。
+- **背景**：旧标识是六边形玻璃徽章（深色渐变 + 内侧亮边）+ 三色渐变线 + 系统字体字标。
+  实测在 16 px 标签栏里只剩一团蓝黑；三种颜色里还用了绿色，而绿色在应用内已经是
+  「10G 链路」的速率语义（1G 红 → 10G 绿，D-26），品牌色与数据色互相干扰。
+  字标依赖客户端字体，GitHub 的图片代理与不同系统上会走样。
+- **决策**：
+  1. **只保留一个概念**：「一分三」—— **中心方形枢纽**（交换机 / 分发点）+ 三条向
+     右上 / 左下 / 右下放射的线 + 三个圆端（终端）。中心放射表达"一台设备分发到多处"，
+     与广播域 / 交换机 / 覆盖的行为同构；16 px 下仍可辨认（一个方点 + 三根线 + 三个圆点）。
+  2. **圆角砖**：64 单位见方、圆角 15（约 23%），单实色底，无渐变、无内阴影。
+     应用图标、PWA 图标、favicon 用同一块砖；iOS 主屏图标用全出血变体（圆角交给系统再切）。
+  3. **两色**：强调青 #22d3ee（底，深色主题下的 Smith）+ 墨 #020617（线，浅色主题下的 Topo）；
+     浅色主题的 Smith 改用深青 #0e7490 保证对比度。**不再使用绿色**。
+  4. **字标轮廓化**：`assets/brand/wordmark-paths.json` 存 Inter Bold（OFL-1.1）的路径数据，
+     副标题用 Noto Sans CJK SC（OFL）轮廓化；由 `scripts/brand-lockup.mjs` 渲染两套横版字标。
+     任何客户端都不会因缺字体走样，也不必随包分发字体文件。
+  5. **单一几何来源**：`assets/brand/mark.svg` 是唯一几何；`mark-mono.svg`（单色印刷）、
+     `mark-glyph.svg`（currentColor、无底）只换配色不改坐标；横版字标由脚本内联同一份几何。
+- **为什么不选另外几版**：
+  - **铁砧 / 「工」字形**：隐喻最好（Smith = 匠），但 16 px 读成插头或深色块，不可接受；
+  - **三角 / 菱环**：几何更"网络"，但会丢掉唯一的字母 T 记忆点，且接近通用网络图标；
+  - **带下垂横杠的 T**：保留画布电缆形态，但小尺寸下横杠的下垂会被读成抖动。
+- **代价**：品牌资产与 README 门面全部重做；favicon 换图形，旧书签图标会变；
+  每套横版字标约 25 KB（SVG，gzip 后约 9 KB），只出现在 README 与文档里，不进应用包。
+- **验证**：16 / 24 / 32 / 48 / 64 / 96 / 128 px 与深浅底目视通过（见工作区
+  `.meta/crequency/toposmith/brand-concepts/`）；`pnpm brand` 可重复生成 5 个派生文件、
+  `pnpm brand:lockup` 可重复生成两套字标；SVG 通过 XML 解析与浏览器 bbox 断言。
+- **状态**：✅ 生效（2026-11-30）；**2026-12-23 起标识由 D-73 的与门 Gate 取代**（Fanout 与青色不再使用）。
+
+## D-70 现状文档必须与实现同步，靠脚本而不是靠自觉
+
+- **背景**：决策记录是**追加式账本**（不回头改历史），但 `docs/08-roadmap.md` 的「已知不足」
+  是**现状快照**。M0 之后连续十几轮迭代，这份快照漂了：还写着"画布规模未压测"
+  （FR-56 / FR-57 已有 810 台实测）、"端口不能增删"（FR-38 已实现）、
+  "不支持聚合"（D-50 已引入）。最糟的是它出现在"诚实清单"里 ——
+  读者会据此误判项目状态，或反过来怀疑其余条目。
+- **决策**：
+  1. 两类文档的边界写清楚：**决策记录只追加**，**现状文档必须改**；改功能时同步改快照。
+  2. 新增 `scripts/docs-check.mjs`（零依赖），在 `pnpm check` 里跑，检查三件事：
+     已知过期表述不再出现、`docs/08` 的「已知不足」编号连续不重复、
+     README 徽章的测试数（73 / 294）与 `docs/08` 声明的数字一致。
+  3. 扫描范围**排除 `docs/DECISIONS.md`**：账本条目会引用旧表述来记录"为什么改"，
+     那不是"仍然这样声称"。
+  4. 只校验**结构化事实**（数量、编号、禁用句式），不校验文案风格 ——
+     否则每次润色都要改脚本，最后没人愿意维护它。
+- **代价**：新增一个检查脚本与一条 npm script；改测试数量时要同时改两处文档（这正是目的）。
+  换来的是"文档漂移"在 `pnpm check` 阶段就暴露，而不是等读者发现。
+- **验证**：修复前三条旧表述各报一次、修复后通过；三条规则都做过负向自测
+  （在临时目录制造失败，确认能以非零退出码点名 文件:行）。
+- **状态**：✅ 生效（2026-11-30）。
+
+## D-71 拖动期间不写 store：画布维护预览坐标，松手才落位
+
+- **背景**：810 台设备场景里拖一台设备，p50 帧时间 33 ms、p90 83 ms（约 30 FPS），
+  而引擎推演只要 7 ms。归因数据显示：每帧写一次 store 会让所有订阅 world 的面板
+  （节点树 / 检查器 / 诊断）整棵重渲染，占掉一半以上帧时间；此外指针位置、吸附引导线、
+  悬浮命中各走一次 setState，每次都是一次 React 重渲染。
+- **决策**：
+  1. **拖动期间不写 store**：pointermove 只更新 Canvas 内部的 drag.moves 与 dragPreview ref，
+     用 lib/drag-preview.ts 的 previewWorld()（只克隆被移动的设备对象，链路 / 地址等派生数据
+     原样复用）得到这一帧要画的 World；pointerup 才调用一次 moveDevices(...) + commitHistory()。
+  2. **拖动中不 setState**：cursor、吸附引导线改走 ref；拖动中跳过 hover 命中探测
+     （hoverPort / hoverRackId / hoverDeviceId / hoverResizeId / hoverCoverage 每个都是整棵重渲染）。
+  3. **合并重绘**：指针事件与摆动物理各自请求重绘时，一个 rAF 只画一次
+     （实测不合并时帧间隔从 16.7 直接翻到 33.3）。
+  4. **摆动几何去掉贝塞尔采样**：新增 lib/link-endpoints.ts 直接算两端接入点，
+     替代 linkAnchorMidpoint + linkSpan（每条线各采样 19 点，807 条 × 2 次/帧 ≈ 2.3 ms）。
+     数值与 linkPath 的端点一致，由 link-path 单测对齐。
+  5. **语义不复制**：previewWorld 只做坐标覆盖，**故意不含** store 的两条副作用
+     （机柜带柜内设备、拖出机柜自动下架），松手时仍由 moveDevices 执行 ——
+     否则拖动过程会变成另一套语义，撤销粒度也会变。
+- **为什么不采用脏矩形增量重绘**：逐像素验证过增量 = 全量，单帧 27 ms → 7 ms，
+  但真实拖动反而更慢（成对测量 p50 33.3 vs 16.8）—— 每次 clip + clearRect 的提交开销
+  超过省下的光栅化。已整体回退，结论记在这里，避免以后重复尝试。
+  measureText 缓存同样实测无收益（8.28 vs 7.82 ms），也已回退。
+- **代价**：拖动期间检查器 / 节点树显示的是旧坐标（松手即更新）；
+  任何拖动中需要实时 store 坐标的新功能必须改读 dragPreviewSnapshot() 或等松手。
+  这条写进 CONTRIBUTING 与 Canvas 顶部注释。
+- **验证**：真实指针测量 810 台场景 p50 33.3 → 16.8 ms、p90 83.3 → 33.4 ms、
+  平均 FPS 24.4 → 38.3，拖动 3 秒内能送进主线程的指针事件 7.6 → 13 次/秒；
+  拖动期间 store 提交 0 次。行为回归 13 项全 PASS（落位、单条历史、Ctrl+Z、吸附引导线、
+  连线跟手、松手后摆动唤醒、单击不动、机柜带柜 / 下架 / 上架、多选拖动）。
+  数据与脚本见工作区 .meta/crequency/toposmith/perf/（AFTER-2026-11-30.md、
+  measure-drag-pointer.cjs、regress-drag.cjs）。
+- **状态**：✅ 生效（2026-11-30）。
+
+## D-72 把「确定性」做成对比与判分：diff / impact / exam 都是纯函数
+
+- **背景**：M0 的核心资产是"同一输入永远同一条证据链"。但用户侧只有单次查询：
+  改完拓扑要靠人眼比对，教学场景要靠人看证据链判断"改对没有"。
+- **决策**：新增三个引擎纯函数，把确定性变成可操作的能力：
+  1. `diffScenarios(before, after)`：设备 / 线缆逐字段差异；**位置单列**，
+     因为挪设备不改变任何推演结论，不该与"改了 VLAN"混在一条里；
+  2. `compareReachability(beforeWorld, afterWorld, srcIds, dstIds)`：同批源-目标的前后可达性，
+     分类 broken / restored / still-ok / still-fail，并单列"结论没变但原因码变了"；
+     只比两边都存在的设备（被删设备没有"前后同一对"可比）；
+  3. `runExam(world, assertions)`：五种断言（可达 / 不通+原因码 / 瓶颈速率 / DNS / 环路数），
+     逐条 expected-vs-actual + 证据链。
+- **边界**：三者都不碰 store / DOM / 时钟；排序一律按 id 码点序；上限 2500 对（与矩阵一致）。
+  UI 只做呈现与导出（CSV 纯函数独立），不在组件里写推演逻辑。
+- **为什么不做模糊评分**：判分若引入"相似度"就失去可复现性 —— 而可复现正是这个产品存在的理由。
+  题库断言只引用**原因码**，文案改动不会让判分漂。
+- **代价**：题库要跟着场景一起维护（用"题库自检"测试兜住）；对比需要用户自己准备参照 JSON
+  （工具不猜"上一次"）。
+- **验证**：diff 12 项 + exam 9 项 + 题库自检 4 项 + CSV 4 项单测；
+  端到端场景对比 16 对中断 2（7.6 ms）、教学判分 3/3（1.8 ms），零 console error。
+- **状态**：✅ 生效（2026-11-30）。
+
+## D-73 Skin 系统：六种设计语言 × 浅 / 深，外观与语义分离
+
+- **背景**：用户看过六种设计语言（A1 测绘图 / C1 工位 / B2 机架面牌 / B4 蓝图工作台 / A2 瑞士网格 / B1 示波器台）的 12 张浅/深预览后表示都喜欢，要求做成可即时切换的 Skin 系统。此前设计阶段已确定：Logo = 与门 Gate；画布几何/物理/命中/交互不可动（D-44/D-71、CANVAS-CONTRACT）。
+- **决策**：
+  1. **12 套预设 = 6 风格 × 浅 / 深**；默认 **A1 测绘图 + 跟随系统**（系统浅色 → A1 纸面，系统深色 → A1 蓝晒）。旧深色 slate 外观不保留为「经典」；设置里明确「恢复默认外观（A1 · 跟随系统）」。
+  2. **Skin 只改外观**：颜色、材质、字体栈、圆角、阴影、模糊、网格、画布调色与标签/线型外观。**不改**布局与信息架构（右栏标签页、命令面板、栏宽、矩阵附页另行决定），**不改**画布几何 / 物理 / 命中 / LOD / 交互语义，不做按皮肤分叉 JSX。
+  3. **语义色固定**：速率色保持 FR-34 的固定色相锚点（只按明暗调 L/S）；设备类型色、成功 / 警告 / 失败 / 证据路径 / 流向保持语义稳定。M1 不做「每皮肤一套速率色」；若将来要 1:1 复刻 mockup 的速率配色，需另改 FR-34 并同步图例与教学。
+  4. **CSS 变量兼容层**：`index.css` 用 `@theme inline` 把 43 个实际使用的色阶、`--radius-*`、`--shadow-*`、`--blur-*`、`--font-*` 映射到 `--skin-*`；12 套值全部在 `skins.css`（CSS，不进 JS），生成器 `scripts/build-skins.mjs` + 数据 `scripts/skins-data.mjs` 为事实来源。
+  5. **切换机制**：`appearance: { skin, mode: 'auto'|'light'|'dark' }` 存入既有 `toposmith.ui.settings.v1`，逐字段规范化；`setAppearance` **先**改 DOM（`data-skin` / `data-mode` / `color-scheme` / `theme-color`）**再**写 store；`index.html` 首帧前内联脚本读取设置与系统明暗（无闪烁）；系统明暗变化走一次 `setAppearance({})` 触发订阅者。`App` 不订阅外观；只有 Canvas / 图例 / 检查器 / `ChannelChart` 等服务订阅并重绘。
+  6. **Canvas / SVG / 原生表面**：`render/palette.ts` 读取 `--skin-canvas-*` / `--skin-device-*`（值必须是具体颜色），按 `skin|mode` 缓存；`draw.ts` 的 98 个颜色字面量、`signal-styles.ts`、`ChannelChart`、`Inspector`、`SpeedLegend`、滚动条、body、theme-color 同步迁移；Canvas 字体与 DOM 共用 `--skin-font-*`。
+  7. **品牌**：Logo = 与门 Gate（纸 / 墨 / 朱红），是品牌常量，不随皮肤换色；favicon / OG 不随皮肤。本轮已把资产从 D-69 的 Fanout 换成 Gate（`assets/brand/*`、`favicon*`、`icon-*`、`og-image.png`、README 字标），D-69 的 Fanout/青色标记自此被取代。
+  8. **构建**：12 套 token 全在 CSS；设置/关于/预置/快捷键弹窗改为 `React.lazy` 按需加载，把首屏单包压回 600 kB 内。
+  9. **布局/IA 与皮肤解绑**：本次不改右栏标签页/命令面板/栏宽；只把外观命令接入命令面板（其余 21 条仍为占位）。
+- **实现**：
+  - 新增 `apps/web/src/skins/{registry.ts,skins.css,README.md}`、`apps/web/src/lib/appearance.ts`、`apps/web/src/render/palette.ts`、`apps/web/src/components/AppearanceSettings.tsx`、`scripts/skins-data.mjs`、`scripts/build-skins.mjs`；
+  - 修改 `index.css`（`@theme inline` + 滚动条/body token）、`index.html`（首帧前初始化 + theme-color）、`lib/settings.ts`、`state/store.ts`、`main.tsx`（启动同步 + 系统媒体监听 + DEV appearance 探针）、`render/*`、`lib/speed-color.ts`、`components/{SettingsDialog,CommandPalette,ChannelChart,SpeedLegend,Inspector,Toolbar}.tsx`、`lib/command-menu.ts`、`scripts/screenshot.mjs`（`--skin --mode`）；
+  - 修掉两处既有隐患：`normalizeSettings` 缺 `wirelessAnimation` 时整份返回默认、`setWirelessAnimation` 重建 settings 会丢字段；
+  - 生成器对 `slate-500/600`、画布 muted/address/port label 做 4.5:1 保底（只往 `inkStrong` 方向微调）。
+- **验证**（2026-12-23）：
+  - `pnpm check` 绿：引擎 102 + 前端 **348**；README 徽章与 `docs/08` 已同步（`pnpm docs:check` 通过）；
+  - 生产构建 12 套截图均正确应用（`html.dataset` / `theme-color` / localStorage 同步）；交互实测：设置皮肤、模式切换、刷新保留、命令面板切皮肤、跟随系统（暗/亮）、恢复默认，零 console/pageerror；
+  - 几何探针（office 场景 × 12 套）：端口中心 / 卡片矩形 / 线缆 0.5 点 / 标签中心 / 标签投影 / 翻转按钮 / 机柜翻转 / 覆盖几何 / 内容边界 **差异全为 0**；切换前后 World 引用与 history 不变；
+  - 810 台 / 809 链路场景切换耗时实测 65–104 ms（目标 ≤ 120 ms）；
+  - 构建：单包 JS 565.32 kB（gzip 176.71 kB），初始另加载 jsx-runtime 20.40 kB（7.47 kB gzip）；CSS 98.74 kB（gzip 16.39 kB）；`chunkSizeWarningLimit` 600 kB 未触发；
+  - 品牌：`mark.svg` / 两套横版字标 / 社交卡 / favicon-16/32 / apple-touch / icon-192/512 / og-image 均由 Gate 源重新生成；16px 简化版与全出血 apple-touch 逐像素对齐 Gate 定稿；`og-image` 1200×630 纸/墨/朱红。
+- **代价 / 待办**：
+  - M1 是 token 层 + Canvas 调色层：布局/IA 不变，各皮肤的区域材质（B2 黑右栏、C1 亮壳暗画布、B1 CRT 绿屏、A2 块面、B4 图纸网格）与签名装饰尚未做，观感约 70–85% 接近 mockup；
+  - A2/B1/B4 尚无和 A1/C1/B2 同等深度的画布保真稿；M2 补；
+  - 当前默认皮肤会改变老用户的界面外观（决定：不保留旧深色皮肤；恢复默认也会回到 A1）；
+  - `theme-color` 运行时更新；PWA `manifest.theme_color/background_color` 改为静态纸色 `#F4EFE2`（不随皮肤变）；
+  - 皮肤卡片缩略图是 registry 里的 SVG 迷你示意（不是截图），不增加打包图片体积。
+- **状态**：✅ M1 生效（2026-12-23），Gate 品牌资产已随本轮替换；M2/M3 于 2026-12-24 完成，见 D-74。
+
+## D-74 Skin M2/M3：区域材质、A2/B1/B4 画布保真与签名装饰
+
+- **背景**：M1（D-73）让 12 套皮肤可切换，但离六套 mockup 的完整观感还差：B2 浅色右栏还是浅色、A2/B4 缺少标志性的标题条、各皮肤缺少签名装饰，A2/B1/B4 也还没有 M2 的画布保真补记。用户明确「继续」推进 M2/M3。
+- **决策**：
+  1. **区域材质用区域级 CSS 变量覆盖，不改组件结构**：
+     - B2 机架面牌：`[data-sidebar="right"]` 上用一套更暗的 slate（#121416→#F8F5EF）与深色语义色；浅、深两种模式右栏都保持黑色 TEST PANEL；左栏 / 画布 / 弹窗不变。
+     - A2 瑞士网格：`[role="tablist"]` 用 A2 深色 ramp + 黄色 sky 替换 → 黑底页签条 + 黄色选中项（两种模式都如此）；
+     - B4 蓝图：`[role="tablist"]` 与 `[data-card-header]` 用 B4 深色 ramp → 蓝墨实底条 + 米白字；
+     - Canvas 覆盖填充在浅色画布减淡到未选 0.025 / 选中 0.07（描边 0.55），避免纸面/白底被大片蓝灰洗掉；几何/覆盖判定不变。
+  2. **语义 token 收尾**：保留 43 色阶 + `@theme inline` 兼容层；区域材质以区域级变量覆盖实现；不做全量 className 语义迁移（收益低、风险高）。
+  3. **签名装饰**：新增 `components/SkinOrnaments.tsx` 宿主（绝对定位、`pointer-events-none`、`z-10`、`aria-hidden`，挂在 `App` 的 `<main>` 画布上方）+ `components/skin-ornaments/*` 六个组件；**按皮肤 `React.lazy` 按需加载**（首屏只拉当前皮肤）。
+     - A1：双线墨框 7/11px + 四角朱红裁切标记 + 上/左刻度尺（每 100px 数字）+ 左下动态图签（真实场景名、图号、缩放、引擎；`<1280px` 隐藏；流控条上方 10px）。
+     - C1：18px 上/左发丝标尺（真实 viewport 世界坐标、主刻度自适应 1/2/5×10ⁿ、拖动/缩放实时更新）+ 左下坐标 HUD（视口中心 x/y、缩放、吸附、网格 8）。
+     - B2：左上工单条（深色面牌 + 橙条 + `WORK ORDER` / 真实场景名 / 已上架台数 / 白贴纸 `NO. 0417`；连线模式隐藏；`<1280px` 隐藏）。
+     - B4：A–H / 1–6 坐标图框 + 左下校核单（真实场景、设备/链路数、确定性引擎、诊断判定）+ `-2°` 绿色校核章（从左上移到左下，避开默认场景左上角的「云 / 互联网」卡）。
+     - A2：`FIG. 01` 反白标签（真实场景名 + 缩放；`xl` 显示、连线模式隐藏）+ 左下 200/220px 巨型 `01`（13% 不透明度水印）。
+     - B1：顶部居中 `CH 01 · LINK` 读数窗（真实 NODES/LINKS/ZOOM + 装饰波形；`<1152px` 隐藏、连线模式让位；从左上移到居中，避开默认场景左上角卡片）+ 5% emerald 扫描线 + 四角螺丝。
+     - 所有装饰避让右上速率图例、右下帮助按钮、左下流控条；测试用 `elementFromPoint` 确认不拦截命中。
+  4. **A2 / B1 / B4 画布保真**：不另造 mockup 几何；直接复用现役 Canvas（C1–C15 契约不变）与皮肤 token；通过 12 套几何探针（端口 / 卡片 / 线缆 / 标签中心 / 标签投影 / 翻转按钮 / 机柜翻转 / 覆盖 / 内容边界）差异为 0 证明；补记在 `.meta/.../canvas/M2-A2-B1-B4.md`。第一轮 mockup 中与契约冲突的画布规则（A2 正交走线、改 LOD、改速率色等）仍不采用。
+  5. **装饰的诚实性**：B1 的波形是装饰，不表示推演数据；B2 `NO. 0417` 是固定装饰号；B4 校核章的绿色是常驻装饰、判定行才显示真实诊断结果；拓扑改动后诊断结果可能过期（与现有诊断卡一致）。
+- **验证**（2026-12-24）：
+  - `pnpm check` 绿：引擎 102 + 前端 348；`docs:check` 通过；
+  - `pnpm build`：单包 JS **578.33 kB**（gzip 181.11 kB）+ 初始 jsx-runtime 8.77 kB（3.33 kB）+ 当前皮肤装饰（A1 4.62 kB）≈ 592 kB 初始；CSS **116.52 kB**（gzip 19.17 kB）；单包 < 600 kB；
+  - 12 套生产截图（含区域材质与装饰）均无 console/pageerror；B2 浅色右栏深色、A2 页签黑底黄选、B4 蓝墨条已目检；
+  - 12 套几何探针差异全为 0；World 引用与 history 不变；
+  - 810 台 / 809 链路切换 24 次实测：中位 **71.0 ms**、p95 **94.4 ms**、最大 **100.1 ms**（一次系统繁忙的旧测量出现 126 ms 离群值；空载复测全部 ≤ 100.1 ms）；
+  - 交互（设置切皮肤/模式、刷新、命令面板、跟随系统、恢复默认）与无闪烁沿用 M1 证据；`SkinOrnaments` 懒加载后 A1 装饰约 4.6 kB，不影响首屏门禁。
+- **代价 / 后续**：
+  - 全量语义 className 迁移在 M4 完成（D-75）；
+  - 签名装饰叠加在画布之上（pointer-events-none），少数场景下会覆盖画布边缘的卡片（已在默认场景通过移动/断点避免主要遮挡）；
+  - A2 正交走线、每皮肤速率色、C1 的命令面板/标签页等第一轮 mockup 内容仍不做（契约 / 布局另议）；
+  - 装饰的断点（xl / min-[1152px] / lg）是对当前 1024–1600 视口的折中，侧栏宽度变化后可再调。
+- **状态**：✅ 生效（2026-12-24）；提交到 PR #2（Issue #3）。
+
+## D-75 M4：语义 className 层、右栏标签页、命令面板全接入、默认右栏 560
+
+- **背景**：M3（D-74）之后用户要求「把未做项继续做完」——全量语义 className 迁移、布局 / IA（右栏标签页、命令面板重做、栏宽 380→560）；建议已整理为 PR #2 的 Code Review `6485409690`（2026-12-24）。
+- **决策**：
+  1. **语义层**：`@theme inline` 新增语义色族并全部映射到既有 `--skin-*`：`surface-*`（面）、`ink-*`（文字）、`line-*`（描边 / 分割 / 环）来自 slate；`primary-*` = sky、`success-*` = emerald、`warning-*` = amber、`danger-*` = rose、`on-emphasis` = white。组件 `.ts/.tsx` 的 998 处色阶类（34 个文件）全量迁移为语义类；旧 `slate/sky/…` 映射仅保留在 `index.css` 兼容层与 `skins.css` 令牌层。区域级覆盖仍改 `--skin-*`，语义类会随区域变化。`scripts/check-semantic.mjs` 接入 `pnpm check`，旧色阶类重现即失败。未迁移 Canvas / 内联 `var(--skin-*)`（那不是 className，属于渲染 token，继续由 `render/palette.ts` 读取）。
+  2. **右栏标签页**：`SidebarTabs` 泛化为 `side: 'left' | 'right'`，左右两侧都用页签；右栏页签 = 检查器 / 连通性诊断 / 场景对比 / 教学判分（批量可达性矩阵仍在诊断页内，DNS 缓存操作从卡片标题栏移到诊断页顶部）。`UiLayout` 新增 `activeRight`（默认 `inspector`），旧存档缺字段时迁移；`setActiveTab` 双侧，`moveCard` 保持两侧 active 合法，活动页搬走时落到默认 / 第一页。跨侧拖拽落点改为横向（`horizontalInsertionIndex`），`SidebarStack` 的纵向落点兼容保留。
+  3. **右栏默认宽度 380 → 560**：`DEFAULT_RIGHT_W = 560`，上限仍 560；用户已拖过的宽度继续生效，窄窗口仍由 `clampSidebarWidth` + 画布下限 360 收敛（1024 宽时右栏夹到 424、左栏按既有算法缩到 180）。原堆叠面板的折叠 / 高度权重 / 标题栏折叠开关退出 UI；`SidebarStack`、`weights` / `collapsed` 数据保留兼容（当前无控件）。
+  4. **命令面板全接入**：`lib/command-menu.ts` 35 条命令（外观 / 视图 / 场景 / 编辑 / 诊断 / 布局）全部 `wired: true` 且带类型化 `action`；视图（适应 / 放大 / 缩小 / 复位 / 吸附）、场景（预置弹窗 / 新建空场景 / 导入 / 导出）、编辑（撤销 / 重做 / 全选 / 删除）、诊断（四类 / 清空 DNS 缓存）、布局（重置 + 六个面板页签切换）都调用真实 store 或浏览器 I/O。移除「折叠 / 展开全部卡片」两条不再适用的占位；`scenario-io.ts` 与工具栏共用下载与文件选择；`presetOpen` 移入 store 供工具栏与命令面板共用；面板不再显示「未接入」徽标 / 底部占位说明，改为命令总数。
+  5. **文档同步**：FR-60 / FR-69 / FR-70 / FR-71 / FR-92 / 新增 FR-93（语义层）；FR-02 更新空格平移；D-52 / D-53 / D-74 状态注明 M4 修订。
+- **验证**（2026-12-24）：
+  - `pnpm check`：引擎 102 + 前端 **355**（新增命令面板全接入测试 + panels/store 的 activeRight 测试）；`semantic:check` 通过（旧色阶类 0 处 / 语义映射 63 项）；`docs:check` 通过；
+  - IA 端到端 `verify-ia.mjs` **65/65**（1600×1000 / 1024×1000）：右栏 4 页签、BatchMatrix 仅在诊断页、DNS 缓存 1→0、activeRight 持久化、旧存档迁移、旧宽度保留、左右互拖、同侧重排、键盘切页 / 换栏 / 换位、A2/B4 页签调色、B2 深色面板、0 console error；
+  - 命令面板端到端逐条执行：35 条命令、无「未接入」、导出下载、预置弹窗、导入、诊断、删除 / 撤销 / 重做等均通过；
+  - 12 套生产截图（1600×1000）全部正常，0 console error；装饰在右栏变宽后重调 B1（<1500px 隐藏读数窗）/ B2（<1400px 隐藏面牌）断点；
+  - 几何探针（office × 12 套）差异全 0；World 引用 / history 不变；
+  - 810 台 / 809 链路切换 24 次：中位 **64.2 ms**、p95 **68.7 ms**、最大 **84.2 ms**；
+  - 构建：单包 JS **576.89 kB**（gzip 180.77 kB）+ jsx-runtime 8.77 kB（3.33 kB）+ A1 装饰 4.61 kB（1.30 kB）≈ **590 kB 初始**；CSS **118.67 kB**（gzip 19.47 kB）；单包 600 kB 预算未触发。
+- **代价 / 后续**：右栏不再同时显示检查器与诊断（FR-60 由页签取代；要看另一页需切页签）；堆叠面板相关数据成为兼容字段；旧色阶映射仍保留在 `index.css`（组件不再使用，检查脚本看住）；A2 正交走线 / 每皮肤速率色等仍按 `CANVAS-CONTRACT` 不采用。
+- **M5 修订（D-77）**：矩阵拆为独立页签、命令 35 → 36 条并重做视觉；以下 4 页签 / 35 条为 M4 当时记录。
+- **状态**：✅ 生效（2026-12-24）；提交到 PR #2（Issue #4）。
+
+## D-76 画布：空格 + 左键在任意位置（含 DOM 浮层）平移
+
+- **背景**：用户要求「按下空格时可以直接任意画布位置点击拖拽移动画布」。D-21 已定义 Space+左键平移，但起点落在画布 DOM 浮层（右上速率图例、右下帮助按钮、左下流控条等）时，pointerdown 被浮层吃掉，平移不启动；且没有统一的抓取光标，窗口失焦时 Space 状态可能残留。
+- **决策**：
+  1. Canvas 根容器增加 **capture 阶段 `pointerdown`** 处理器：当按住 Space（`spaceHeldRef` 与 state 双写，避免与 pointerdown 同帧读到旧值）或按中键时，在画布区域任意目标上开始 pan；`preventDefault` + `stopPropagation` 阻止被覆盖按钮触发 click，再把 pointer capture 移到主 canvas，后续 move / up 复用现有 pan 分支。
+  2. 右键上下文菜单、普通左键选择 / 拖动 / 框选、滚轮缩放、输入框内 Space 打字全部不变；Space 仍由 Canvas 全局 keydown 处理，在输入框 / 文本域 / 下拉框里不劫持。
+  3. `window.blur` 与 `document.visibilitychange` 时主动复位 Space 状态，避免切窗口后手型模式粘住；根容器输出 `data-space-held`，全局基线规则把画布内所有元素（含浮层 / 按钮）的 cursor 临时改为 `grab`，松开即恢复。
+  4. ShortcutDialog、FR-02、D-21 状态同步说明「画布任意位置（含图例 / 按钮）均可起手」。
+- **验证**：Playwright（dev 31006）从空白、设备卡、速率图例、帮助按钮、流控条起手 Space+左键拖动，viewport 均按位移改变、设备未移动、帮助按钮未弹窗；中键从图例起手可平移；窗口 blur 后 `data-space-held` 消失；0 console/pageerror。
+- **代价**：按住 Space 时点击画布内浮层按钮会进入平移而不是触发按钮（手型模式优先，松开 Space 即可正常点击）；全局基线新增一条 `[data-space-held]` 光标规则（与滚动条同属无法用 className 表达的交互基线）。
+- **状态**：✅ 生效（2026-12-24）；提交到 PR #2（Issue #5）。
+
+## D-77 M5：画布母题、C1 工位控件、B 系细节、命令面板视觉与矩阵页签
+
+- **背景**：用户确认继续补齐上一条回复列出的视觉未做项；建议整理为 PR #2 Code Review `6486198795`（2026-12-24），Issue #6。
+- **决策**：
+  1. **画布母题数据化**：`render/palette.ts` 新增 `CanvasMotifs`（`coverageTexture: flat|hatch|dots`、`gridStyle: lines|dots`、`cardTitleStyle: default|inverse`、`speedLabelStyle: pill|block` + 反白卡头配色）与 `SKIN_MOTIFS`；`draw.ts` 只按字段分支，无 `if (skin)`，并预留未来 `--skin-canvas-*` 同名 token 覆盖。A1 用 45° hatch 覆盖（tint，选中更明显）；A2 用 24 世界单位黑底反白卡片标题条 + warning 点阵覆盖 + 0 圆角墨框纸底块面速率标签；C1 用 40 世界单位点阵网格。覆盖绘制裁剪到同一圆 / 扇形并限制在形状包围盒 ∩ 视口；卡片标题 / 标签 / 网格只改画法，不改几何、命中、标签位置、LOD 判据与物理。
+  2. **C1 工位控件独立成层**：`C1Workbench` 作为 `SkinOrnaments` 的**兄弟层**（不在 `aria-hidden` 装饰宿主内，仅 C1 懒加载、C1 按钮可聚焦可读屏）；包含 LOD 乐器条（0.18 / 0.45 与绘制层一致）、工具轨（选择 / 连线 / 适应视图 / 吸附，真实 store 动作、`aria-pressed`）、小地图（设备骨架 + 视口框，点击 / 拖拽居中，810 台 canvas 批量重绘，按 world 记忆化）。工具轨 / LOD 条贴画布左缘（允许覆盖 left ruler 刻度带，换取不挡默认左上设备卡）；与图例 / 状态 / 帮助 / 流控 / HUD 零重叠；画布宽 < 448px 整组隐藏。`C1Ornament` 导出 `C1LodChip`，其余装饰宿主继续纯装饰。
+  3. **空格手型模式穿透控件层**：`index.css` 用 `:root:has([data-space-held='true']) [data-skin-workbench] { pointer-events:none !important }`，从工具轨 / 小地图上起手也能平移；这是全局基线规则（原有无 `className` 能力）。
+  4. **B 系细节**：B1 加 `TS-2000` 铭牌 / PWR 灯 / 刻度 / `CH1/CH2/MATH` 键 / `POS`、`SCALE` 旋钮；B2 加 `RACK FACE · U12` 白胶带与 `U09–U12` 位号；B4 加四边 12px 蓝墨水洗、标尺细分刻度、`DWG … REV B` 注记。全部保持既有避让 / 隐藏断点、`pointer-events-none`、`elementFromPoint` 命中 `CANVAS`。
+  5. **命令面板视觉 + 矩阵页签**：命令面板加宽至 `max-w-2xl`、分组图标 / 每行图标 / 高亮实色 + accent rail / Esc 与快捷键键帽 / 底部命令数；批量可达性从诊断页拆成独立 `matrix` 卡片（右栏 5 页签 / 全站 7 卡片），诊断页移除重复矩阵并保留 DNS 缓存操作；旧存档把缺的 `matrix` 追加到右栏末尾，保留用户顺序 / `activeRight` / 宽度；命令菜单自动新增 `layout.tab.matrix`（共 36 条 / 7 面板命令）。`command-menu` 增加分组 / 命令图标派生（复用 lucide，无新依赖）。
+- **验证**（2026-12-24）：
+  - `pnpm check`：引擎 102 + 前端 **367**（新增 motifs 6 + 命令菜单 / panels / store 断言）；`semantic:check`（旧类 0 / 63 映射）、`docs:check` 通过；
+  - 12 套 office 几何探针差异全 0；world / history 不变；810 台切换 24 次：中位 **62.0 ms**、p95 **74.3 ms**、最大 **82.2 ms**；
+  - Canvas 母题：A1 hatch、A2 反白卡头 / 点阵 / 块面标签、C1 点阵网格截图（浅深）与 B2/B1 对照；`render/__tests__/motifs.test.ts` 6 项；
+  - C1：`verify-c1.mjs` **28/28**（ARIA / 四个工具 / LOD 边界 / 地图定位 / 避让 / 仅 C1 / 0 error）；810 台 C1 切换 / 平移 p95 ≤ 120 ms；空格从工具轨 / 小地图起手可平移；
+  - B 系：`verify-bdetails.mjs` 1600 / 1280 × light/dark × B1/B2/B4 与图例 / 帮助 / 流控 / 卡片零重叠、`elementFromPoint` = `CANVAS`、0 console error；
+  - 命令面板 / 矩阵：`verify-palette-matrix.mjs` **50/50**（1600 / 1440；5 页签 / 矩阵只在矩阵页 / 36 条命令 / 6 分组图标 / 键盘 / 导入导出 / 旧存档迁移 / 拖拽 / 0 error）；`palette-test.mjs` 36 条全通过；
+  - 构建：单包 JS **586.04 kB**（gzip 183.50 kB）+ jsx-runtime 8.77 kB + A1 装饰 4.61 kB ≈ **599 kB 初始**（离 600 kB 预算很近）；CSS **125.15 kB**（gzip 20.23 kB）；
+  - 12 套生产截图重新拍摄；README 主图更新。
+- **代价 / 后续**：
+  - 工具轨 / LOD 条覆盖 left ruler 刻度带（有意取舍：不让默认设备卡被遮）；C1 画布 < 448px 时隐藏整组控件；
+  - 矩阵独立页签后右栏 5 页签一次只显示一页；旧 `verify-ia.mjs` 的 4 页签断言由 `palette-matrix/verify-palette-matrix.mjs` 取代；
+  - A2 mockup 的「最近」左栏页 / 分组编号 / `S-01` 编号等元数据细节、验收自动化（IDC 低缩放截图矩阵 / 矩阵单元对比度门禁 / CI 视觉回归）仍未做；
+  - A2 正交走线、每皮肤速率色等仍按 `CANVAS-CONTRACT` 不采用。
+- **M6 修订（D-78）**：「最近」页 / 分组编号 / A2 `S-01` 编号与验收自动化在 M6 完成；命令 36 → 37、卡片 7 → 8、左页签 2 → 3。
+- **状态**：✅ 生效（2026-12-24）；提交到 PR #2（Issue #6）。
+
+## D-78 M6：A2 元数据细节（最近 / 分组编号 / S-01）与验收自动化
+
+- **背景**：用户确认继续做上一条回复列出的剩余项；建议整理为 PR #2 Code Review `6486795821`（2026-12-24），Issue #7。
+- **决策**：
+  1. **「最近」页**：左栏新增第 3 页 `recent`（设备目录 / 节点树 / 最近），全站 8 卡片 / 37 命令；`UiLayout.recentDevices`（默认 []、上限 12）随布局落盘。`applySelection`（点选 / 多选 / 端口选择）统一把设备提到最前；`clearSelection` 与只选线缆不记录；只写 `uiLayout`，不进撤销栈。`mutate`、`undo` / `redo`、`loadScenario` / `loadPreset` / `clearScenario` / `importJson` 按新世界剔除悬空 id；启动读盘也剔一遍；`resetLayout` 保留最近记录；`clearRecentDevices` 只清记录。旧存档缺 `recent` 时补到左栏末尾（保留顺序 / `activeLeft` / 宽度）。Recent 页点击行调用 `focusDevice`（选中 + 居中 + 提前）；空态 / 清空 / 可访问名称齐备。
+  2. **分组编号**：设备目录分组标题前缀 `01`–`07`（`TEMPLATE_GROUPS` 顺序，10px mono `text-ink-500`）；全皮肤共享，240 / 180px 不溢出。
+  3. **A2 `S-01`**：`CanvasMotifs.cardCode: 'none' | 's-index'`（仅 A2），drawScene 按 `world.ordered` 建一次 id→1-based 序号映射（O(n)）并经 DrawParams 传卡片；`drawDeviceCard` 在反白标题条右侧右对齐画 `S-01`，名称 truncate 让出宽度；不改卡片尺寸 / 端口 / 命中 / 选区；≥100 自然扩位。
+  4. **对比度门禁**：`scripts/check-contrast.mjs` 零依赖，读生成的 `skins.css`，解析 12 变体与 B2 右栏 / A2 / B4 页签区域 token，按 alpha 逐层合成有效底色；44 组门禁对 × 12 变体 = 528 次比较（正文 4.5:1 / 图形 3:1），覆盖正文 / 面板 / 状态 / 图表 / 区域 / 矩阵成功与失败格 / 选中环。矩阵格旧配色（success-500/75 on success-950、danger-500/80 on danger-50）实测最低约 3.99 / 3.77，未达标；改为成功格 `bg-success-900 text-success-200`、失败格 `bg-danger-800 text-danger-50`（hover 反色），布局 / 选中环 / 语义不变；最弱 4.88:1 / 6.88:1。
+  5. **验收自动化**：新增 `scripts/skin-qa.mjs`（Playwright 1.62.1 开发依赖）：12 皮肤 × office / IDC 810 低缩放 = 24 张 1600×1000 截图（`--out` 默认 `artifacts/skin-qa`，已 gitignore）；跨变体校验 dataset / theme-color / `--skin-surface-canvas` / world 引用、关键几何与命中、左栏 3 页签 / 右栏 5 页签 / 矩阵 / 命令面板 ≥36（实测 37）、真实鼠标设备与端口命中、0 console error。CI 新增 `skin-qa` job（needs verify；安装 Chromium + Noto CJK、build、:4173 dev 等待、运行、上传 `skin-qa-screenshots` artifact）；Verify 补 `semantic:check` 与 `contrast:check` 步骤。
+- **验证**（2026-12-24）：
+  - `pnpm check`：引擎 102 + 前端 **387**（panels 29 / command-menu 16 / store 64 / motifs + card-code 等）；`semantic:check`、`contrast:check`（528 组全过）、`docs:check` 通过；
+  - 最近页 / 分组编号 / 37 命令：`verify-recent.mjs` **62/62**（1600×1000，含刷新持久化、删除 / 预置 / 导入剔除、清空、跨栏拖拽、240/180px 编号）；
+  - A2 `S-01`：12 套几何探针差异全 0；810 台 A2 light↔dark 6 次切换中位 69.8 ms / p95 85.9 ms；长名称截断测试；
+  - 对比度：矩阵成功格最弱 **4.88:1**、失败格 **6.88:1**、选中环 5.57:1；12 类 / 43 次 advisory 打印不阻塞；
+  - 浏览器：`scripts/skin-qa.mjs` 对 31006 通过（约 11.8s，24/24 PNG 约 8 MiB）；office 15 设备 / IDC 810 设备跨 12 套几何一致；真实鼠标命中 PASS；命令面板 37 条；
+  - CI：`skin-qa` job 已加入工作流并在 PR 提交后验证；`pnpm build` 单包 **591.25 kB**（gzip 184.81 kB）+ jsx-runtime 8.77 kB + A1 装饰 4.61 kB ≈ **605 kB 初始**；CSS **125.27 kB**（gzip 20.25 kB）；
+  - 12 套截图、README 主图重拍。
+- **代价 / 后续**：
+  - 初始总量约 605 kB（单包 591 < 600）—— 首次略超 600 初始总和；再增长需切分（预置场景 / 矩阵页等）；
+  - 像素级截图 diff 基线未引入（当前为真实浏览器截图 artifact + 几何 / 命中 / 主题 / UI 门禁）；
+  - 对比度 advisory 12 类（主按钮 / 命令面板选中行 on-emphasis on primary-500/600；danger-500 hover；A2/B4 页签；surface-800 弱文字；warning-300；A1 暗色速率标签；速率标签不在门禁内等）需另开任务；
+  - A2 正交走线 / 每皮肤速率色仍按契约不采用。
+- **状态**：✅ 生效（2026-12-24）；提交到 PR #2（Issue #7）。

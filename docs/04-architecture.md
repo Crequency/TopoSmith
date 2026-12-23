@@ -135,8 +135,8 @@ toposmith/
     ├─ components/ChannelChart.tsx    信道重叠图（2.4G 穹顶曲线 / 正交频段占用条，FR-83）
     ├─ components/SettingsDialog.tsx  用户设置弹窗（无线动画的两层设置，FR-87）
     ├─ render/Canvas.tsx     画布组件 + 指针交互 + 多选 + 吸附 + 动画循环 + 两层画布调度
-    ├─ components/           Toolbar / LeftPanel / RightSidebar / SidebarTabs（左栏页签）/
-    │                        SidebarStack（右栏堆叠面板）/ sidebar-drop（跨栏落点判定）/
+    ├─ components/           Toolbar / LeftPanel / RightSidebar / SidebarTabs（左右栏页签）/
+    │                        SidebarStack（旧堆叠实现，当前无 UI，仅兼容）/ sidebar-drop（跨栏落点判定）/
     │                        cards.tsx（页面 id → 内容的唯一登记表）/ Inspector / Diagnostics /
     │                        CommandPalette / Palette / NodeTree / 各弹窗
     ├─ scenarios/           九套预置场景（home / campus / idc / access / cellular /

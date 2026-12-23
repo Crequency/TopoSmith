@@ -9,11 +9,14 @@
  */
 
 import type { ReactNode } from 'react';
+import { BatchMatrix } from './BatchMatrix';
 import { Diagnostics } from './Diagnostics';
 import { Inspector } from './Inspector';
 import { NodeTree } from './NodeTree';
 import { Palette } from './Palette';
-import { useApp } from '../state/store';
+import { Recent } from './Recent';
+import { ExamPanel } from './ExamPanel';
+import { ScenarioDiff } from './ScenarioDiff';
 
 /** 页面内容：id → 组件；不认识的 id 明确报出一条提示，而不是"渲染成别的页面" */
 export function renderSidebarCard(cardId: string): ReactNode {
@@ -22,6 +25,8 @@ export function renderSidebarCard(cardId: string): ReactNode {
       return <Palette />;
     case 'tree':
       return <NodeTree />;
+    case 'recent':
+      return <Recent />;
     case 'inspector':
       return (
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -30,37 +35,41 @@ export function renderSidebarCard(cardId: string): ReactNode {
       );
     case 'diagnostics':
       return <Diagnostics />;
+    case 'matrix':
+      return (
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          <BatchMatrix />
+        </div>
+      );
+    case 'diff':
+      return (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <ScenarioDiff />
+        </div>
+      );
+    case 'exam':
+      return (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <ExamPanel />
+        </div>
+      );
     default:
-      return <p className="px-3 py-2 text-[11px] text-slate-500">未知页面「{cardId}」。</p>;
+      return <p className="px-3 py-2 text-[11px] text-ink-500">未知页面「{cardId}」。</p>;
   }
 }
 
-/** 页面标题的补充说明（右栏面板标题栏右侧那行小字） */
+/** 页面标题的补充说明（侧栏页签条右侧那行小字；右栏当前页是检查器时显示） */
 export function sidebarCardHint(cardId: string): string | undefined {
   switch (cardId) {
     case 'tree':
       return '双击定位';
+    case 'recent':
+      return '点击定位';
     case 'inspector':
       return '选中设备或线缆';
+    case 'matrix':
+      return '批量可达性';
     default:
       return undefined;
   }
-}
-
-/** 面板标题栏里的动作按钮（诊断面板：清空 DNS 缓存） */
-export function SidebarCardActions({ cardId }: { cardId: string }): ReactNode {
-  const clearDnsCache = useApp((s) => s.clearDnsCache);
-  const cacheSize = useApp((s) => s.diag.cache.size);
-
-  if (cardId !== 'diagnostics') return null;
-  return (
-    <button
-      type="button"
-      onClick={clearDnsCache}
-      title="清空后下次解析会走完整链路（教学演示用）"
-      className="rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-400 transition hover:border-sky-600 hover:text-sky-300"
-    >
-      DNS 缓存 {cacheSize} 条 · 清空
-    </button>
-  );
 }

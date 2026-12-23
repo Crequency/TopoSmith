@@ -160,9 +160,68 @@ type DnsSessionCache = Map<string /* `${serverId}|${name}` */, { ip: string; exp
 | 二层路径按 BFS 最短路取一条（存在等价多路径时只展示其中一条） | 双上行冗余场景只显示单条路径；**已成环时会额外报 `L2_LOOP` + `BROADCAST_STORM`** | M3（配合聚合的带宽叠加） |
 | 不做 ACL / 防火墙规则过滤 | 无法模拟"被策略挡住" | M2（FR 待编号） |
 | 不做 STP（端口状态机 / 根桥选举） | 环路能否被阻塞、阻塞哪个口，本推演不回答；只要成环且没做聚合就按"会成风暴"报 | M2 |
-| 无线不建模距离衰减与穿墙 | 无线速率只取决于标准与并发数 | M2（FR-10 验收项） |
+| 无线只做**几何覆盖判定**（圈内 / 扇区朝向内即成立），不建模距离衰减、墙体、家具与天线方向图 | 链路速率仍按两端制式取小，与距离无关；「测量此点的无线信号」给出的 dBm 是自由空间估算（面板已披露不加墙体损耗） | M2（FR-10 验收项，需要材质与线段求交） |
 | 分光比按在线用户数均分，不建模 DBA 调度 | PON 上行速率为近似值 | M2（FR-16） |
 | 链路聚合只提供**拓扑语义**（`bonded`，多条并联线缆视为一条，不成环） | 聚合的**带宽叠加**不参与速率/瓶颈计算，速率仍按单根算；堆叠不支持 | M2（带宽叠加） |
 
 每条简化都会在相关诊断的 `metrics` 或结论区以 `info` 级步骤披露，
 **不做静默近似**。
+
+## 7. 批量可达性矩阵（FR-21）
+
+设备视角的批量推演：给一组源设备与一组目标设备，一次算出 **源 × 目标** 的矩阵。
+入口是引擎纯函数 `batchReachability(world, sourceIds, targetIds)`
+（`packages/engine/src/diag/matrix.ts`）；它不做任何 UI 文案，只返回结构化数据。
+
+```ts
+interface BatchMatrix {
+  sources: { id: string; name: string }[]          // 按设备 id 码点序升序
+  targets: { id: string; name: string; ip: string | null }[]
+  cells: BatchCell[]                               // 行优先：sources[0] × targets[0..n]，再 sources[1] × …
+  okCount: number
+  failCount: number
+  failuresByReason: { reason: ReasonCode; count: number }[]  // 数量降序，同数量按原因码升序
+}
+
+interface BatchCell {
+  srcId: string; srcName: string
+  dstId: string; dstName: string
+  dstIp: string | null        // 目标没有可用地址时为 null（单元格以 DST_INVALID 说明）
+  ok: boolean
+  reason: ReasonCode          // 成功为 OK；失败取该对证据链的首条 error
+  result: DiagResult          // 与 ping 同构（已裁剪 HOP 步骤），点单元格直接复用现有渲染
+}
+```
+
+**拒绝与空输入**
+
+- 规模上限 `MAX_BATCH_PAIRS = 2500`。超限时返回
+  `{ ok: false, code: 'TOO_MANY_PAIRS', pairCount, maxPairs }`，**不做部分推演** ——
+  半张矩阵比没有矩阵更容易误导人。
+- 空输入合法：返回 0 对空矩阵（不是错误）。
+- 输入 id 先**去重**，再按设备 id 的**码点序**排序（不用 `localeCompare`，避免受运行环境 locale 影响）。
+
+**确定性**
+
+单元格按「源 id 升序 → 目标 id 升序」行优先排列，聚合按「数量降序 → 原因码升序」排列；
+矩阵计算不读时钟、不用随机数，同一 `World` + 同一输入两次调用结果逐字节一致。
+
+**CSV 导出**
+
+由前端纯函数 `apps/web/src/lib/batch-csv.ts` 生成（UI 只负责包成 Blob 下载），列固定为：
+
+```text
+src 名称, src id, dst 名称, dst ip, ok, reason code, 首错 detail
+```
+
+`ok` 写 `true` / `false`；`首错 detail` 取该对证据链首条 `error` 的 `detail`（通过的单元格留空）。
+含逗号 / 引号 / 换行的字段按 RFC 4180 加引号转义。
+
+**执行模型（M0 的已知折中）**
+
+矩阵计算在**主线程同步**执行：810 台场景里 400 对约 2.4–2.6 s，2500 对约 15 s。
+store 的 `runBatch` 先把 `running` 置真并让出一帧，让 UI 画出「计算中…」再开始算，
+因此用户至少知道"点了、在算"，但计算期间界面仍然无响应，也不能取消。
+worker / 按行增量（可取消、带进度）排在 M1；在那之前，**上限 2500 对**是硬保护，
+超过直接拒绝而不是让浏览器卡死。
+

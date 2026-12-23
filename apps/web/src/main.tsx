@@ -10,6 +10,8 @@ import { measureWireless } from '@toposmith/anvil';
 import { providerGroups, signalGeometry, signalLinks } from './render/signals';
 import { worldContentBounds } from './lib/fit';
 import { useApp } from './state/store';
+import { appliedMode, applyAppearance } from './lib/appearance';
+import type { Appearance } from './skins/registry';
 import './index.css';
 
 const container = document.getElementById('root');
@@ -20,6 +22,18 @@ if (!container) throw new Error('找不到 #root 挂载点');
 if (import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>)['__toposmith'] = {
     getState: () => useApp.getState(),
+    /** 外观探针：设置值 + DOM 上真实生效的 mode + meta theme-color（QA / 截图用） */
+    appearance: () => {
+      const settings = useApp.getState().settings;
+      return {
+        skin: settings.appearance.skin,
+        mode: settings.appearance.mode,
+        appliedMode: appliedMode(),
+        themeColor:
+          document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content ?? null,
+      };
+    },
+    setAppearance: (patch: Partial<Appearance>) => useApp.getState().setAppearance(patch),
     /** 端口图元中心（世界坐标）：让端到端脚本按真实布局点击，而不是猜像素 */
     portGlyphCenter: (deviceId: string, portId: string) => {
       const device = useApp.getState().world.devices.get(deviceId);
@@ -145,6 +159,27 @@ if (import.meta.env.DEV) {
       return { ratio: projection.ratio, distance: projection.distance };
     },
   };
+}
+
+/*
+ * 外观的启动同步。
+ *
+ * index.html 里的内联脚本已在首帧前把 data-skin / data-mode 设好（无闪烁）；
+ * 这里再兜底一次（localStorage 不可用 / 脚本被拦时也不会落到未初始化的状态）。
+ */
+applyAppearance(useApp.getState().settings.appearance);
+
+/*
+ * 「跟随系统」时，系统明暗变化要即时生效。
+ * 走 store 的 setAppearance：DOM 属性立刻更新，并且订阅了 appearance 的组件重绘 ——
+ * 画布不能只改 DOM 属性就完事。
+ */
+if (typeof window.matchMedia === 'function') {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (useApp.getState().settings.appearance.mode === 'auto') {
+      useApp.getState().setAppearance({});
+    }
+  });
 }
 
 createRoot(container).render(

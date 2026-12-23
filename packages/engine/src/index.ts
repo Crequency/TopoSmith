@@ -73,3 +73,33 @@ export type { TraceResult } from './diag';
 export { mkStep, REASON_TITLE } from './diag';
 export type { ReasonCode } from './diag';
 export type { BandwidthMetrics, DiagResult, DiagStep, Hop, StepLevel } from './diag';
+
+/* 批量可达性矩阵（FR-21） */
+export { MAX_BATCH_PAIRS, batchReachability } from './diag';
+export type {
+  BatchCell,
+  BatchDeviceRef,
+  BatchFailureGroup,
+  BatchMatrix,
+  BatchMatrixOutcome,
+  BatchMatrixRejection,
+  BatchTargetRef,
+} from './diag';
+
+/* 场景对比（FR-89）：改动前后 diff 与可达性影响 */
+export { diffScenarios, compareReachability } from './diff';
+export type {
+  CableDiff,
+  CableField,
+  DeviceDiff,
+  DeviceField,
+  PairImpact,
+  ReachabilityImpact,
+  ReachabilityImpactOutcome,
+  ReachabilityTransition,
+  ScenarioDiff,
+} from './diff';
+
+/* 教学判分（FR-90）：把期望结论写成断言，跑一遍引擎逐条比对 */
+export { runExam } from './exam';
+export type { ExamAssertion, ExamOutcome, ExamResult } from './exam';

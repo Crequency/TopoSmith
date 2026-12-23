@@ -33,6 +33,7 @@ import {
 } from './signal-styles';
 import type { DerivedLink, World } from '@toposmith/anvil';
 import type { Viewport } from '../state/store';
+import { currentCanvasPalette, type CanvasPalette } from './palette';
 
 // 形态的几何与绘制都在 signal-styles.ts；这里转出来，老引用路径（单测/脚本）继续可用
 export { waveFrontRadius, waveFrontRatios, waveFronts, type WaveFront };
@@ -46,6 +47,8 @@ export interface SignalParams {
   phase: number;
   /** 用户的无线动画设置（统一覆盖 / 遵照设备），决定每台设备实际用哪种形态 */
   animation: WirelessAnimationSetting;
+  /** 本帧调色板（设备 tint、信号高光、切换点）；缺省读当前缓存 */
+  palette?: CanvasPalette;
 }
 
 /** 需要画动画的无线关联：覆盖场景下、且当下是通的 */
@@ -79,6 +82,7 @@ export function providerGroups(
   world: World,
   camera: Viewport,
   animation: WirelessAnimationSetting,
+  palette: CanvasPalette = currentCanvasPalette(),
 ): ProviderGroup[] {
   const byProvider = new Map<string, { device: Device; peers: Map<string, Device> }>();
 
@@ -108,7 +112,7 @@ export function providerGroups(
       // 覆盖半径换算成屏幕像素：蜂窝网格的六边形小区按它画
       coverageRadiusPx: coverage ? metersToWorld(coverage.radiusM) * camera.k : 0,
       style: resolveAnimationStyle(animation, device.wireless?.animation),
-      tint: tintOfDevice(device),
+      tint: tintOfDevice(device, palette),
       peers: peers.map((peer) => {
         const peerWorld = deviceCenter(peer);
         const point = worldToScreen(camera, peerWorld.x, peerWorld.y);
@@ -188,12 +192,13 @@ export function signalGeometry(
  */
 export function drawSignals(ctx: CanvasRenderingContext2D, params: SignalParams): number {
   const { world, camera, phase } = params;
+  const palette = params.palette ?? currentCanvasPalette();
   if (signalLinks(world).length === 0) return 0;
 
   const margin = 160;
   let drawn = 0;
 
-  for (const group of providerGroups(world, camera, params.animation)) {
+  for (const group of providerGroups(world, camera, params.animation, palette)) {
     // 整组（含覆盖半径：蜂窝网格按它画）都在视口外就跳过
     const reach = Math.max(group.coverageRadiusPx, ...group.peers.map((peer) => peer.distancePx), 40);
     if (
@@ -211,6 +216,7 @@ export function drawSignals(ctx: CanvasRenderingContext2D, params: SignalParams)
       phase,
       zoom: camera.k,
       frequencyMhz: groupFrequencyMhz(group),
+      palette,
     });
     drawn += group.peers.length;
   }

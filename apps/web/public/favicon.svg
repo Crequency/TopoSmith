@@ -1,53 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  TopoSmith 图形标识（mark）
+  TopoSmith 图形标识（Mark）—— "与门 Gate"：两路输入、一路输出
 
-  设计：
-    · **六边形徽章** —— 机架的六角螺栓与"网络织物"的双关，轮廓比方徽章更独特，
-      在浏览器标签栏里一眼能认出来；玻璃质感（深色渐变 + 内侧亮边）与画布同色系；
-    · 徽章内是一个 **T 形拓扑**（Topo 的首字母）：中间**方形**枢纽是交换机/机架设备，
-      三个**圆形**端点是终端；顶杠两根连线带轻微下垂 —— 这正是画布上电缆的形态，
-      标识与产品说的是同一种语言；
-    · 配色沿用应用的速率色标：青（#22d3ee，界面强调色）→ 天蓝（#38bdf8）→ 绿（#34d399，链路可用）。
+  设计（2026-12-23 定稿，几何与 logo/final 的 Gate 一致）：
+    · **两路输入 → 一路输出**：与门门体是唯一的深色块；左侧两条输入引线各带一枚墨色端子，
+      右侧输出引线连到唯一的朱红端子 —— 输入是拓扑 / 场景，输出是证据链。
+    · **纸色底砖**：64 单位见方、inset 3、圆角 11、墨色描边 2.2；纸 #F3EEE1、墨 #1B1A17、
+      朱红 #D2452B 是唯一强调色。无渐变、无发光、无阴影，缩到 16px 也不糊。
+    · **16px 规则**：浏览器标签栏图标用同目录的 favicon-16.svg（去细引线、加粗门体与端子）；
+      完整标记建议 ≥ 24px。
+    · **id="ts-badge-shape"** 是底砖 rect 的构建钩子：build-brand.mjs 用它把 180px 的
+      apple-touch-icon 换成全出血纸色方块（iOS 自己会切圆角，避免四角透出透明）。
 
-  尺寸约定：64×64 画布；六边形内接半径 31，内容边界 x 7.4–56.6 / y 12.4–49.1；
-  最小可用尺寸 16px（此时"六边形 + T"两个特征都还成立）。
-  派生文件（favicon / PNG）由 `pnpm brand` 生成，勿手工编辑。
+  尺寸约定：viewBox 0 0 64 64；底砖 x 3–61 / y 3–61；门体 29×32、弧半径 16；
+  图形包络 x 6–57.8 / y 16–48。
+  派生文件（favicon / PWA 图标 / og-image）由 `pnpm brand` 生成，**勿手工编辑**。
+  横版字标由 `pnpm brand:lockup` 生成（见 assets/brand/logo-on-*.svg）。
 -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TopoSmith">
-  <defs>
-    <linearGradient id="ts-badge" x1="32" y1="0" x2="32" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#111c30"/>
-      <stop offset="1" stop-color="#04070f"/>
-    </linearGradient>
-    <linearGradient id="ts-rim" x1="32" y1="0" x2="32" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
-      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.05"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0.12"/>
-    </linearGradient>
-    <linearGradient id="ts-wire" x1="9" y1="12" x2="55" y2="50" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#22d3ee"/>
-      <stop offset="0.55" stop-color="#38bdf8"/>
-      <stop offset="1" stop-color="#34d399"/>
-    </linearGradient>
-  </defs>
-
-  <!-- 六边形徽章 + 内侧亮边 -->
-  <polygon id="ts-badge-shape" points="32,0.6 59.4,16.4 59.4,47.6 32,63.4 4.6,47.6 4.6,16.4" fill="url(#ts-badge)"/>
-  <polygon points="32,3.4 57,17.9 57,46.1 32,60.6 7,46.1 7,17.9" fill="none" stroke="url(#ts-rim)" stroke-width="1.6"/>
-
-  <!-- 连线：顶杠两根带轻微下垂，竖杠笔直 -->
-  <g fill="none" stroke="url(#ts-wire)" stroke-width="4.8" stroke-linecap="round">
-    <path d="M13.5 22 Q22.5 26 31.5 22"/>
-    <path d="M32.5 22 Q41.5 26 50.5 22"/>
-    <path d="M32 23.5 V42.5"/>
-  </g>
-
-  <!-- 节点：方形枢纽（交换机）+ 三个圆形端点（终端） -->
-  <rect x="25.8" y="15.8" width="12.4" height="12.4" rx="4" fill="url(#ts-wire)"/>
-  <g fill="url(#ts-wire)">
-    <circle cx="13.5" cy="22" r="4.5"/>
-    <circle cx="50.5" cy="22" r="4.5"/>
-    <circle cx="32" cy="42.5" r="4.5"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TopoSmith 与门 Gate">
+  <title>TopoSmith · 与门 Gate</title>
+  <rect id="ts-badge-shape" x="3" y="3" width="58" height="58" rx="11" fill="#F3EEE1" stroke="#1B1A17" stroke-width="2.2"/>
+  <path d="M18 16 H31 A16 16 0 0 1 31 48 H18 Z" fill="#1B1A17"/>
+  <path d="M10.2 24 H18 M10.2 40 H18 M47 32 H53.4" fill="none" stroke="#1B1A17" stroke-width="4.5" stroke-linecap="butt"/>
+  <circle cx="10.2" cy="24" r="4.2" fill="#1B1A17"/>
+  <circle cx="10.2" cy="40" r="4.2" fill="#1B1A17"/>
+  <circle cx="53.4" cy="32" r="4.4" fill="#D2452B"/>
 </svg>

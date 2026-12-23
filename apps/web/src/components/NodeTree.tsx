@@ -45,20 +45,20 @@ export function NodeTree() {
         左栏按页签切换（FR-70）：这一页占满整个侧栏高度，标题由页签承担，
         这里只留"过滤 / 排序 / 计数"这些**操作**，列表在页面内滚动。
       */}
-      <div className="flex shrink-0 flex-col gap-1.5 border-b border-slate-800 px-3 py-2">
+      <div className="flex shrink-0 flex-col gap-1.5 border-b border-line-800 px-3 py-2">
         <input
           type="text"
           value={query}
           placeholder="按名称 / IP / 类型过滤…"
           onChange={(event) => setQuery(event.target.value)}
-          className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-100 outline-none focus:border-sky-500"
+          className="w-full rounded-md border border-line-700 bg-surface-950 px-2 py-1 text-[11px] text-ink-100 outline-none focus:border-primary-500"
         />
         <div className="flex items-center gap-1.5">
           <select
             value={sortKey}
             onChange={(event) => setSortKey(event.target.value as NodeSortKey)}
             title="排序依据"
-            className="flex-1 rounded-md border border-slate-700 bg-slate-950 px-1.5 py-1 text-[11px] text-slate-200"
+            className="flex-1 rounded-md border border-line-700 bg-surface-950 px-1.5 py-1 text-[11px] text-ink-200"
           >
             {NODE_SORT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -70,12 +70,12 @@ export function NodeTree() {
             type="button"
             onClick={() => setDirection(direction === 'asc' ? 'desc' : 'asc')}
             title={direction === 'asc' ? '当前升序，点击切换为降序' : '当前降序，点击切换为升序'}
-            className="shrink-0 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 hover:border-sky-600 hover:text-sky-300"
+            className="shrink-0 rounded-md border border-line-700 bg-surface-950 px-2 py-1 text-[11px] text-ink-200 hover:border-primary-600 hover:text-primary-300"
           >
             {direction === 'asc' ? '↑ 升序' : '↓ 降序'}
           </button>
         </div>
-        <p className="text-[10px] text-slate-600">
+        <p className="text-[10px] text-ink-600">
           {rows.length === total ? `${total} 个节点` : `${rows.length}/${total} 个节点`} · 按
           {nodeSortLabel(sortKey)}
           {direction === 'asc' ? '升序' : '降序'} · 点击选中，双击定位
@@ -84,7 +84,7 @@ export function NodeTree() {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {rows.length === 0 ? (
-          <p className="p-3 text-[11px] leading-relaxed text-slate-500">
+          <p className="p-3 text-[11px] leading-relaxed text-ink-500">
             {total === 0 ? '画布上还没有节点，先从「设备目录」拖入设备。' : '没有匹配的节点。'}
           </p>
         ) : (
@@ -130,39 +130,39 @@ function NodeTreeRow({
         title={`${row.name}｜${kindText}${row.ip ? `｜${row.ip}` : ''}（双击定位）`}
         className={`flex w-full items-center gap-1.5 border-l-2 px-2 py-1.5 text-left transition ${
           selected
-            ? 'border-amber-400 bg-amber-500/10'
-            : 'border-transparent hover:bg-slate-800/60'
+            ? 'border-warning-400 bg-warning-500/10'
+            : 'border-transparent hover:bg-surface-800/60'
         }`}
         style={{ paddingLeft: row.depth > 0 ? 22 : 8 }}
       >
-        {row.depth > 0 && <span className="shrink-0 text-[10px] text-slate-600">↳</span>}
+        {row.depth > 0 && <span className="shrink-0 text-[10px] text-ink-600">↳</span>}
         <Icon
           node={deviceIcon(row.kind, row.subtype)}
           size={14}
-          className={isRack ? 'shrink-0 text-slate-300' : 'shrink-0 text-sky-300'}
+          className={isRack ? 'shrink-0 text-ink-300' : 'shrink-0 text-primary-300'}
         />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-1">
-            <span className="truncate text-[11px] font-medium text-slate-200">{row.name}</span>
+            <span className="truncate text-[11px] font-medium text-ink-200">{row.name}</span>
             {isRack && row.rackHeightU !== undefined && (
-              <span className="shrink-0 rounded bg-slate-800 px-1 text-[9px] text-slate-400">
+              <span className="shrink-0 rounded bg-surface-800 px-1 text-[9px] text-ink-400">
                 {row.rackHeightU}U
               </span>
             )}
             {row.depth > 0 && row.rackStartU !== undefined && (
-              <span className="shrink-0 rounded bg-slate-800 px-1 text-[9px] text-sky-300">
+              <span className="shrink-0 rounded bg-surface-800 px-1 text-[9px] text-primary-300">
                 {rackRangeText(row)}
               </span>
             )}
           </span>
-          <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-500">
+          <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-ink-500">
             <span className="truncate">{kindText}</span>
-            {row.ip && <span className="shrink-0 font-mono text-slate-400">{row.ip}</span>}
+            {row.ip && <span className="shrink-0 font-mono text-ink-400">{row.ip}</span>}
           </span>
         </span>
-        <span className="shrink-0 text-right text-[9px] leading-tight text-slate-500">
+        <span className="shrink-0 text-right text-[9px] leading-tight text-ink-500">
           {isRack ? (
-            <span className="block text-slate-400">{rackUsageText(row)}</span>
+            <span className="block text-ink-400">{rackUsageText(row)}</span>
           ) : (
             <>
               <span className="block">{row.portCount} 口</span>

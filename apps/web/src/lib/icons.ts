@@ -13,6 +13,7 @@
  */
 
 import {
+  Activity,
   AlignCenterHorizontal,
   AlignCenterVertical,
   AlignEndHorizontal,
@@ -22,6 +23,10 @@ import {
   AlignStartVertical,
   AlignVerticalDistributeCenter,
   Antenna,
+  Command,
+  Contrast,
+  Download,
+  Eraser,
   Maximize2,
   Ruler,
   Settings,
@@ -33,11 +38,18 @@ import {
   Cloud,
   Cpu,
   EthernetPort,
+  FilePlus,
+  FolderOpen,
   GitFork,
+  Globe,
   HardDrive,
+  LayoutGrid,
   Laptop,
+  Magnet,
   Monitor,
+  Palette,
   Pause,
+  Pencil,
   PcCase,
   Play,
   Plug,
@@ -51,12 +63,18 @@ import {
   Smartphone,
   CircleHelp,
   Rotate3d,
+  Scan,
   Search,
+  SquareCheck,
   Tablet,
+  Trash2,
   Undo2,
+  Upload,
   Warehouse,
   Waypoints,
   Wifi,
+  ZoomIn,
+  ZoomOut,
   type IconNode,
 } from 'lucide';
 import { createElement, type ReactNode } from 'react';
@@ -140,7 +158,25 @@ export type UiIconName =
   | 'measure'
   | 'maximize'
   | 'settings'
-  | 'animation';
+  | 'animation'
+  | 'command'
+  | 'appearance'
+  | 'mode'
+  | 'view'
+  | 'snap'
+  | 'scenario'
+  | 'scenario-new'
+  | 'scenario-import'
+  | 'scenario-export'
+  | 'edit'
+  | 'select-all'
+  | 'delete'
+  | 'diagnose'
+  | 'dns'
+  | 'clear'
+  | 'layout'
+  | 'zoom-in'
+  | 'zoom-out';
 
 const UI_ICON: Record<UiIconName, IconNode> = {
   'align-left': AlignStartVertical,
@@ -164,6 +200,24 @@ const UI_ICON: Record<UiIconName, IconNode> = {
   maximize: Maximize2, // "适应视图"
   settings: Settings, // 用户设置
   animation: Sparkles, // 动画表现形式
+  command: Command, // 命令面板（品牌 / 兜底）
+  appearance: Palette, // 外观 / 皮肤
+  mode: Contrast, // 显示模式（跟随系统 / 浅色 / 深色）
+  view: Scan, // 视图
+  snap: Magnet, // 网格吸附
+  scenario: FolderOpen, // 场景
+  'scenario-new': FilePlus, // 新建空场景
+  'scenario-import': Upload, // 导入场景
+  'scenario-export': Download, // 导出场景
+  edit: Pencil, // 编辑
+  'select-all': SquareCheck, // 全选
+  delete: Trash2, // 删除
+  diagnose: Activity, // 诊断（证据链 / 推演）
+  dns: Globe, // 域名解析
+  clear: Eraser, // 清空缓存
+  layout: LayoutGrid, // 面板 / 布局
+  'zoom-in': ZoomIn, // 放大
+  'zoom-out': ZoomOut, // 缩小
 };
 
 export function uiIcon(name: UiIconName): IconNode {

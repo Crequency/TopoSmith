@@ -43,7 +43,7 @@ export function PresetDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-6 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-surface-950/80 p-6 backdrop-blur-sm"
       onPointerDown={(event) => {
         // 只有点在遮罩本身才关闭：点面板内部不关
         if (event.target === event.currentTarget) onClose();
@@ -53,14 +53,14 @@ export function PresetDialog({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="preset-dialog-title"
-        className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-2xl"
+        className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-line-700 bg-surface-900 shadow-2xl"
       >
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-800 px-5 py-4">
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line-800 px-5 py-4">
           <div className="flex flex-col gap-0.5">
-            <h2 id="preset-dialog-title" className="text-sm font-semibold text-slate-100">
+            <h2 id="preset-dialog-title" className="text-sm font-semibold text-ink-100">
               选择预置场景
             </h2>
-            <p className="text-[11px] leading-snug text-slate-500">
+            <p className="text-[11px] leading-snug text-ink-500">
               载入会覆盖当前拓扑（当前：{currentName}）。想保留就先「导出」成文件。
             </p>
           </div>
@@ -69,7 +69,7 @@ export function PresetDialog({ onClose }: { onClose: () => void }) {
             onClick={onClose}
             title="关闭（Esc）"
             aria-label="关闭"
-            className="rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-400 transition hover:border-slate-500 hover:text-slate-200"
+            className="rounded-md border border-line-700 px-2 py-1 text-xs text-ink-400 transition hover:border-line-500 hover:text-ink-200"
           >
             ✕
           </button>
@@ -87,34 +87,34 @@ export function PresetDialog({ onClose }: { onClose: () => void }) {
                 onClick={() => choose(preset)}
                 className={`flex flex-col gap-1.5 rounded-lg border px-4 py-3 text-left transition ${
                   active
-                    ? 'border-sky-500/60 bg-sky-500/10'
-                    : 'border-slate-800 bg-slate-950/50 hover:border-sky-500/50 hover:bg-slate-900'
+                    ? 'border-primary-500/60 bg-primary-500/10'
+                    : 'border-line-800 bg-surface-950/50 hover:border-primary-500/50 hover:bg-surface-900'
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-semibold text-slate-100">{preset.name}</span>
+                  <span className="text-[13px] font-semibold text-ink-100">{preset.name}</span>
                   {active && (
-                    <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] text-sky-200">
+                    <span className="rounded bg-primary-500/20 px-1.5 py-0.5 text-[10px] text-primary-200">
                       当前
                     </span>
                   )}
-                  <span className="ml-auto shrink-0 font-mono text-[10px] text-slate-500">
+                  <span className="ml-auto shrink-0 font-mono text-[10px] text-ink-500">
                     {size.devices} 台设备 · {size.cables} 条链路
                   </span>
                 </div>
-                <p className="text-[11px] leading-relaxed text-slate-400">{preset.summary}</p>
+                <p className="text-[11px] leading-relaxed text-ink-400">{preset.summary}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {preset.highlights.map((tag) => (
                     <span
                       key={tag}
-                      className="rounded border border-slate-700 bg-slate-800/60 px-1.5 py-0.5 text-[10px] text-slate-300"
+                      className="rounded border border-line-700 bg-surface-800/60 px-1.5 py-0.5 text-[10px] text-ink-300"
                     >
                       {tag}
                     </span>
                   ))}
                 </div>
                 {preset.pitfall && (
-                  <p className="flex items-start gap-1.5 text-[10px] leading-snug text-amber-300/90">
+                  <p className="flex items-start gap-1.5 text-[10px] leading-snug text-warning-300/90">
                     <span className="mt-0.5 shrink-0">⚠</span>
                     <span>{preset.pitfall}</span>
                   </p>
@@ -124,19 +124,19 @@ export function PresetDialog({ onClose }: { onClose: () => void }) {
           })}
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-800 px-5 py-3">
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-line-800 px-5 py-3">
           <button
             type="button"
             onClick={() => {
               clearScenario();
               onClose();
             }}
-            className="rounded-md border border-slate-700 px-2.5 py-1.5 text-xs text-slate-400 transition hover:border-slate-500 hover:text-slate-200"
+            className="rounded-md border border-line-700 px-2.5 py-1.5 text-xs text-ink-400 transition hover:border-line-500 hover:text-ink-200"
           >
             改为从零开始（空白拓扑）
           </button>
-          <span className="flex items-center gap-1.5 text-[10px] text-slate-500">
-            <Icon node={uiIcon('undo')} size={11} className="text-slate-500" />
+          <span className="flex items-center gap-1.5 text-[10px] text-ink-500">
+            <Icon node={uiIcon('undo')} size={11} className="text-ink-500" />
             载入后可用 Ctrl+Z 撤销本次载入
           </span>
         </footer>

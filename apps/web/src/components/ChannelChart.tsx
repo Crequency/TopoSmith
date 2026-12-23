@@ -44,13 +44,13 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
       {charts.map((chart) => (
         <div key={chart.band} className="flex flex-col gap-0.5">
           <div className="flex items-baseline justify-between">
-            <span className="text-[10px] text-slate-400">{BAND_TITLE[chart.band]}</span>
+            <span className="text-[10px] text-ink-400">{BAND_TITLE[chart.band]}</span>
             {chart.hasInterference ? (
-              <span className="text-[10px] text-amber-300">
+              <span className="text-[10px] text-warning-300">
                 {chart.band === '2.4G' ? '存在信道重叠' : '存在同频干扰'}
               </span>
             ) : (
-              <span className="text-[10px] text-emerald-400/80">无重叠</span>
+              <span className="text-[10px] text-success-400/80">无重叠</span>
             )}
           </div>
 
@@ -59,7 +59,7 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
             role="img"
             aria-label={`${BAND_TITLE[chart.band]}信道占用图`}
             viewBox={`0 0 ${VIEW_W} ${CURVE_H + 14}`}
-            className="h-[72px] w-full rounded border border-slate-800 bg-slate-950/60"
+            className="h-[72px] w-full rounded border border-line-800 bg-surface-950/60"
           >
             {/* 重叠区间的高亮底衬：先画，曲线压在上面 */}
             {chart.overlaps.map((span) => (
@@ -70,7 +70,7 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
                 y={0}
                 width={Math.max(1, xOf(chart, span.to) - xOf(chart, span.from))}
                 height={CURVE_H}
-                fill={span.kind === 'co-channel' ? 'rgba(244, 63, 94, 0.22)' : 'rgba(245, 158, 11, 0.18)'}
+                className={span.kind === 'co-channel' ? 'fill-danger-400/25' : 'fill-warning-500/20'}
               />
             ))}
 
@@ -84,8 +84,7 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
                   key={`${curve.name}-${curve.channel}-${index}`}
                   data-curve={curve.channel}
                   d={`M ${left} ${CURVE_H} Q ${peak} ${CURVE_H - CURVE_H * 0.92} ${right} ${CURVE_H} Z`}
-                  fill="rgba(56, 189, 248, 0.28)"
-                  stroke="rgba(125, 211, 252, 0.85)"
+                  className="fill-primary-400/30 stroke-primary-300/85"
                   strokeWidth={1}
                 />
               );
@@ -104,8 +103,11 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
                     width={width}
                     height={height}
                     rx={2}
-                    fill={bar.count > 1 ? 'rgba(244, 63, 94, 0.45)' : 'rgba(56, 189, 248, 0.35)'}
-                    stroke={bar.count > 1 ? 'rgba(251, 113, 133, 0.95)' : 'rgba(125, 211, 252, 0.8)'}
+                    className={
+                      bar.count > 1
+                        ? 'fill-danger-400/45 stroke-danger-400/95'
+                        : 'fill-primary-400/35 stroke-primary-300/80'
+                    }
                     strokeWidth={1}
                   />
                   {bar.count > 1 && (
@@ -113,7 +115,7 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
                       x={x + width / 2}
                       y={CURVE_H - height - 3}
                       textAnchor="middle"
-                      className="fill-rose-300"
+                      className="fill-danger-300"
                       style={{ fontSize: 8 }}
                     >
                       ×{bar.count}
@@ -124,14 +126,21 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
             })}
 
             {/* 横轴：信道号 */}
-            <line x1={0} y1={CURVE_H} x2={VIEW_W} y2={CURVE_H} stroke="rgba(148, 163, 184, 0.35)" strokeWidth={1} />
+            <line
+              x1={0}
+              y1={CURVE_H}
+              x2={VIEW_W}
+              y2={CURVE_H}
+              className="stroke-line-400/35"
+              strokeWidth={1}
+            />
             {channelTicks(chart).map((channel) => (
               <text
                 key={channel}
                 x={xOf(chart, channel)}
                 y={CURVE_H + 10}
                 textAnchor="middle"
-                className="fill-slate-500"
+                className="fill-ink-500"
                 style={{ fontSize: 8 }}
               >
                 {channel}
@@ -140,13 +149,13 @@ export function ChannelChart({ channels }: { channels: ChannelUsage[] }): ReactN
           </svg>
 
           {chart.band === '2.4G' && (
-            <span className="text-[10px] leading-snug text-slate-500">
+            <span className="text-[10px] leading-snug text-ink-500">
               一个信道约占 5 个信道号宽：琥珀色区间就是两台以上信号互相叠加的频段。
               工程上只用 1 / 6 / 11 三条互不重叠。
             </span>
           )}
           {chart.band !== '2.4G' && chart.bars.some((bar) => bar.count > 1) && (
-            <span className="text-[10px] leading-snug text-rose-300/90">
+            <span className="text-[10px] leading-snug text-danger-300/90">
               同一信道上有多台设备（标 ×N）：正交信道不会重叠，但同频会互相等待。
             </span>
           )}
