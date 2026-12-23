@@ -1606,3 +1606,20 @@
   - 对比度 advisory 12 类（主按钮 / 命令面板选中行 on-emphasis on primary-500/600；danger-500 hover；A2/B4 页签；surface-800 弱文字；warning-300；A1 暗色速率标签；速率标签不在门禁内等）需另开任务；
   - A2 正交走线 / 每皮肤速率色仍按契约不采用。
 - **状态**：✅ 生效（2026-12-24）；提交到 PR #2（Issue #7）。
+
+## D-79 v0.2 UI 迭代：图标补齐、全页设置、顶栏多级菜单与预置场景排版
+
+- **背景**：PR #2 合并后，用户给出四个后续方向（Icon / 全页设置 / 顶栏折叠多级菜单 / 预置场景排版与 U 高度）；Issue #8，分支 `feat/8-ui-polish`。
+- **决策**：
+  1. **图标**：项目已经使用 Lucide（`apps/web/src/lib/icons.ts` 的几何路径同时供 Canvas 与 SVG 使用），不引入第二套图标库；把 `Button` 扩展为可选 `icon` / `ariaLabel`（可纯图标），为工具栏、诊断、矩阵、对比、判分、检查器、最近页、弹窗、空状态等按钮补图标；纯图标按钮强制 aria-label + title。
+  2. **全页设置**：删除 `SettingsDialog`，新增按需加载的 `SettingsPage`（`SettingsPage` chunk 24.47 kB），App 在 `settingsOpen` 时用它替换工作区（Toast 保留）；左侧二级导航五类：外观 / 交互与动画 / 快捷键 / 常规 / 关于；`settingsSection` + `openSettings(section?)` 状态；`AppearanceSettings`、`WirelessAnimationSettings`、`GeneralSettings`、`ShortcutPanel`、`AboutPanel` 复用；旧 AboutDialog（品牌按钮）与 ShortcutDialog（画布 ?）继续可用，内容同源；关闭 / Esc / 返回把焦点还给齿轮；设置仍即时生效、落盘、不写拓扑。
+  3. **顶栏多级菜单**：顶栏右侧只留 **设置齿轮** 与 **更多操作**（`TopbarMenu` 按需加载 6.23 kB）；两级菜单「场景 / 编辑 / 帮助」分别收纳 预置 / 清空 / 导入 / 导出 / 分享、全选、快捷键 / 关于 / GitHub；支持鼠标悬浮 / 点击、键盘 ↑↓ Home/End → ← Esc、点击外关闭、焦点恢复；帮助项跳转设置页对应分类；文件输入 / 下载 / 分享 / 清空 / GitHub 行为不变；顺手修复 AboutDialog / ShortcutDialog 在选中设备时 Esc 需按两次的既有 bug（`onCloseRef` 稳定监听）。
+  4. **预置场景排版**：新增 `scenarios/layout.ts`（留白 48、卡距 24、阶段距 96、关联列距 160、真实足迹推进、上架 `rackMountPosition`）；重排全部 9 个预置场景；**保留** catalog 默认 8U（OLT / 4G / 5G）——OLT 8U 是框式设备语义与 store 测试断言，旧问题来自按 86 而非真实高度排坐标，所以修布局而非改 U 默认；新增 `layout.test.ts` 布局不变量（无重叠 / 间距 / 对齐 / 8U 清单 / 上架 / IDC 网格）；`presets.test.ts` 49 项不改仍过。
+- **验证**（2026-12-24）：
+  - `pnpm check`：引擎 102 + 前端 **436**（新增 settings-page / store / layout 等；panels 29 / store 69 / layout.test 18 it 多断言）；`semantic:check`、`contrast:check`（528 组）、`docs:check` 通过；
+  - `verify-settings.mjs` **63/63**（1600/1280/1024；五分区、切皮肤、无线动画、全局恢复、键盘、Esc/返回、旧弹窗、0 error）；
+  - `verify-topbar.mjs` **66/66**（菜单鼠标/键盘、导入导出分享、清空/全选、帮助→设置、旧弹窗、图标、响应式、0 error）；
+  - 预置场景：9 个场景真实尺寸重叠 0；修复 home/office/campus/idc 的 OLT 压光猫、datacenter 路由压机柜/服务器、idc 手机压 A13 机柜、office 终端行距 14 等；before/after 各 9 张截图 0 error；`pnpm skin:qa` 24/24、几何 12/12；
+  - 构建：单包 JS **595.72 kB**（gzip 185.84 kB）+ jsx-runtime 8.77 kB + A1 装饰 4.61 kB ≈ **609 kB 初始**；CSS **127.99 kB**（gzip 20.74 kB）；`TopbarMenu` / `SettingsPage` 已按需加载，单包 < 600 kB。
+- **代价 / 后续**：初始总量约 609 kB（超过 600 初始总和，但单包 595.72 < 600）；`.meta` 中部分旧顶栏端到端脚本需按新菜单路径更新；像素级截图 diff 基线、对比度 advisory 12 类、A2 正交走线 / 每皮肤速率色仍留待后续；布局只改预置初值，不改变用户拖动 / 上架 / 撤销语义。
+- **状态**：✅ 生效（2026-12-24）；提交到 PR #3（Issue #8）。

@@ -11,23 +11,37 @@
  */
 
 import { instantiate } from '@toposmith/catalog';
-import { SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { NODE_W, SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { LAYOUT_X, LAYOUT_Y, STAGE_GAP, placeStack } from './layout';
 
 function make(key: string, id: string, name: string, x: number, y: number): Device {
   return instantiate(key, id, name, x, y);
 }
 
 export function buildHomeScenario(): Scenario {
-  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 60, 40);
-  const olt = make('olt', 'dev-olt', 'OLT 局端', 60, 210);
-  const ont = make('ont', 'dev-ont', '客厅光猫', 60, 380);
-  const sw = make('switch-5-2.5g', 'dev-sw', '书房交换机', 380, 380);
-  const ap = make('ap', 'dev-ap', '客厅 AP', 380, 580);
-  const pc = make('pc-desktop', 'dev-pc', '书房台式机', 720, 190);
-  const nas = make('nas', 'dev-nas', 'NAS', 720, 300);
-  const srv = make('server-rack', 'dev-srv', '机架服务器', 720, 410);
-  const laptop = make('pc-laptop', 'dev-laptop', '笔记本', 720, 540);
-  const phone = make('mobile-phone', 'dev-phone', '手机', 720, 650);
+  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 0, 0);
+  const olt = make('olt', 'dev-olt', 'OLT 局端', 0, 0);
+  const ont = make('ont', 'dev-ont', '客厅光猫', 0, 0);
+  const sw = make('switch-5-2.5g', 'dev-sw', '书房交换机', 0, 0);
+  const ap = make('ap', 'dev-ap', '客厅 AP', 0, 0);
+  const pc = make('pc-desktop', 'dev-pc', '书房台式机', 0, 0);
+  const nas = make('nas', 'dev-nas', 'NAS', 0, 0);
+  const srv = make('server-rack', 'dev-srv', '机架服务器', 0, 0);
+  const laptop = make('pc-laptop', 'dev-laptop', '笔记本', 0, 0);
+  const phone = make('mobile-phone', 'dev-phone', '手机', 0, 0);
+
+  /*
+   * 排版（网格见 ./layout）：三列分别为接入侧 / 汇聚侧 / 终端侧。
+   * OLT 是 catalog 默认的 8U 框式设备（卡片高 178）：光猫必须放在它真实底边下 24，
+   * 不能再按 86 的旧坐标（210 / 380）叠上去。列内相邻卡片一律 24 间隙；
+   * 汇聚侧与光猫同一行（水平上联），AP 紧接其下并贴近笔记本 / 手机两行。
+   */
+  const backboneX = LAYOUT_X;
+  const coreX = backboneX + NODE_W + STAGE_GAP;
+  const terminalX = coreX + NODE_W + STAGE_GAP;
+  placeStack([cloud, olt, ont], backboneX, LAYOUT_Y);
+  placeStack([sw, ap], coreX, ont.y);
+  placeStack([pc, nas, srv, laptop, phone], terminalX, LAYOUT_Y);
 
   // ── 云侧：托管权威 DNS 与示例站点
   cloud.l3.interfaces = [

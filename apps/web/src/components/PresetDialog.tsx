@@ -57,9 +57,12 @@ export function PresetDialog({ onClose }: { onClose: () => void }) {
       >
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line-800 px-5 py-4">
           <div className="flex flex-col gap-0.5">
-            <h2 id="preset-dialog-title" className="text-sm font-semibold text-ink-100">
-              选择预置场景
-            </h2>
+            <div className="flex items-center gap-2">
+              <Icon node={uiIcon('scenario')} size={16} className="shrink-0 text-primary-400" />
+              <h2 id="preset-dialog-title" className="text-sm font-semibold text-ink-100">
+                选择预置场景
+              </h2>
+            </div>
             <p className="text-[11px] leading-snug text-ink-500">
               载入会覆盖当前拓扑（当前：{currentName}）。想保留就先「导出」成文件。
             </p>
@@ -69,9 +72,9 @@ export function PresetDialog({ onClose }: { onClose: () => void }) {
             onClick={onClose}
             title="关闭（Esc）"
             aria-label="关闭"
-            className="rounded-md border border-line-700 px-2 py-1 text-xs text-ink-400 transition hover:border-line-500 hover:text-ink-200"
+            className="inline-flex items-center justify-center rounded-md border border-line-700 px-2 py-1 text-xs text-ink-400 transition hover:border-line-500 hover:text-ink-200"
           >
-            ✕
+            <Icon node={uiIcon('close')} size={14} />
           </button>
         </header>
 
@@ -131,8 +134,9 @@ export function PresetDialog({ onClose }: { onClose: () => void }) {
               clearScenario();
               onClose();
             }}
-            className="rounded-md border border-line-700 px-2.5 py-1.5 text-xs text-ink-400 transition hover:border-line-500 hover:text-ink-200"
+            className="inline-flex items-center gap-1.5 rounded-md border border-line-700 px-2.5 py-1.5 text-xs text-ink-400 transition hover:border-line-500 hover:text-ink-200"
           >
+            <Icon node={uiIcon('scenario-new')} size={12} className="shrink-0" />
             改为从零开始（空白拓扑）
           </button>
           <span className="flex items-center gap-1.5 text-[10px] text-ink-500">

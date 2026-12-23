@@ -16,27 +16,47 @@
  */
 
 import { instantiate } from '@toposmith/catalog';
-import { SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { NODE_W, SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { LAYOUT_X, LAYOUT_Y, PAIR_GAP, STAGE_GAP, placeStack } from './layout';
 
 export function buildCampusScenario(): Scenario {
   const make = (key: string, id: string, name: string, x: number, y: number): Device =>
     instantiate(key, id, name, x, y);
 
-  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 60, 40);
-  const olt = make('olt', 'dev-olt', 'OLT 局端', 60, 200);
-  const ont = make('ont-bridge', 'dev-ont', '专线光猫（桥接）', 60, 360);
-  const router = make('router', 'dev-router', '校园出口路由器', 340, 500);
-  const sw = make('switch-24-1g', 'dev-sw', '接入交换机', 660, 500);
+  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 0, 0);
+  const olt = make('olt', 'dev-olt', 'OLT 局端', 0, 0);
+  const ont = make('ont-bridge', 'dev-ont', '专线光猫（桥接）', 0, 0);
+  const router = make('router', 'dev-router', '校园出口路由器', 0, 0);
+  const sw = make('switch-24-1g', 'dev-sw', '接入交换机', 0, 0);
 
-  const apN = make('ap', 'dev-ap-n', 'AP-1（2.4G n）', 1020, 200);
-  const apAc = make('ap', 'dev-ap-ac', 'AP-2（5G ac）', 1020, 400);
-  const apBe = make('ap', 'dev-ap-be', 'AP-3（6G be）', 1020, 600);
+  const apN = make('ap', 'dev-ap-n', 'AP-1（2.4G n）', 0, 0);
+  const apAc = make('ap', 'dev-ap-ac', 'AP-2（5G ac）', 0, 0);
+  const apBe = make('ap', 'dev-ap-be', 'AP-3（6G be）', 0, 0);
 
-  const pc = make('pc-desktop', 'dev-pc', '机房有线 PC', 1020, 800);
-  const phone = make('mobile-phone', 'dev-phone', '学生手机', 1400, 200);
-  const laptop = make('pc-laptop', 'dev-laptop', '教师笔记本', 1400, 400);
-  const tablet = make('pc-tablet', 'dev-tablet', '新平板', 1400, 600);
-  const tabletBad = make('pc-tablet', 'dev-tablet-bad', '配错 SSID 的平板', 1400, 800);
+  const pc = make('pc-desktop', 'dev-pc', '机房有线 PC', 0, 0);
+  const phone = make('mobile-phone', 'dev-phone', '学生手机', 0, 0);
+  const laptop = make('pc-laptop', 'dev-laptop', '教师笔记本', 0, 0);
+  const tablet = make('pc-tablet', 'dev-tablet', '新平板', 0, 0);
+  const tabletBad = make('pc-tablet', 'dev-tablet-bad', '配错 SSID 的平板', 0, 0);
+
+  /*
+   * 排版（网格见 ./layout）：
+   *   接入链（云 → OLT 8U → 光猫 → 路由 → 交换机）在同一行对齐（ONT 与路由 / 交换机同排）；
+   *   有线 PC 紧接交换机下方（24 间隙）；
+   *   三台 AP 与三台对应终端逐行对齐（AP 列与终端列只隔 24，关联线与覆盖圈都短）；
+   *   配错 SSID 的平板多占一行，放在终端列最下方（仍与 AP-2 的覆盖圈内）。
+   */
+  const backboneX = LAYOUT_X;
+  const routerX = backboneX + NODE_W + STAGE_GAP;
+  const swX = routerX + NODE_W + STAGE_GAP;
+  const apX = swX + NODE_W + STAGE_GAP;
+  const clientX = apX + NODE_W + PAIR_GAP;
+  placeStack([cloud, olt, ont], backboneX, LAYOUT_Y);
+  router.x = routerX;
+  router.y = ont.y;
+  placeStack([sw, pc], swX, ont.y);
+  placeStack([apN, apAc, apBe], apX, ont.y);
+  placeStack([phone, laptop, tablet, tabletBad], clientX, ont.y);
 
   // ── 云侧 / ISP
   cloud.l3.interfaces = [

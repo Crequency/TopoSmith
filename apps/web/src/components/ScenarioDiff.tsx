@@ -107,7 +107,11 @@ export function ScenarioDiff() {
       {open && (
         <>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button onClick={() => fileRef.current?.click()} title="选择改动前的场景 JSON 作为参照">
+            <Button
+              icon="scenario"
+              onClick={() => fileRef.current?.click()}
+              title="选择改动前的场景 JSON 作为参照"
+            >
               {diff.reference ? '更换参照' : '选择参照场景'}
             </Button>
             <input
@@ -123,13 +127,19 @@ export function ScenarioDiff() {
             />
             <Button
               variant="primary"
+              icon="play"
               onClick={runDiff}
               disabled={diff.running || !diff.reference}
               title="对比参照与当前拓扑（源与目标沿用批量可达性里的选择）"
             >
               {diff.running ? '计算中…' : '开始对比'}
             </Button>
-            <Button onClick={downloadCsv} disabled={!diff.result} title="导出差异与影响为 CSV">
+            <Button
+              icon="download"
+              onClick={downloadCsv}
+              disabled={!diff.result}
+              title="导出差异与影响为 CSV"
+            >
               导出 CSV
             </Button>
           </div>

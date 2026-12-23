@@ -5,9 +5,14 @@
  * 两侧侧栏的宽度可拖（FR-69），侧栏内容是**卡片栈**（FR-70）：
  * 卡片标题可拖动排序、可拖到另一侧栏、可折叠 —— 右侧栏的卡片之间还能拖高度比例。
  * 命令菜单（FR-71）挂在最外层，`Ctrl/Cmd+Shift+P` 由画布的全局键盘处理触发。
+ *
+ * 设置页（`settingsOpen`）是**全页**的：打开时替代整个工作区（工具栏 / 画布 / 侧栏），
+ * 由 App 懒加载 SettingsPage（React.lazy）。这样设置页的皮肤选择器、关于与快捷键内容
+ * 都不进首屏包，Esc / 返回关闭后工作区重新挂载，视图与场景仍从 store 恢复。
  */
 
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { Icon, uiIcon } from './lib/icons';
 import { decodeScenarioHash } from './lib/share';
 import { TopologyCanvas } from './render/Canvas';
 import { CommandPalette } from './components/CommandPalette';
@@ -18,12 +23,20 @@ import { Toolbar } from './components/Toolbar';
 import { SkinOrnaments } from './components/SkinOrnaments';
 import { useApp } from './state/store';
 
+/* 设置页按需加载：与工具栏里的弹窗同一理由，把首屏 JS 压回单包预算内 */
+const SettingsPage = lazy(() =>
+  import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+
 export default function App() {
   const fitView = useApp((s) => s.fitView);
   const resetScenario = useApp((s) => s.resetScenario);
   const loadScenario = useApp((s) => s.loadScenario);
   const showToast = useApp((s) => s.showToast);
   const hasStored = useApp((s) => s.scenario.devices.length > 0);
+  const settingsOpen = useApp((s) => s.settingsOpen);
+  const closeSettings = useApp((s) => s.closeSettings);
+  const wasSettingsOpen = useRef(false);
 
   // 初次挂载：如果没有历史拓扑，直接给出预置场景的合适视野
   useEffect(() => {
@@ -31,6 +44,20 @@ export default function App() {
     // 只在挂载时执行一次：后续的视野由用户控制
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /*
+   * 设置页关闭后把焦点还给工具栏的齿轮入口：设置页挂载时把焦点移进了页面，
+   * 关闭时焦点不该掉到 body 上。等一帧让工作区（工具栏）重新挂载后再聚焦。
+   */
+  useEffect(() => {
+    const wasOpen = wasSettingsOpen.current;
+    wasSettingsOpen.current = settingsOpen;
+    if (!wasOpen || settingsOpen) return;
+    const frame = requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-settings-trigger]')?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [settingsOpen]);
 
   /*
    * 分享链接（FR-24）：#s=v1.<base64url>
@@ -84,43 +111,64 @@ export default function App() {
         event.preventDefault();
       }}
     >
-      <Toolbar />
-
-      <div className="flex min-h-0 flex-1">
-        <LeftPanel />
-
-        <main className="relative min-w-0 flex-1">
-          <TopologyCanvas />
-
-          {/* 皮肤签名装饰（纯装饰层，pointer-events: none；不改画布/命中/布局） */}
-          <SkinOrnaments />
-
-          {!hasStored && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="rounded-xl border border-line-800 bg-surface-900/90 p-6 text-center">
-                <h2 className="text-sm font-semibold text-ink-200">画布是空的</h2>
-                <p className="mt-1 max-w-sm text-xs leading-relaxed text-ink-400">
-                  从左侧设备目录拖入设备，用「连线」按钮连接端口；
-                  或者直接加载预置的家庭网络场景看四类诊断怎么工作。
-                </p>
-                <div className="mt-3 flex justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={resetScenario}
-                    className="rounded-md border border-primary-500 bg-primary-600 px-3 py-1.5 text-xs font-medium text-on-emphasis hover:bg-primary-500"
-                  >
-                    加载预置场景
-                  </button>
-                </div>
-              </div>
+      {settingsOpen ? (
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex h-full w-full items-center justify-center bg-surface-950 text-xs text-ink-500"
+            >
+              正在打开设置…
             </div>
-          )}
-        </main>
+          }
+        >
+          <SettingsPage onClose={closeSettings} />
+        </Suspense>
+      ) : (
+        <>
+          <Toolbar />
 
-        <RightSidebar />
-      </div>
+          <div className="flex min-h-0 flex-1">
+            <LeftPanel />
 
-      <CommandPalette />
+            <main className="relative min-w-0 flex-1">
+              <TopologyCanvas />
+
+              {/* 皮肤签名装饰（纯装饰层，pointer-events: none；不改画布/命中/布局） */}
+              <SkinOrnaments />
+
+              {!hasStored && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="rounded-xl border border-line-800 bg-surface-900/90 p-6 text-center">
+                    <h2 className="text-sm font-semibold text-ink-200">画布是空的</h2>
+                    <p className="mt-1 max-w-sm text-xs leading-relaxed text-ink-400">
+                      从左侧设备目录拖入设备，用「连线」按钮连接端口；
+                      或者直接加载预置的家庭网络场景看四类诊断怎么工作。
+                    </p>
+                    <div className="mt-3 flex justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={resetScenario}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-primary-500 bg-primary-600 px-3 py-1.5 text-xs font-medium text-on-emphasis hover:bg-primary-500"
+                      >
+                        <Icon node={uiIcon('scenario')} size={13} className="shrink-0" />
+                        加载预置场景
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </main>
+
+            <RightSidebar />
+          </div>
+
+          <CommandPalette />
+        </>
+      )}
+
+      {/* Toast 始终挂载：设置页里的「恢复默认设置」也会弹提示 */}
       <Toast />
     </div>
   );

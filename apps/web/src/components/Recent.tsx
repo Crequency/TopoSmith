@@ -10,7 +10,7 @@
  */
 
 import { DEVICE_KIND_LABEL, DEVICE_SUBTYPE_LABEL } from '@toposmith/schema';
-import { deviceIcon, Icon } from '../lib/icons';
+import { deviceIcon, Icon, uiIcon } from '../lib/icons';
 import { useApp } from '../state/store';
 
 export function Recent() {
@@ -37,8 +37,9 @@ export function Recent() {
           disabled={rows.length === 0}
           aria-label="清空最近记录"
           title="清空「最近」记录（不改变拓扑，也不进撤销历史）"
-          className="shrink-0 rounded-md border border-line-700 bg-surface-950 px-2 py-0.5 text-[10px] text-ink-300 transition hover:border-primary-600 hover:text-primary-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line-700 disabled:hover:text-ink-300"
+          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line-700 bg-surface-950 px-2 py-0.5 text-[10px] text-ink-300 transition hover:border-primary-600 hover:text-primary-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line-700 disabled:hover:text-ink-300"
         >
+          <Icon node={uiIcon('clear')} size={10} className="shrink-0" />
           清空
         </button>
       </header>

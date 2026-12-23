@@ -23,30 +23,53 @@
  */
 
 import { instantiate } from '@toposmith/catalog';
-import { SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { NODE_W, SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { LAYOUT_X, LAYOUT_Y, PAIR_GAP, STAGE_GAP, mountInRack, placeStack } from './layout';
+import { RACK_W } from '../lib/geometry';
 
 export function buildOfficeScenario(): Scenario {
   const make = (key: string, id: string, name: string, x: number, y: number): Device =>
     instantiate(key, id, name, x, y);
 
-  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 60, 40);
-  const olt = make('olt', 'dev-olt', 'OLT 局端', 60, 210);
-  const ont = make('ont', 'dev-ont', '企业光猫', 60, 380);
-  const router = make('router', 'dev-router', '企业路由器', 360, 380);
+  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 0, 0);
+  const olt = make('olt', 'dev-olt', 'OLT 局端', 0, 0);
+  const ont = make('ont', 'dev-ont', '企业光猫', 0, 0);
+  const router = make('router', 'dev-router', '企业路由器', 0, 0);
   // 12U 壁挂机柜就够放这 8U 设备（交换机 4U + 服务器 4U）——
   // 用 24U 机柜会有一半是空柜，画面与真实预算都不划算
-  const rack = make('rack-24u', 'dev-rack', '网络机柜', 700, 120);
+  const rack = make('rack-24u', 'dev-rack', '网络机柜', 0, 0);
   rack.rack = { heightU: 12, flipped: false };
   const sw = make('switch-24-1g', 'dev-sw', '接入交换机', 0, 0);
   const srv = make('server-rack', 'dev-srv', '业务服务器', 0, 0);
-  const ap = make('ap', 'dev-ap', '办公 AP', 1060, 380);
-  const pc1 = make('pc-desktop', 'dev-pc1', '财务台式机', 1060, 560);
-  const pc2 = make('workstation-tower', 'dev-pc2', '设计工作站', 1060, 660);
-  const printer = make('printer', 'dev-printer', '网络打印机', 1360, 660);
-  const nas = make('nas', 'dev-nas', '部门 NAS', 1060, 760);
-  const camera = make('camera', 'dev-camera', '门口摄像头', 1360, 560);
-  const laptop = make('pc-laptop', 'dev-laptop', '访客笔记本', 1360, 380);
-  const phone = make('mobile-phone', 'dev-phone', '员工手机', 1360, 260);
+  const ap = make('ap', 'dev-ap', '办公 AP', 0, 0);
+  const pc1 = make('pc-desktop', 'dev-pc1', '财务台式机', 0, 0);
+  const pc2 = make('workstation-tower', 'dev-pc2', '设计工作站', 0, 0);
+  const printer = make('printer', 'dev-printer', '网络打印机', 0, 0);
+  const nas = make('nas', 'dev-nas', '部门 NAS', 0, 0);
+  const camera = make('camera', 'dev-camera', '门口摄像头', 0, 0);
+  const laptop = make('pc-laptop', 'dev-laptop', '访客笔记本', 0, 0);
+  const phone = make('mobile-phone', 'dev-phone', '员工手机', 0, 0);
+
+  /*
+   * 排版（网格见 ./layout）：
+   *   接入列（云 / OLT / 光猫） → 路由器 → 12U 机柜 → 终端两列。
+   * 机柜外框宽 310（RACK_W）；左右各留 96 的逻辑阶段间距，机柜与终端列不重叠。
+   * 终端两列各四行等距 24：左列 AP / 财务台式机 / 设计工作站 / NAS，
+   * 右列访客笔记本 / 员工手机 / 网络打印机 / 门口摄像头；
+   * AP 与它无线覆盖的两台终端（笔记本、手机）在同一行 / 下一行。
+   */
+  const backboneX = LAYOUT_X;
+  const routerX = backboneX + NODE_W + STAGE_GAP;
+  const rackX = routerX + NODE_W + STAGE_GAP;
+  const clientsX = rackX + RACK_W + STAGE_GAP;
+  const peersX = clientsX + NODE_W + PAIR_GAP;
+  placeStack([cloud, olt, ont], backboneX, LAYOUT_Y);
+  router.x = routerX;
+  router.y = ont.y;
+  rack.x = rackX;
+  rack.y = LAYOUT_Y;
+  placeStack([ap, pc1, pc2, nas], clientsX, LAYOUT_Y);
+  placeStack([laptop, phone, printer, camera], peersX, LAYOUT_Y);
 
   // ── 云侧：权威 DNS
   cloud.l3.interfaces = [{ id: 'l3-cloud', portId: 'port-sfp1', ip: '203.0.113.10', prefix: 24 }];
@@ -127,15 +150,9 @@ export function buildOfficeScenario(): Scenario {
     return { ...port, role: 'access', vlan: 1 };
   });
 
-  // ── 上架：交换机与服务器装进机柜
-  const swSlot = { startU: 1, rackId: rack.id };
-  sw.mount = swSlot;
-  sw.x = rack.x + 30;
-  sw.y = rack.y + 32 + 12;
-  const srvSlot = { startU: 6, rackId: rack.id };
-  srv.mount = srvSlot;
-  srv.x = rack.x + 30;
-  srv.y = rack.y + 32 + 12 + 5 * 23;
+  // ── 上架：交换机与服务器装进机柜（坐标走与 UI 相同的 rackMountPosition）
+  mountInRack(sw, rack, 1);
+  mountInRack(srv, rack, 6);
 
   // ── AP：办公 WiFi（与办公 VLAN 同段，管理地址在办公网）
   ap.l3.interfaces = [{ id: 'l3-ap', portId: 'port-ge1', ip: '192.168.10.2', prefix: 24 }];

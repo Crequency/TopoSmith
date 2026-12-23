@@ -1213,7 +1213,7 @@ MIMO 三波束、十一条关联、无断链、覆盖层有像素且在动、切
 要求旧色阶类 0 处、实际使用的语义色都在 `@theme` 里定义，回退即失败。
 
 **验收**：`pnpm semantic:check` 通过（旧色阶类 0 处 / 语义映射 63 项）；
-`pnpm check` 全绿（102 engine + 387 web + contrast:check）；`pnpm build` 与 12 套生产截图视觉不变。
+`pnpm check` 全绿（102 engine + 436 web + contrast:check）；`pnpm build` 与 12 套生产截图视觉不变。
 
 ### FR-94 画布母题、C1 工位控件与 B 系细节（M5 / D-77）[M0]
 
@@ -1272,9 +1272,56 @@ B1/B2/B4 在 1600 / 1280 × light/dark 与图例 / 帮助 / 流控 / 卡片零�
   安装 Chromium + Noto CJK、build、:4173 dev 等待、运行、上传 `skin-qa-screenshots` artifact）。
 - **未做**：像素级截图 diff 基线；上述 contrast advisory。
 
-**验收**：`pnpm check`（102 engine + 387 web + semantic:check + contrast:check + docs:check）全绿；
+**验收**：`pnpm check`（102 engine + 436 web + semantic:check + contrast:check + docs:check）全绿；
 `verify-recent.mjs` 62/62；`scripts/skin-qa.mjs` 本地 24/24 通过（约 12s）；A2 短码 12 套几何 0 差异、810 台 A2 中位 69.8 ms；
 `pnpm build` 单包 591.25 kB（< 600 kB）；CI `skin-qa` job 在 PR 上跑通并上传截图 artifact。
+
+### FR-96 全页设置界面与左侧二级导航（M7 / D-79）[M0]
+
+设置不再是居中弹窗，而是**占满工作区的全页设置界面**：
+
+- 左侧二级导航五类（Lucide 图标 + 当前态 + `aria-current`）：
+  **外观**（Skin / 浅深模式 / 恢复默认外观）、**交互与动画**（无线连接动画 FR-86）、**快捷键**、
+  **常规**（版本 / 存储位置 / 全局恢复默认设置）、**关于**（版本 / 许可 / 源码 / 链接）；
+- 顶部「返回工作区」+ 关闭按钮 + Esc 提示；Esc / 返回 / 关闭均回到工作区并把焦点还给齿轮；
+- `App` 在 `settingsOpen` 时用按需加载的 `SettingsPage` 替换工作区（Toast 保持挂载）；
+- store 新增 `settingsSection` / `setSettingsSection` / `openSettings(section?)`；关闭后回到「外观」；
+- 旧 AboutDialog（品牌按钮）与 ShortcutDialog（画布右下“?”）仍可用，内容与设置页共用同一套 Panel 组件。
+
+**验收**：`verify-settings.mjs` 63/63（1600 / 1280 / 1024；齿轮与命令面板入口、五分区切换、切皮肤/模式、
+无线动画、恢复默认、键盘、Esc/返回、焦点恢复、旧弹窗、0 console error）；新增 settings-page / store 测试。
+
+### FR-97 顶栏多级「更多操作」菜单与图标补齐（M7 / D-79）[M0]
+
+- 顶栏右侧只保留 **设置齿轮** 与 **更多操作** 两个入口；原平铺的 全选 / 预置场景 / 清空 / 导出 / 导入 / 分享 / GitHub
+  全部收进两级菜单：
+  - **场景** → 预置场景… / 清空拓扑 / 导入场景… / 导出场景 / 分享链接；
+  - **编辑** → 全选设备（空拓扑时禁用）；
+  - **帮助** → 快捷键 / 关于 TopoSmith（跳转设置页对应分类）/ GitHub 源码。
+- 菜单支持鼠标悬浮 / 点击、键盘 ↑↓ / Home / End / → 子菜单 / ← 返回 / Esc 只关最深一层 / Tab、点击外部关闭、
+  焦点恢复；`TopbarMenu` 按需加载；文件选择、下载、剪贴板分享等功能不变。
+- **图标**：继续使用既有 Lucide（`lib/icons.ts`，不引入第二套图标库），补齐 Toolbar / Diagnostics / BatchMatrix /
+  ScenarioDiff / ExamPanel / Inspector / Recent / PresetDialog / AboutDialog / ShortcutDialog / 空状态等按钮图标；
+  `Button` 支持 `icon` / `ariaLabel`；仅图标按钮均有 aria-label 与 title。
+
+**验收**：`verify-topbar.mjs` 66/66（菜单鼠标与键盘、导入 file chooser、导出下载、分享、清空、全选、
+帮助→设置、旧弹窗、图标、1600/1280/1024 不溢出、0 console error）；21 张截图；`pnpm skin:qa` 24/24；
+命令面板 37 条不变。
+
+### FR-98 预置场景布局与 U 高度优化（M7 / D-79）[M0]
+
+- 新增 `scenarios/layout.ts`：留白 48、卡距 24、阶段列距 96、AP↔终端 / 跨层关联列距 160、机柜与自由列 96；
+  `placeStack` / `placeRow` 按真实 `cardHeightOf` / `cardWidthOf` 推进；上架改用 `rackMountPosition`（与 UI 同几何）。
+- **保留** catalog 默认：OLT / 4G / 5G 仍为 8U（152×178）；不改 catalog / schema 常量，
+  因为 OLT 8U 是框式设备语义与 store 测试断言；旧问题来自坐标按 86 而非真实高度计算。
+- 重排全部 9 个预置场景（home / office / datacenter / idc / ftth / campus / loop / cellular / animations）：
+  修复 OLT / 光猫叠压、datacenter 路由压 42U 机柜与柜内服务器、idc 办公室手机压 A13 机柜、office 终端行距 14px 等；
+  群组列 / 行对齐、等间距（24 / 96 / 160 等 8 的倍数）；IDC 810 设备 / 809 链路与机柜 U 位语义不变。
+- 新增 `scenarios/__tests__/layout.test.ts` 布局不变量（真实足迹无重叠 / 最小间隔 / 上架位置 / 8U 清单 / 列对齐 / 等距 / IDC 规模）；
+  `presets.test.ts` 49 项不改仍过。
+
+**验收**：9 场景真实尺寸重叠 **0**（同柜 4U 之间 6 为 U 几何固有，测试排除）；`pnpm test` web 436 / engine 102；
+9 组 before/after 截图 0 console error；IDC 810 设备构建 / 世界 / 性能断言仍通过。
 
 ---
 

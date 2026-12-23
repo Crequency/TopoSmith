@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { commitNumberDraft } from '../lib/number-input';
+import { Icon, uiIcon, type UiIconName } from '../lib/icons';
 
 export function Field({
   label,
@@ -189,26 +190,34 @@ export function Button({
   disabled,
   title,
   active,
+  icon,
+  ariaLabel,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
   onClick?: () => void;
   variant?: ButtonVariant;
   disabled?: boolean;
   title?: string;
   active?: boolean;
+  /** 前置的 Lucide 图标（与文字按钮同一套注册表，不引第二套图标） */
+  icon?: UiIconName;
+  /** 仅图标按钮（children 为空或纯图形时）的无障碍名称 */
+  ariaLabel?: string;
 }) {
   return (
     <button
       type="button"
       title={title}
+      aria-label={ariaLabel}
       disabled={disabled}
       onClick={onClick}
       // whitespace-nowrap：工具栏是 flex-wrap 的，按钮允许收缩时中文标签会被折成两行
       // （"连线"曾因此变成上下两个字）—— 按钮的标签是原子内容，不该换行
-      className={`whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
         active ? 'border-warning-400 bg-warning-500/20 text-warning-200' : BUTTON_CLASS[variant]
       }`}
     >
+      {icon && <Icon node={uiIcon(icon)} size={13} className="shrink-0" />}
       {children}
     </button>
   );
