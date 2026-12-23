@@ -537,7 +537,31 @@ describe('侧栏布局与命令菜单（FR-69 / FR-70 / FR-71）', () => {
     expect(new Set(all).size).toBe(all.length);
     // 登记表新增了「场景对比」，这里按登记表长度断言（不再写死 4）
     expect(all).toHaveLength(layout().left.length + layout().right.length);
-    expect(all).toHaveLength(7);
+    expect(all).toHaveLength(8);
+  });
+
+  it('最近页是左栏第三页：默认顺序、切换、换位与跨栏搬运都按页签处理', () => {
+    state().resetLayout();
+    expect(layout().left).toEqual(['palette', 'tree', 'recent']);
+
+    state().setActiveTab('recent');
+    expect(layout().activeLeft).toBe('recent');
+
+    // 同侧换位：选中的页签保持选中
+    state().moveCard('recent', 'left', 0);
+    expect(layout().left).toEqual(['recent', 'palette', 'tree']);
+    expect(layout().activeLeft).toBe('recent');
+
+    // 跨栏搬运：选中的页面在新一侧继续选中，原侧落回第一页
+    state().moveCard('recent', 'right', 0);
+    expect(layout().right[0]).toBe('recent');
+    expect(layout().left).not.toContain('recent');
+    expect(layout().activeRight).toBe('recent');
+    expect(layout().activeLeft).toBe('palette');
+
+    state().resetLayout();
+    expect(layout().left).toEqual(['palette', 'tree', 'recent']);
+    expect(layout().activeLeft).toBe('palette');
   });
 
   it('矩阵页是右栏独立页签：默认顺序、切换与重置都包含它', () => {
@@ -642,7 +666,7 @@ describe('侧栏布局与命令菜单（FR-69 / FR-70 / FR-71）', () => {
     state().setActiveTab('diagnostics');
     state().resetLayout();
     expect(layout().right).toEqual(['inspector', 'diagnostics', 'matrix', 'diff', 'exam']);
-    expect(layout().left).toEqual(['palette', 'tree']);
+    expect(layout().left).toEqual(['palette', 'tree', 'recent']);
     expect(layout().activeLeft).toBe('palette');
     expect(layout().activeRight).toBe('inspector');
     // 重置回默认布局：场景对比恢复默认折叠
@@ -671,5 +695,152 @@ describe('侧栏布局与命令菜单（FR-69 / FR-70 / FR-71）', () => {
     expect(state().paletteOpen).toBe(true);
     state().closePalette();
     expect(state().paletteOpen).toBe(false);
+  });
+});
+
+describe('最近设备（「最近」页）', () => {
+  const recent = () => state().uiLayout.recentDevices;
+
+  beforeEach(() => {
+    state().resetLayout();
+    state().clearRecentDevices();
+  });
+
+  it('默认没有记录；选中设备按最近优先记录，再次查看会提到最前而不是重复追加', () => {
+    expect(recent()).toEqual([]);
+    state().selectOneDevice('dev-pc');
+    state().selectOneDevice('dev-nas');
+    state().selectOneDevice('dev-sw');
+    expect(recent()).toEqual(['dev-sw', 'dev-nas', 'dev-pc']);
+
+    state().selectOneDevice('dev-pc');
+    expect(recent()).toEqual(['dev-pc', 'dev-sw', 'dev-nas']);
+    expect(new Set(recent()).size).toBe(recent().length);
+  });
+
+  it('多选按点选顺序记录（最后点选的排最前）；端口选择也算查看', () => {
+    state().selectOneDevice('dev-pc');
+    state().toggleDevice('dev-nas');
+    state().toggleDevice('dev-srv');
+    expect(recent()).toEqual(['dev-srv', 'dev-nas', 'dev-pc']);
+
+    const port = state().world.devices.get('dev-pc')?.ports[0];
+    expect(port).toBeDefined();
+    state().selectPort('dev-pc', port!.id);
+    expect(recent()).toEqual(['dev-pc', 'dev-srv', 'dev-nas']);
+    // 端口选择本身不改"设备"选中集合（只是端口）
+    expect(state().selection.devices).toEqual([]);
+  });
+
+  it('清空选择 / 只选线缆 / 选 null 都不改最近记录', () => {
+    state().selectOneDevice('dev-pc');
+    state().selectOneDevice('dev-nas');
+    expect(recent()).toEqual(['dev-nas', 'dev-pc']);
+
+    state().clearSelection();
+    expect(recent()).toEqual(['dev-nas', 'dev-pc']);
+
+    state().selectOneCable('cbl-sw-pc');
+    expect(recent()).toEqual(['dev-nas', 'dev-pc']);
+
+    state().selectOneDevice(null);
+    expect(recent()).toEqual(['dev-nas', 'dev-pc']);
+  });
+
+  it('最近记录属于使用偏好：不进撤销历史、不改拓扑、也不改选择集', () => {
+    const scenarioBefore = state().scenario;
+    expect(state().history.canUndo).toBe(false);
+    state().selectOneDevice('dev-pc');
+    expect(state().scenario).toBe(scenarioBefore);
+    expect(state().history.canUndo).toBe(false);
+    expect(state().selection.devices).toEqual(['dev-pc']);
+
+    state().clearRecentDevices();
+    expect(recent()).toEqual([]);
+    expect(state().scenario).toBe(scenarioBefore);
+    expect(state().history.canUndo).toBe(false);
+    expect(state().selection.devices).toEqual(['dev-pc']);
+  });
+
+  it('最近记录上限 12 台：继续查看新设备会丢掉最旧的那台', () => {
+    // 家庭场景只有 10 台设备：先加 3 台凑够 13 台
+    const known = new Set(state().scenario.devices.map((device) => device.id));
+    for (let i = 0; i < 3; i += 1) {
+      state().addDevice('pc-desktop', 100 + i * 40, 900);
+    }
+    const added = state().scenario.devices
+      .filter((device) => !known.has(device.id))
+      .map((device) => device.id);
+    expect(added).toHaveLength(3);
+
+    const ids = state().scenario.devices.map((device) => device.id);
+    expect(ids.length).toBeGreaterThanOrEqual(13);
+    for (const id of ids.slice(0, 13)) state().selectOneDevice(id);
+
+    expect(recent()).toHaveLength(12);
+    expect(recent()[0]).toBe(ids[12]);
+    expect(recent()).not.toContain(ids[0]);
+    // 最新在前、旧的依次靠后
+    expect(recent()[1]).toBe(ids[11]);
+  });
+
+  it('删除设备后自动从最近记录剔除，其余设备的顺序保留', () => {
+    state().selectOneDevice('dev-pc');
+    state().selectOneDevice('dev-nas');
+    state().selectOneDevice('dev-sw');
+    state().selectOneDevice('dev-pc');
+    expect(recent()).toEqual(['dev-pc', 'dev-sw', 'dev-nas']);
+
+    state().deleteSelection();
+    expect(state().world.devices.has('dev-pc')).toBe(false);
+    expect(recent()).toEqual(['dev-sw', 'dev-nas']);
+    expect(state().selection.devices).toEqual([]);
+  });
+
+  it('换预置 / 导入 / 清空拓扑时剔除已不存在的设备，仍存在的记录保留', () => {
+    state().selectOneDevice('dev-pc');
+    state().selectOneDevice('dev-nas');
+    expect(recent()).toEqual(['dev-nas', 'dev-pc']);
+
+    // 换到办公网：没有 dev-pc，但仍有 dev-nas → 只剔除 dev-pc
+    state().loadPreset('office');
+    expect(recent()).toEqual(['dev-nas']);
+
+    // 在办公网记录两台新设备
+    state().selectOneDevice('dev-rack');
+    state().selectOneDevice('dev-printer');
+    expect(recent()).toEqual(['dev-printer', 'dev-rack', 'dev-nas']);
+
+    // 导入只保留 dev-printer 的场景：其余记录被剔除
+    const imported = JSON.parse(state().exportJson());
+    imported.devices = imported.devices.filter(
+      (device: { id: string }) => device.id === 'dev-printer',
+    );
+    imported.cables = [];
+    expect(state().importJson(JSON.stringify(imported))).toBeNull();
+    expect(recent()).toEqual(['dev-printer']);
+
+    // 清空拓扑：最近记录随之清空（没有设备可列）
+    state().clearScenario();
+    expect(recent()).toEqual([]);
+  });
+
+  it('换预置场景后，若记录仍在场景里就保持原顺序（不清空历史）', () => {
+    state().selectOneDevice('dev-pc');
+    state().selectOneDevice('dev-nas');
+    state().loadPreset('office');
+    // dev-pc 不在办公网、dev-nas 在 → 剩下 dev-nas
+    expect(recent()).toEqual(['dev-nas']);
+    // 再回家庭场景：dev-nas 仍在，记录继续保留
+    state().loadPreset('home');
+    expect(recent()).toEqual(['dev-nas']);
+  });
+
+  it('重置布局保留最近记录（最近记录不是布局）', () => {
+    state().selectOneDevice('dev-pc');
+    state().moveCard('recent', 'right', 0);
+    state().resetLayout();
+    expect(state().uiLayout.left).toEqual(['palette', 'tree', 'recent']);
+    expect(recent()).toEqual(['dev-pc']);
   });
 });

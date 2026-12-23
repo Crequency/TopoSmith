@@ -2,7 +2,7 @@
  * 命令菜单的**内容与过滤**（纯数据 + 纯函数，FR-71）
  *
  * 所有命令都已接入（`wired: true` + 类型化 `action`）：外观（六套皮肤、三种模式、
- * 打开设置）、视图、场景、编辑、诊断，以及布局（重置 + 七个面板的页签切换）。
+ * 打开设置）、视图、场景、编辑、诊断，以及布局（重置 + 八个面板的页签切换）。
  * 每个 action 都由命令面板调用真实 store / 浏览器动作；`wired` 字段保留是为了
  * 兼容旧调用与测试，不再存在占位命令。
  *
@@ -183,7 +183,7 @@ export const COMMANDS: MenuCommand[] = [
   { id: 'diag.dns', label: '运行 DNS 解析路径', group: '诊断', wired: true, action: { type: 'diag.run', kind: 'dns' } },
   { id: 'diag.clear-cache', label: '清空 DNS 缓存', group: '诊断', wired: true, action: { type: 'diag.clear-cache' } },
   { id: 'layout.reset', label: '重置侧栏布局', group: '布局', wired: true, action: { type: 'layout.reset' } },
-  // 七个面板的页签切换：卡片在左 / 右哪一侧，setActiveTab 就切哪一侧的当前页
+  // 八个面板的页签切换：卡片在左 / 右哪一侧，setActiveTab 就切哪一侧的当前页
   ...DEFAULT_CARDS.map(
     (card): MenuCommand => ({
       id: `layout.tab.${card.id}`,

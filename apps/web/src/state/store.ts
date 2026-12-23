@@ -54,6 +54,8 @@ import {
   fallbackActiveTab,
   moveCardIds,
   normalizeLayout,
+  pruneRecentDevices,
+  recordRecentDevice,
   type SidebarSide,
   type UiLayout,
 } from '../lib/panels';
@@ -316,6 +318,8 @@ interface AppState {
   toggleCardCollapsed: (cardId: string) => void;
   setCardWeights: (weights: Record<string, number>) => void;
   resetLayout: () => void;
+  /** 清空「最近」页的记录（使用偏好，不进撤销历史） */
+  clearRecentDevices: () => void;
   beginCardDrag: (cardId: string, side: SidebarSide) => void;
   setCardDropTarget: (target: { side: SidebarSide; index: number } | null) => void;
   endCardDrag: () => void;
@@ -553,6 +557,13 @@ function initialDiff(): DiffState {
 const initialWorld = buildWorld(initialScenario);
 /** 侧栏布局：读盘一次，之后由布局动作直接改 store 并落盘 */
 let layoutState = loadStoredLayout();
+// 落盘的最近记录可能来自旧场景：启动时按当前场景剔一遍（不写盘；下次布局变更自然带上）
+{
+  const pruned = pruneRecentDevices(layoutState.recentDevices, initialWorld.devices.keys());
+  if (pruned.length !== layoutState.recentDevices.length) {
+    layoutState = { ...layoutState, recentDevices: pruned };
+  }
+}
 
 function deviceBox(device: Device): Box {
   return { x: device.x, y: device.y, w: cardWidthOf(device), h: cardHeightOf(device) };
@@ -587,6 +598,23 @@ export const useApp = create<AppState>((set, get) => {
   });
 
   /**
+   * 场景换掉 / 设备被删后，把「最近」里已经不在世界里的 id 剔掉。
+   *
+   * 返回整理后的布局；没有变化时返回 null（不落盘、不触发重渲染）。
+   * 只改使用偏好：不写拓扑存档、不进撤销栈。
+   */
+  const pruneRecents = (world: World): UiLayout | null => {
+    const current = get().uiLayout;
+    if (current.recentDevices.length === 0) return null;
+    const pruned = pruneRecentDevices(current.recentDevices, world.devices.keys());
+    if (pruned.length === current.recentDevices.length) return null;
+    const next: UiLayout = { ...current, recentDevices: pruned };
+    layoutState = next;
+    persistLayout(next);
+    return next;
+  };
+
+  /**
    * 拓扑变更的统一入口：克隆 → 改 → 记历史 → 存 → 重建世界。
    * 所有编辑动作都必须走这里，否则会出现"界面改了但推演没跟上"的漂移。
    *
@@ -613,10 +641,18 @@ export const useApp = create<AppState>((set, get) => {
     if (!options.skipHistory) {
       history.record(before, { label: options.label, mergeKey: options.mergeKey });
     }
+    const world = buildWorld(next);
+    // 场景变更可能删掉设备（删除选中 / 恢复快照等）：最近记录里跟着剔除
+    const uiLayout = pruneRecents(world);
     // 拖动事务进行中不写 localStorage：800 台设备的场景一次就是 1 MB，
     // 每帧写一次会明显拖慢帧率；事务提交时统一落盘（见 commitHistory）
     if (!history.depth.inTransaction) persist(next);
-    set({ scenario: next, world: buildWorld(next), history: historyInfo() });
+    set({
+      scenario: next,
+      world,
+      history: historyInfo(),
+      ...(uiLayout ? { uiLayout } : {}),
+    });
   };
 
   /**
@@ -673,7 +709,7 @@ export const useApp = create<AppState>((set, get) => {
    */
   const applySelection = (selection: Selection) => {
     const state = get();
-    const patch: { selection: Selection; diag?: DiagState } = { selection };
+    const patch: { selection: Selection; diag?: DiagState; uiLayout?: UiLayout } = { selection };
     const devices = selection.devices;
 
     if (devices.length >= 2) {
@@ -705,6 +741,27 @@ export const useApp = create<AppState>((set, get) => {
         fromSelection: undefined,
         ...(devices.length === 0 ? {} : {}),
       };
+    }
+
+    /*
+     * 记录「最近查看」的设备：设备选中（含 Ctrl 多选）与端口选择都算查看。
+     * 多选列表的末尾是最后点选的设备 —— 依次提到最前，最后点的那台排最前。
+     * 清空选择 / 只选线缆不碰记录（viewed 为空，原样保留）。
+     */
+    const viewed = devices.length > 0 ? devices : selection.port ? [selection.port.deviceId] : [];
+    let recent = state.uiLayout.recentDevices;
+    for (const id of viewed) {
+      if (!state.world.devices.has(id)) continue;
+      recent = recordRecentDevice(recent, id);
+    }
+    const recentChanged =
+      recent.length !== state.uiLayout.recentDevices.length ||
+      recent.some((id, index) => id !== state.uiLayout.recentDevices[index]);
+    if (recentChanged) {
+      const nextLayout: UiLayout = { ...state.uiLayout, recentDevices: recent };
+      layoutState = nextLayout;
+      persistLayout(nextLayout);
+      patch.uiLayout = nextLayout;
     }
 
     set(patch);
@@ -827,10 +884,21 @@ export const useApp = create<AppState>((set, get) => {
         // 宽度是"当前窗口下的体感"，不跟着卡片顺序一起重置会更符合预期
         leftWidth: get().uiLayout.leftWidth,
         rightWidth: get().uiLayout.rightWidth,
+        // 「最近」记录是使用历史，不是布局：重置布局不清空它
+        recentDevices: get().uiLayout.recentDevices,
       };
       layoutState = next;
       persistLayout(next);
       set({ uiLayout: next, draggingCard: null, cardDropTarget: null });
+    },
+
+    clearRecentDevices: () => {
+      const current = get().uiLayout;
+      if (current.recentDevices.length === 0) return;
+      const next: UiLayout = { ...current, recentDevices: [] };
+      layoutState = next;
+      persistLayout(next);
+      set({ uiLayout: next });
     },
 
     beginCardDrag: (cardId, side) => set({ draggingCard: { cardId, side } }),
@@ -1519,12 +1587,15 @@ export const useApp = create<AppState>((set, get) => {
         return;
       }
       persist(restored);
+      const world = buildWorld(restored);
+      const uiLayout = pruneRecents(world);
       set({
         scenario: restored,
-        world: buildWorld(restored),
+        world,
         selection: EMPTY_SELECTION,
         linkDraft: null,
         history: historyInfo(),
+        ...(uiLayout ? { uiLayout } : {}),
       });
       get().showToast(`已撤销：${label ?? '操作'}`, 'info');
     },
@@ -1537,12 +1608,15 @@ export const useApp = create<AppState>((set, get) => {
         return;
       }
       persist(restored);
+      const world = buildWorld(restored);
+      const uiLayout = pruneRecents(world);
       set({
         scenario: restored,
-        world: buildWorld(restored),
+        world,
         selection: EMPTY_SELECTION,
         linkDraft: null,
         history: historyInfo(),
+        ...(uiLayout ? { uiLayout } : {}),
       });
       get().showToast(`已重做：${label ?? '操作'}`, 'info');
     },
@@ -1550,6 +1624,7 @@ export const useApp = create<AppState>((set, get) => {
     loadScenario: (scenario) => {
       persist(scenario);
       const world = buildWorld(scenario);
+      const uiLayout = pruneRecents(world);
       history.clear();
       set({
         scenario,
@@ -1562,6 +1637,7 @@ export const useApp = create<AppState>((set, get) => {
         diff: initialDiff(),
         exam: initialExam(),
         history: historyInfo(),
+        ...(uiLayout ? { uiLayout } : {}),
       });
       get().fitView();
     },
@@ -1581,6 +1657,7 @@ export const useApp = create<AppState>((set, get) => {
       const scenario = preset.build();
       persist(scenario);
       const world = buildWorld(scenario);
+      const uiLayout = pruneRecents(world);
       history.clear();
       set({
         scenario,
@@ -1593,6 +1670,7 @@ export const useApp = create<AppState>((set, get) => {
         diff: initialDiff(),
         exam: initialExam(),
         history: historyInfo(),
+        ...(uiLayout ? { uiLayout } : {}),
       });
       get().fitView();
       get().showToast(`已载入预置场景「${preset.name}」。`, 'info');
@@ -1606,6 +1684,7 @@ export const useApp = create<AppState>((set, get) => {
       const scenario = buildEmptyScenario();
       persist(scenario);
       const world = buildWorld(scenario);
+      const uiLayout = pruneRecents(world);
       history.clear();
       set({
         scenario,
@@ -1619,6 +1698,7 @@ export const useApp = create<AppState>((set, get) => {
         exam: initialExam(),
         viewport: { x: 60, y: 40, k: 1 },
         history: historyInfo(),
+        ...(uiLayout ? { uiLayout } : {}),
       });
       get().showToast('已清空拓扑。从左侧拖入设备开始绘制。', 'info');
     },

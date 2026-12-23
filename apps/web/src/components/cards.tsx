@@ -14,6 +14,7 @@ import { Diagnostics } from './Diagnostics';
 import { Inspector } from './Inspector';
 import { NodeTree } from './NodeTree';
 import { Palette } from './Palette';
+import { Recent } from './Recent';
 import { ExamPanel } from './ExamPanel';
 import { ScenarioDiff } from './ScenarioDiff';
 
@@ -24,6 +25,8 @@ export function renderSidebarCard(cardId: string): ReactNode {
       return <Palette />;
     case 'tree':
       return <NodeTree />;
+    case 'recent':
+      return <Recent />;
     case 'inspector':
       return (
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -60,6 +63,8 @@ export function sidebarCardHint(cardId: string): string | undefined {
   switch (cardId) {
     case 'tree':
       return '双击定位';
+    case 'recent':
+      return '点击定位';
     case 'inspector':
       return '选中设备或线缆';
     case 'matrix':

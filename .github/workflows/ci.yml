@@ -46,6 +46,14 @@ jobs:
       - name: Web unit tests
         run: pnpm test:web
 
+      # 语义色门禁：组件只允许 surface / ink / line / primary / success / warning / danger / on-emphasis
+      - name: Semantic class gate
+        run: pnpm semantic:check
+
+      # 对比度门禁：12 套皮肤 × 关键文字/状态/矩阵格（零依赖，读取生成后的 skins.css）
+      - name: Contrast gate
+        run: pnpm contrast:check
+
       # 文档契约：过期表述 / 「已知不足」编号 / README 徽章与文档数字（零依赖，几毫秒）
       - name: Docs contract
         run: pnpm docs:check
@@ -53,6 +61,74 @@ jobs:
       # A production build is part of the contract: it must not break.
       - name: Build
         run: pnpm build
+
+  # 浏览器 QA：真实 Chromium 里切换 12 套皮肤 × office / IDC 两个场景，产出 24 张
+  # 1600×1000 截图 artifact，并断言几何跨皮肤一致、命中 / 主题 / 页签 / 命令面板正常、0 console error。
+  # DEV 模式才暴露 window.__toposmith，所以这里启动的是 Vite 开发服务（构建仍作为前置步骤验证）。
+  skin-qa:
+    name: Skin QA (browser · 12×2 screenshots · geometry)
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      # 截图里的中文（设备名、页签、场景名）需要 CJK 字体；runner 镜像默认没有
+      - name: Install CJK fonts (screenshots)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      - name: Build
+        run: pnpm build
+
+      # 端口 4173 避开 vite.config.ts 里的开发端口 31006 与 preview 端口 31007。
+      - name: Start dev server on :4173
+        run: |
+          set -euo pipefail
+          nohup pnpm --filter @toposmith/web exec vite --host 127.0.0.1 --port 4173 --strictPort > /tmp/toposmith-skin-qa-dev.log 2>&1 &
+          echo $! > /tmp/toposmith-skin-qa-dev.pid
+          for attempt in $(seq 1 60); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/ || true)" = "200" ]; then
+              echo "dev server ready after $attempt attempt(s)"
+              break
+            fi
+            sleep 1
+          done
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/ || true)
+          echo "GET http://127.0.0.1:4173/ -> $code"
+          [ "$code" = "200" ]
+
+      - name: Run skin QA (12 skins × 2 scenes · geometry · hit · palette)
+        run: pnpm skin:qa -- --base-url http://127.0.0.1:4173 --out artifacts/skin-qa
+
+      - name: Upload skin QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: skin-qa-screenshots
+          path: artifacts/skin-qa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Dev server log (on failure)
+        if: failure()
+        run: tail -n 100 /tmp/toposmith-skin-qa-dev.log || true
 
   # The Dockerfile is part of the contract too: it must build, the container must serve
   # the app, and `/assets/*` must 404 on a missing file instead of falling back to

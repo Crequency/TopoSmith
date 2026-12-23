@@ -46,5 +46,6 @@ pnpm skins          # node scripts/build-skins.mjs：重写 skins.css，输出�
 - **M3（已完成）**：签名装饰通过 `components/SkinOrnaments.tsx` + `components/skin-ornaments/*`（按皮肤懒加载、pointer-events-none）：A1 图框/标尺/图签、C1 标尺/坐标 HUD、B2 工单条、B4 蓝图图框/校核单/章、A2 FIG.01 + 巨型 01、B1 CH 读数窗/扫描线/螺丝。
 - **M4（已完成）**：组件 className 全量迁移到语义色族（surface / ink / line / primary / success / warning / danger / on-emphasis），旧色阶类仅保留在 `@theme` 兼容层；`scripts/check-semantic.mjs` 接入 `pnpm check`，回退即失败（详见 `docs/DECISIONS.md` D-75）。
 - **M5（已完成）**：画布母题数据化（A1 hatch、A2 反白卡头 / 点阵覆盖 / 块面标签、C1 点阵网格）；C1 工位控件（LOD / 工具轨 / 小地图，独立非 aria-hidden 交互层）；B1/B2/B4 细节；命令面板视觉 + 独立矩阵页签（5 页签 / 7 卡片 / 36 命令）。见 D-77。
-- **构建**：弹窗与六套装饰都按需加载；2026-12-24 M5 实测单包 586.04 kB（gzip 183.50 kB），初始另加载 jsx-runtime 8.77 kB + 当前皮肤装饰（A1 4.61 kB），合计约 599 kB；CSS 125.15 kB（gzip 20.23 kB）。
-- 默认皮肤、语义色政策等决策见 `docs/DECISIONS.md` 的 D-73 / D-75 / D-77。
+- **M6（已完成）**：A2 元数据（「最近」页 / 分组 `01`–`07` 编号 / 卡头 `S-01` 短码）；左栏 3 页签 / 右栏 5 页签 / 8 卡片 / 37 命令；对比度门禁（`contrast:check`，12 变体 × 44 组）、12×2 截图矩阵与 CI `skin-qa` 浏览器任务。见 D-78。
+- **构建**：弹窗与六套装饰都按需加载；2026-12-24 M6 实测单包 591.25 kB（gzip 184.81 kB），初始另加载 jsx-runtime 8.77 kB + 当前皮肤装饰（A1 4.61 kB），合计约 605 kB；CSS 125.27 kB（gzip 20.25 kB）。
+- 默认皮肤、语义色政策等决策见 `docs/DECISIONS.md` 的 D-73 / D-75 / D-77 / D-78。

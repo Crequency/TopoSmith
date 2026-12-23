@@ -29,12 +29,13 @@ export interface CardMeta {
 /**
  * 页面的**默认**归属与顺序（用户改过的顺序存在 localStorage 里）。
  *
- * 左侧两页：设备目录（全部分组在一页里滚动）与节点树。
+ * 左侧三页：设备目录（全部分组在一页里滚动）、节点树与最近（最近查看过的设备）。
  * 右侧五页：检查器、连通性诊断、矩阵、场景对比、教学判分 —— 同样用页签切换。
  */
 export const DEFAULT_CARDS: CardMeta[] = [
   { id: 'palette', title: '设备目录', side: 'left' },
   { id: 'tree', title: '节点树', side: 'left' },
+  { id: 'recent', title: '最近', side: 'left' },
   { id: 'inspector', title: '检查器', side: 'right' },
   { id: 'diagnostics', title: '连通性诊断', side: 'right' },
   { id: 'matrix', title: '矩阵', side: 'right' },
@@ -63,6 +64,53 @@ export const DEFAULT_RIGHT_WEIGHTS: Record<string, number> = {
 export const DEFAULT_ACTIVE_LEFT = 'palette';
 /** 右侧栏默认显示哪一页（检查器） */
 export const DEFAULT_ACTIVE_RIGHT = 'inspector';
+
+/* ────────────────────────────── 最近设备 ────────────────────────────── */
+
+/** 「最近」页最多记住多少台设备（超出时丢掉最旧的） */
+export const RECENT_DEVICE_LIMIT = 12;
+
+/**
+ * 把落盘的最近记录整理成合法列表：丢掉非字符串 / 空串，去重，截到上限。
+ *
+ * 最近记录是"最近优先"（下标 0 最新）。这里只做**形状**整理；设备 id 是否还
+ * 存在于当前场景由场景变更时调用 `pruneRecentDevices` 剔除（要拿到世界才知道）。
+ */
+export function normalizeRecentDevices(value: unknown, limit = RECENT_DEVICE_LIMIT): string[] {
+  if (!Array.isArray(value)) return [];
+  const max = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : RECENT_DEVICE_LIMIT;
+  const out: string[] = [];
+  for (const id of value) {
+    if (typeof id !== 'string' || id.length === 0) continue;
+    if (out.includes(id)) continue;
+    out.push(id);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/**
+ * 记下一次"查看"：把设备提到最前；已在列表里的旧位置移除；超上限丢掉最旧的。
+ * 返回新数组（不原地改），方便调用方比较是否真的发生变化。
+ */
+export function recordRecentDevice(
+  list: readonly string[],
+  deviceId: string,
+  limit = RECENT_DEVICE_LIMIT,
+): string[] {
+  if (deviceId.length === 0) return [...list];
+  const max = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : RECENT_DEVICE_LIMIT;
+  return [deviceId, ...list.filter((id) => id !== deviceId)].slice(0, max);
+}
+
+/** 剔除已经不在当前世界里的设备（删设备 / 换场景后调用），保留其余设备的最近顺序 */
+export function pruneRecentDevices(
+  list: readonly string[],
+  validIds: Iterable<string>,
+): string[] {
+  const valid = new Set(validIds);
+  return list.filter((id) => valid.has(id));
+}
 
 /* ────────────────────────────── 侧栏宽度 ────────────────────────────── */
 
@@ -210,6 +258,13 @@ export interface UiLayout {
   weights: Record<string, number>;
   leftWidth: number;
   rightWidth: number;
+  /**
+   * 「最近」页记录过的设备 id（最近优先，最新在前）。
+   *
+   * 属于**使用偏好**，随布局一起落盘：换场景 / 清空拓扑只剔除已不存在的设备，
+   * 不重置其余记录；重置布局也保留它（它不是"布局"）。
+   */
+  recentDevices: string[];
 }
 
 export const LAYOUT_STORAGE_KEY = 'toposmith.ui.layout.v1';
@@ -241,6 +296,7 @@ export function defaultLayout(): UiLayout {
     weights: { ...DEFAULT_RIGHT_WEIGHTS },
     leftWidth: DEFAULT_LEFT_W,
     rightWidth: DEFAULT_RIGHT_W,
+    recentDevices: [],
   };
 }
 
@@ -275,11 +331,21 @@ export function normalizeLayout(input: unknown, legacyRatio?: number | null): Ui
   const hasStoredLists = Array.isArray(raw.left) || Array.isArray(raw.right);
   // 没被任何一侧提到的旧卡片（或存档被改坏）：按默认侧补回去
   for (const card of DEFAULT_CARDS) {
-    // 旧存档缺「矩阵」时统一补到右栏末尾（见下）；没有存档时按登记表顺序放回诊断之后
-    if (card.id === 'matrix' && hasStoredLists) continue;
+    // 旧存档缺「矩阵」/「最近」时统一补到各自栏末尾（见下）；没有存档时按登记表顺序
+    // 放回诊断之后 / 节点树之后
+    if ((card.id === 'matrix' || card.id === 'recent') && hasStoredLists) continue;
     if (seen.has(card.id)) continue;
     seen.add(card.id);
     (card.side === 'left' ? left : right).push(card.id);
+  }
+  /*
+   * 「最近」是新增的左栏页：旧存档里没有它。与「矩阵」同一策略 —— 补到左栏**末尾**，
+   * 而不是按登记表顺序插在节点树之后 —— 这样用户已排好的左栏顺序与 activeLeft
+   * 原样保留。若用户（在新版本里）已经把最近拖到了右栏，takeIds 已收下它，不会重复补。
+   */
+  if (!seen.has('recent')) {
+    seen.add('recent');
+    left.push('recent');
   }
   /*
    * 「矩阵」是新增的右栏页：旧存档里没有它。一律补到右栏**末尾**，而不是按登记表
@@ -344,5 +410,7 @@ export function normalizeLayout(input: unknown, legacyRatio?: number | null): Ui
       typeof raw.rightWidth === 'number' && Number.isFinite(raw.rightWidth)
         ? Math.round(raw.rightWidth)
         : base.rightWidth,
+    // 旧存档没有这个字段 → 默认空列表；坏项 / 重复 / 超上限在读回时整理掉
+    recentDevices: normalizeRecentDevices(raw.recentDevices),
   };
 }

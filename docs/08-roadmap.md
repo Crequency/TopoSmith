@@ -12,7 +12,7 @@
 
 状态标记：✅ 已实现且已验证 ｜ 🟡 已实现未验证 ｜ ⬜ 未做
 
-**当前质量门（`pnpm check`）**：引擎 **102** 项、前端 **367** 项；`semantic:check`（旧色阶类 0 处）与 `docs:check` 一并校验（README 徽章与 docs 一致）。
+**当前质量门（`pnpm check`）**：引擎 **102** 项、前端 **387** 项；`semantic:check`（旧色阶类 0 处）、`contrast:check`（12 变体 × 44 组对比度）与 `docs:check` 一并校验（README 徽章与 docs 一致）。CI 另有 **Skin QA** 浏览器任务（见 M6）。
 
 | 交付物 | 验收标准 | 状态 |
 |---|---|---|
@@ -406,4 +406,16 @@
 
 **M5 构建**：单包 JS **586.04 kB**（gzip 183.50 kB）+ jsx-runtime 8.77 kB（3.33 kB）+ A1 装饰 4.61 kB（1.30 kB）≈ **599 kB 初始**（贴近 600 kB 预算）；CSS **125.15 kB**（gzip 20.23 kB）。
 
-**M5 未做 / 后续**：A2 左栏「最近」页 / 分组编号 / `S-01` 设备编号等 mockup 元数据细节、验收自动化（IDC 低缩放截图矩阵 / 矩阵单元格对比度门禁 / CI 视觉回归）仍未做；A2 正交走线 / 每皮肤速率色仍按契约不采用。
+**M5 未做 / 后续（当时）**：A2 左栏「最近」页 / 分组编号 / `S-01` 设备编号等 mockup 元数据细节、验收自动化（IDC 低缩放截图矩阵 / 矩阵单元格对比度门禁 / CI 视觉回归）——**M6 已补齐（见下，D-78）**；A2 正交走线 / 每皮肤速率色仍按契约不采用。
+
+### M6 — A2 元数据细节与验收自动化（2026-12-24）
+
+| 需求 | 交付 | 实测 |
+|---|---|---|
+| FR-95 A2 元数据：最近页 / 分组编号 / S-01（D-78） | 左栏新增「最近」页（`Recent.tsx`）：记录最近选中 / 定位设备（最新在前、去重、上限 12；随布局落盘；切换场景 / 删除 / 导入 / 清空时剔除；不进撤销栈）；左栏 3 页签 / 右栏 5 页签 / 共 8 卡片 / 37 命令；设备目录分组标题加 `01`–`07` 编号；A2 反白卡头右侧 `S-01` 短码（`cardCode: 's-index'`，世界顺序，仅 A2，按卡宽让位） | 前端 **387** 项（panels 29 / command-menu 16 / store 64 / motifs + card-code）；`verify-recent.mjs` **62/62**；A2 短码 12 套几何 0 差异、810 台 A2 中位 69.8 ms / p95 85.9 ms；旧存档左栏末尾补 recent；0 console error |
+| FR-95 对比度门禁 | 新增零依赖 `scripts/check-contrast.mjs`（读生成的 skins.css，支持 alpha 逐层合成）：12 变体 × 44 组关键对（正文 / 面板 / 状态 / 图表 / B2/A2/B4 区域 / 矩阵成功与失败格 / 选中环）；接入 `pnpm check` 与 CI Verify；`BatchMatrix` 成功格改 `bg-success-900 text-success-200`、失败格改 `bg-danger-800 text-danger-50`（布局 / 选中环不变） | 528 次比较全部 ≥ 阈值；矩阵成功格最弱 **4.88:1**、失败格最弱 **6.88:1**（修前约 3.99 / 3.77）；`--verbose` 输出 12 变体；12 类 / 43 次 advisory（主按钮 / 选中行 / 页签等，非阻塞）另行记录 |
+| FR-95 12×2 截图矩阵 + CI 浏览器门禁 | 新增 `scripts/skin-qa.mjs`（`pnpm skin:qa`，Playwright 1.62.1 开发依赖）：12 皮肤 × office/IDC 810 低缩放 = 24 张 1600×1000 截图；跨变体几何 / 命中 / 主题检查；右栏 5 页签 / 矩阵 / 左栏 3 页签 / 命令面板 37 条烟测；0 console error。CI 新增 `skin-qa` job（安装 Chromium + Noto CJK、构建、:4173 dev、运行、上传 `skin-qa-screenshots` artifact） | 本地对 31006 通过（11.8s，24/24 PNG，约 8 MiB）；office 15 设备 / 15 链路、IDC 810 / 809 几何跨 12 套完全一致；真实鼠标设备 / 端口命中 PASS；临时 :4173 dry-run 通过；YAML 解析校验通过；`pnpm check` + `pnpm build` 通过 |
+
+**M6 构建**：单包 JS **591.25 kB**（gzip 184.81 kB）+ jsx-runtime 8.77 kB（3.33 kB）+ A1 装饰 4.61 kB（1.30 kB）≈ **605 kB 初始**；CSS **125.27 kB**（gzip 20.25 kB）。单包仍 < 600 kB；初始总和首次略超 600 kB，后续如再增长需按既有计划切分（预置场景生成器 / 矩阵页等）。
+
+**M6 未做 / 后续**：像素级截图 diff 基线尚未引入（当前门禁是真实浏览器截图 artifact + 几何 / 命中 / 主题 / UI 断言）；对比度 advisory 12 类（`on-emphasis` on primary-600/500 主按钮与命令面板选中行、danger-500 hover、A2/B4 页签、surface-800 弱文字、warning-300、A1 暗色速率标签等）不阻塞退出码，需另开任务；A2 正交走线 / 每皮肤速率色仍按契约不采用。

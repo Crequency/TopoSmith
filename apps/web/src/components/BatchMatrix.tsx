@@ -415,10 +415,17 @@ function MatrixView({
                         title={`${source.name} → ${target.name}${target.ip ? `（${target.ip}）` : '（无地址）'}：${
                           cell.ok ? '通' : `不通 · ${cell.reason} · ${REASON_TITLE[cell.reason] ?? cell.reason}`
                         }`}
+                        /*
+                         * 对比度（Issue #7 / review 6486795821 第 3 条）：8px 小字必须 ≥ 4.5:1。
+                         * 原先的半透明 500/75、500/80 叠在 surface-950/40 上，在浅色与 B2 右栏等
+                         * 多个皮肤下只有 3.7–4.4:1；改为实色：成功格用 success-900 底 + success-200 字、
+                         * 失败格用 danger-800 底 + danger-50 字（hover 反色），全 12 个变体 ≥ 4.88:1。
+                         * 由 scripts/check-contrast.mjs 的「矩阵格」门禁钉住。
+                         */
                         className={`flex size-4 shrink-0 items-center justify-center rounded-sm text-[8px] font-semibold leading-none transition ${
                           cell.ok
-                            ? 'bg-success-500/75 text-success-950 hover:bg-success-400'
-                            : 'bg-danger-500/80 text-danger-50 hover:bg-danger-400'
+                            ? 'bg-success-900 text-success-200 hover:bg-success-200 hover:text-success-900'
+                            : 'bg-danger-800 text-danger-50 hover:bg-danger-50 hover:text-danger-800'
                         } ${isSelected ? 'ring-2 ring-primary-300' : ''}`}
                       >
                         {cell.ok ? '✓' : tag}
@@ -434,7 +441,7 @@ function MatrixView({
             <ul className="flex flex-col gap-0.5 text-[10px] leading-snug text-ink-400">
               {matrix.failuresByReason.map((group, index) => (
                 <li key={group.reason}>
-                  <span className="mr-1 inline-flex size-4 items-center justify-center rounded-sm bg-danger-500/80 font-mono text-[8px] font-semibold text-danger-50">
+                  <span className="mr-1 inline-flex size-4 items-center justify-center rounded-sm bg-danger-800 font-mono text-[8px] font-semibold text-danger-50">
                     {reasonTag(index)}
                   </span>
                   <code className="font-mono text-danger-200">{group.reason}</code>

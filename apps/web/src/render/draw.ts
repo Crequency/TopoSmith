@@ -148,6 +148,14 @@ const HOVER_FADE = 0.42;
 const CARD_TITLE_BAR_H = 24;
 
 /**
+ * 反白标题条右侧的设备短码（A2）：按世界设备序号的 1-based 序号输出 `S-01`、`S-02`…。
+ * 序号 ≥ 100 时自然扩位（`S-100`），不截断、不丢前导零规则。
+ */
+export function formatCardCode(ordinal: number): string {
+  return `S-${String(Math.max(1, Math.floor(ordinal))).padStart(2, '0')}`;
+}
+
+/**
  * 观察面的颜色（FR-52）：正面 = 亮青，背面 = 琥珀。
  * 这两个值原本是画在卡片上的"正面/背面"文字的填充色，现在改用于翻转按钮的边框与图标。
  * 兼容导出保留默认暗色值；运行时绘制使用 `palette.faceFront / palette.faceRear`。
@@ -455,6 +463,11 @@ export interface DrawParams {
   pathDeviceIds: string[];
   pathLinkIds: string[];
   pathStepByDevice: Map<string, number>;
+  /**
+   * 本帧设备短码编号表（device id → 1-based 序号）。
+   * drawScene 按 world.ordered 每帧建一次（O(n)）；卡片只查表，不做逐卡 indexOf。
+   */
+  cardCodeIndex?: ReadonlyMap<string, number>;
   flow: FlowView | null;
   /**
    * 本帧使用的画布调色板。Canvas 每次重绘传入（按 skin|mode 缓存的对象）；
@@ -485,7 +498,13 @@ export function drawScene(ctx: CanvasRenderingContext2D, params: DrawParams): vo
   for (const link of world.links) {
     cablePaths.set(link.id, linkPath(world, link, params.cableSway?.get(link.id)));
   }
-  const frameParams: DrawParams = { ...baseParams, cablePaths };
+  // A2 短码编号：world.ordered 的 1-based 序号。每帧只建一次表（O(n)），
+  // 810 台设备也不能每张卡再 indexOf 一次；其它皮肤（cardCode='none'）不建表。
+  const cardCodeIndex = new Map<string, number>();
+  if (palette.motifs.cardCode === 's-index') {
+    world.ordered.forEach((device, index) => cardCodeIndex.set(device.id, index + 1));
+  }
+  const frameParams: DrawParams = { ...baseParams, cablePaths, cardCodeIndex };
   for (const link of world.links) drawCable(ctx, frameParams, link, 'stroke');
 
   // ── 吸附引导线
@@ -1331,13 +1350,33 @@ function drawDeviceCard(
     2,
   );
 
+  // 反白标题条右侧短码（A2）：按 world.ordered 序号 S-01…，右对齐在标题条里。
+  // 与名称共用一条标题栏：先量短码宽度，名称的截断宽度让出这段空间，二者不会重叠。
+  let codeWidth = 0;
+  const ordinal = inverseTitle && palette.motifs.cardCode === 's-index'
+    ? params.cardCodeIndex?.get(device.id)
+    : undefined;
+  if (ordinal !== undefined) {
+    const code = formatCardCode(ordinal);
+    ctx.save();
+    ctx.font = `500 ${Math.round(9.5 * camera.k)}px ${palette.fontMono}`;
+    ctx.fillStyle = palette.motifs.cardTitleInk;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(code, at.x + w - 12 * camera.k, at.y + (CARD_TITLE_BAR_H / 2) * camera.k);
+    codeWidth = ctx.measureText(code).width;
+    ctx.restore();
+  }
+
   // 名称
   ctx.font = `600 ${Math.round(12.5 * camera.k)}px ${palette.fontSans}`;
   ctx.fillStyle = inverseTitle ? palette.motifs.cardTitleInk : palette.text;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
+  // 短码占据标题条右侧（右内边距 12 + 间隔 6），名称可用宽度相应收窄
+  const nameMaxWidth = codeWidth > 0 ? w - 60 * camera.k - codeWidth : w - 56 * camera.k;
   ctx.fillText(
-    truncate(ctx, device.name, w - 56 * camera.k),
+    truncate(ctx, device.name, nameMaxWidth),
     at.x + 42 * camera.k,
     at.y + 9 * camera.k,
   );

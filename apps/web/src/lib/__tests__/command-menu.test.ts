@@ -54,8 +54,8 @@ describe('命令菜单数据', () => {
     expect(COMMANDS.every((command) => command.wired)).toBe(true);
     expect(COMMANDS.every((command) => command.action !== undefined)).toBe(true);
     expect(unwiredCount()).toBe(0);
-    // 10 外观 + 5 视图 + 4 场景 + 4 编辑 + 5 诊断 + 8 布局（重置 + 七个面板） = 36
-    expect(COMMANDS).toHaveLength(36);
+    // 10 外观 + 5 视图 + 4 场景 + 4 编辑 + 5 诊断 + 9 布局（重置 + 八个面板） = 37
+    expect(COMMANDS).toHaveLength(37);
     expect(COMMANDS.filter((command) => command.group === '外观')).toHaveLength(
       SKINS.length + APPEARANCE_MODES.length + 1,
     );
@@ -63,7 +63,7 @@ describe('命令菜单数据', () => {
     expect(COMMANDS.filter((command) => command.group === '场景')).toHaveLength(4);
     expect(COMMANDS.filter((command) => command.group === '编辑')).toHaveLength(4);
     expect(COMMANDS.filter((command) => command.group === '诊断')).toHaveLength(5);
-    // 布局 = 重置 + 每个面板一条页签切换（七个面板）
+    // 布局 = 重置 + 每个面板一条页签切换（八个面板）
     expect(COMMANDS.filter((command) => command.group === '布局')).toHaveLength(1 + DEFAULT_CARDS.length);
     expect(unwiredCount()).toBeLessThan(COMMANDS.length);
   });
@@ -95,10 +95,10 @@ describe('命令菜单数据', () => {
     }
   });
 
-  it('布局组包含七个面板的页签切换命令，覆盖全部 DEFAULT_CARDS（含矩阵）', () => {
+  it('布局组包含八个面板的页签切换命令，覆盖全部 DEFAULT_CARDS（含矩阵与最近）', () => {
     const tabs = COMMANDS.filter((command) => command.action?.type === 'layout.tab');
     expect(tabs).toHaveLength(DEFAULT_CARDS.length);
-    expect(tabs).toHaveLength(7);
+    expect(tabs).toHaveLength(8);
     for (const card of DEFAULT_CARDS) {
       const command = COMMANDS.find((item) => item.id === `layout.tab.${card.id}`);
       expect(command).toMatchObject({
@@ -111,6 +111,10 @@ describe('命令菜单数据', () => {
     expect(COMMANDS.find((item) => item.id === 'layout.tab.matrix')).toMatchObject({
       label: '面板：矩阵',
       action: { type: 'layout.tab', cardId: 'matrix' },
+    });
+    expect(COMMANDS.find((item) => item.id === 'layout.tab.recent')).toMatchObject({
+      label: '面板：最近',
+      action: { type: 'layout.tab', cardId: 'recent' },
     });
   });
 
@@ -255,6 +259,8 @@ describe('命令过滤与分组', () => {
     expect(flattenCommands(panelOnly)).toHaveLength(DEFAULT_CARDS.length);
     // 矩阵面板可按中文关键词命中（命令 id 与标签都含“矩阵”）
     expect(flattenCommands(filterCommands('矩阵')).map((c) => c.id)).toEqual(['layout.tab.matrix']);
+    // 最近面板可按中文关键词命中
+    expect(flattenCommands(filterCommands('最近')).map((c) => c.id)).toEqual(['layout.tab.recent']);
   });
 
   it('自定义命令集也能用（将来接入真命令时替换数据源即可）', () => {

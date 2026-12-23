@@ -722,8 +722,9 @@ activeRight / 宽度）。
 
 侧栏由若干**页面**组成，左右两侧都用**页签**（一次显示一页）：
 
-- **左栏**：设备目录 / 节点树；**右栏**：检查器 / 连通性诊断 / 矩阵 / 场景对比 / 教学判分
+- **左栏**：设备目录 / 节点树 / 最近；**右栏**：检查器 / 连通性诊断 / 矩阵 / 场景对比 / 教学判分
   （批量可达性在独立「矩阵」页）。默认 `activeLeft=palette`、`activeRight=inspector`。
+- **「最近」页**：列出最近选中 / 定位的设备（最新在前、去重、上限 12；随布局落盘；切换场景 / 删除 / 导入时剔除；点击选中并居中，右上「清空」不影响拓扑 / 撤销栈）。
 - **页签 = 页面的标题 + 拖拽手柄**：在页签条内横向拖动换位；拖到另一侧的页签条即换栏
   （两侧共用一份横向落点算法）；页面内容跟着 id 走（`components/cards.tsx` 单点分发，未知 id 明确提示）。
 - **键盘**：`←/→` 切页并移动焦点（WAI-ARIA tabs 惯例）、`Alt+←/→` 双向换栏（焦点跟随）、
@@ -733,13 +734,14 @@ activeRight / 宽度）。
   页面被搬走后选中页签重新落定。堆叠面板的 `weights` / `collapsed` 字段保留兼容，但当前没有 UI。
 
 **验收**：默认 activeLeft=palette、activeRight=inspector，一次只渲染当前页；
-五个右栏页签点击切换，批量可达性只在「矩阵」页、诊断页不重复；左↔右互拖、同侧重排与落点指示条均正确；
-`Alt+←/→` 双向换栏且焦点跟随；刷新后 activeRight 保持；旧存档（缺 activeRight / 缺 matrix / 旧宽度）迁移正确；
-页面搬走后 active 重新落定；A2 / B4 页签条调色板与 B2 右侧深色面板变量在页签下仍然生效；
-23 项布局单测（`panels.test.ts`）+ 54 项 store 测试（含 activeRight / moveCard / matrix）覆盖读写与容错；
-`verify-palette-matrix.mjs` 50/50 项断言（1600×1000 / 1440×900，含旧存档迁移、拖拽、矩阵运行）全绿。
+左栏 3 页签 / 右栏 5 页签 / 共 8 卡片，批量可达性只在「矩阵」页、诊断页不重复；
+左↔右互拖、同侧重排与落点指示条均正确；`Alt+←/→` 双向换栏且焦点跟随；刷新后 activeLeft / activeRight 保持；
+旧存档（缺 activeRight / 缺 matrix / 缺 recent / 旧宽度）迁移正确（matrix 追加右栏末尾、recent 追加左栏末尾，保留用户顺序）；
+「最近」页记录 / 清空 / 定位 / 迁移见 FR-95；A2 / B4 页签条调色板与 B2 右侧深色面板变量在页签下仍然生效；
+29 项布局单测（`panels.test.ts`）+ 64 项 store 测试 + 16 项命令菜单测试覆盖读写与容错；
+`verify-recent.mjs` 62/62（1600×1000，含最近 / 页签 / 37 命令 / 分组编号）全绿。
 
-### FR-71 命令菜单（Ctrl/Cmd+Shift+P，36 条命令全部接入）[M0]
+### FR-71 命令菜单（Ctrl/Cmd+Shift+P，37 条命令全部接入）[M0]
 `Ctrl+Shift+P`（macOS 为 `⌘⇧P`，与 VSCode 一致）打开命令菜单：搜索框（带 `>` 前缀与
 放大镜）、分组列表（外观 / 视图 / 场景 / 编辑 / 诊断 / 布局，带分组图标）、行左侧图标、
 高亮行实色 + accent rail、行右侧快捷键键帽、
@@ -747,17 +749,17 @@ activeRight / 宽度）。
 输入即时过滤（大小写无关的子串匹配，含分组名与 id）、无命中给空状态、`Esc` 关闭、
 再按一次快捷键关闭（切换语义）、点遮罩关闭；组合键在输入框里也生效（与 VSCode 一致）。
 
-**全部命令已接入**（共 36 条，`wired: true` + 类型化 action，面板加宽至 `max-w-2xl`）：
+**全部命令已接入**（共 37 条，`wired: true` + 类型化 action，面板加宽至 `max-w-2xl`）：
 - 外观：六皮肤 / 三模式 / 打开设置；
 - 视图：适应视图 / 放大 / 缩小 / 复位 100% / 切换网格吸附；
 - 场景：预置场景弹窗 / 新建空场景 / 导入场景 / 导出场景；
 - 编辑：撤销 / 重做 / 全选设备 / 删除选中；
 - 诊断：可达性 / 数据包链路 / 通讯速度 / DNS 解析 / 清空 DNS 缓存；
-- 布局：重置侧栏布局 + 七个面板的页签切换（设备目录 / 节点树 / 检查器 / 连通性诊断 / 矩阵 / 场景对比 / 教学判分）。
+- 布局：重置侧栏布局 + 八个面板的页签切换（设备目录 / 节点树 / 最近 / 检查器 / 连通性诊断 / 矩阵 / 场景对比 / 教学判分）。
 选中后执行真实 store 动作或浏览器 I/O，关闭面板并给出结果提示；底部显示命令总数，
 不再有「未接入」徽标 / 占位说明。折叠 / 展开全部卡片两条占位命令随右栏标签页一起移除。
 
-**验收**：快捷键打开后输入框聚焦（`aria-label="命令搜索"`）、6 个分组、36 条命令、
+**验收**：快捷键打开后输入框聚焦（`aria-label="命令搜索"`）、6 个分组、37 条命令、
 无「未接入」标签 / 底部提示、首项高亮（端到端）；`↓↓` / `↑` 跨分组移动高亮；
 输入"诊断"命中诊断组（及 id 含 diagnostics 的布局面板命令）、输入无关词走空状态；
 `Enter` / 点击真实执行：吸附切换、放大与复位、全选、切右栏页签、重置布局、预置弹窗、
@@ -1211,7 +1213,7 @@ MIMO 三波束、十一条关联、无断链、覆盖层有像素且在动、切
 要求旧色阶类 0 处、实际使用的语义色都在 `@theme` 里定义，回退即失败。
 
 **验收**：`pnpm semantic:check` 通过（旧色阶类 0 处 / 语义映射 63 项）；
-`pnpm check` 全绿（102 engine + 367 web）；`pnpm build` 与 12 套生产截图视觉不变。
+`pnpm check` 全绿（102 engine + 387 web + contrast:check）；`pnpm build` 与 12 套生产截图视觉不变。
 
 ### FR-94 画布母题、C1 工位控件与 B 系细节（M5 / D-77）[M0]
 
@@ -1233,12 +1235,46 @@ MIMO 三波束、十一条关联、无断链、覆盖层有像素且在动、切
   - **B2**：`RACK FACE · U12` 白胶带与 `U09–U12` 位号标签；
   - **B4**：四边 12px 蓝墨水洗、标尺细分刻度、`DWG … REV B` 制图注记；
   - 全部保持 pointer-events-none 与既有避让 / 隐藏断点，`elementFromPoint` 命中 `CANVAS`。
-- **命令面板视觉与矩阵页签**：见 FR-60 / FR-70 / FR-71（D-77：面板加宽至 `max-w-2xl`、分组/行图标、高亮 rail；批量可达性拆成独立 `matrix` 页签，共 5 页签 / 7 卡片 / 36 条命令）。
+- **命令面板视觉与矩阵页签**：见 FR-60 / FR-70 / FR-71（D-77：面板加宽至 `max-w-2xl`、分组/行图标、高亮 rail；批量可达性拆成独立 `matrix` 页签；M5 时为 5 页签 / 7 卡片 / 36 条命令，M6 加「最近」后为 3 左页 / 5 右页 / 8 卡片 / 37 条命令，见 FR-95）。
 
 **验收**：`render/__tests__/motifs.test.ts` 6 项；12 套 office 几何探针差异全 0；810 台切换 ≤ 120 ms；
 A1 hatch / A2 反白卡头 / 点阵 / 块面标签 / C1 点阵网格截图目检（浅深）；C1 `verify-c1.mjs` 28/28；
 B1/B2/B4 在 1600 / 1280 × light/dark 与图例 / 帮助 / 流控 / 卡片零重叠；
-`verify-palette-matrix.mjs` 50/50（5 页签 / 36 条命令 / 旧存档迁移）；`pnpm check`（102 + 367）与构建全绿。
+`verify-palette-matrix.mjs` 50/50（5 页签 / 36 条命令 / 旧存档迁移，M5 当时）；M6 的 37 条命令 / 3 左页 / 8 卡片由 `verify-recent.mjs` 62/62 与 `scripts/skin-qa.mjs` 覆盖；`pnpm check`（102 + 367）与构建全绿。
+
+### FR-95 A2 元数据细节与验收自动化（M6 / D-78）[M0]
+
+**A2 mockup 元数据**
+
+- **「最近」页**：左栏第 3 页（设备目录 / 节点树 / 最近）。记录最近**选中 / 定位**的设备：
+  最新在前、去重、上限 12；`applySelection` 统一记录（画布点选 / 多选 / 端口选择 / 节点树 / 最近页定位），
+  `clearSelection` 与只选线缆不记录；只写 `uiLayout` 并落盘，不进撤销栈；切换场景 / 删除 / 导入 / 清空时
+  按新世界剔除；启动读盘时剔除悬空 id；`清空` 不影响选区 / 拓扑 / 历史。
+  旧存档缺 `recent` 时补到左栏末尾，保留用户顺序 / `activeLeft` / 宽度；`resetLayout` 保留最近记录。
+- **分组编号**：设备目录每个分组标题前缀 `01`…`07`（`TEMPLATE_GROUPS` 顺序，10px mono `text-ink-500`）；
+  240 / 180px 宽度下均不溢出，长标题 truncate + title。
+- **设备 `S-01` 短编号**：`CanvasMotifs.cardCode: 'none' | 's-index'`（仅 A2 = `s-index`）；按 `world.ordered` 顺序
+  生成 1-based 序号并每帧建一次映射（O(n)）；A2 反白卡头右侧右对齐画 `S-01`，名称截断让出短码宽度；
+  不改变卡片尺寸 / 端口 / 命中 / 选区；其它皮肤 none；≥100 自然扩位（S-100 / S-810）。
+
+**验收自动化**
+
+- **对比度门禁**（`scripts/check-contrast.mjs`，零依赖，接入 `pnpm check` + CI Verify）：读生成的 `skins.css`，
+  解析 12 变体 + B2 右栏 / A2 / B4 页签区域 token，支持 alpha 逐层合成；12 变体 × 44 组关键对（正文 4.5:1 /
+  图形 3:1），含矩阵成功 / 失败格有效底色与选中环。矩阵成功格改 `bg-success-900 text-success-200`、失败格改
+  `bg-danger-800 text-danger-50`（布局 / 选中环不变）；成功格最弱 4.88:1、失败格最弱 6.88:1。
+  另有 12 类 advisory（主按钮 / 命令面板选中行 `on-emphasis` on primary-500/600、danger-500 hover、A2/B4 页签、
+  surface-800 弱文字、warning-300、A1 暗色速率标签等）只打印、不阻塞，需另开任务修。
+- **12×2 截图矩阵 + CI 浏览器门禁**（`scripts/skin-qa.mjs`，`pnpm skin:qa`；Playwright 1.62.1 开发依赖）：
+  12 皮肤 × office / IDC 810 低缩放 = 24 张 1600×1000 PNG → `--out`（默认 `artifacts/skin-qa`，CI artifact）；
+  检查跨变体几何 / 命中 / 主题（`--skin-surface-canvas`、theme-color、dataset、world 引用不变）、真实鼠标设备 / 端口命中、
+  左栏 3 页签 / 右栏 5 页签 / 矩阵切换 / 命令面板 37 条、0 console/pageerror。CI 新增 `skin-qa` job（needs verify；
+  安装 Chromium + Noto CJK、build、:4173 dev 等待、运行、上传 `skin-qa-screenshots` artifact）。
+- **未做**：像素级截图 diff 基线；上述 contrast advisory。
+
+**验收**：`pnpm check`（102 engine + 387 web + semantic:check + contrast:check + docs:check）全绿；
+`verify-recent.mjs` 62/62；`scripts/skin-qa.mjs` 本地 24/24 通过（约 12s）；A2 短码 12 套几何 0 差异、810 台 A2 中位 69.8 ms；
+`pnpm build` 单包 591.25 kB（< 600 kB）；CI `skin-qa` job 在 PR 上跑通并上传截图 artifact。
 
 ---
 

@@ -30,6 +30,7 @@ describe('母题数据表', () => {
     expect(DEFAULT_MOTIFS.gridStyle).toBe('lines');
     expect(DEFAULT_MOTIFS.cardTitleStyle).toBe('default');
     expect(DEFAULT_MOTIFS.speedLabelStyle).toBe('pill');
+    expect(DEFAULT_MOTIFS.cardCode).toBe('none');
     expect(DEFAULT_PALETTE.motifs).toBe(DEFAULT_MOTIFS);
   });
 
@@ -40,6 +41,11 @@ describe('母题数据表', () => {
     expect(SKIN_MOTIFS['a2-swiss'].coverageTexture).toBe('dots');
     expect(SKIN_MOTIFS['a2-swiss'].cardTitleStyle).toBe('inverse');
     expect(SKIN_MOTIFS['a2-swiss'].speedLabelStyle).toBe('block');
+    // A2 反白标题条右侧短码 S-01…；其它皮肤一律不显示短码
+    expect(SKIN_MOTIFS['a2-swiss'].cardCode).toBe('s-index');
+    for (const id of SKIN_IDS) {
+      expect(SKIN_MOTIFS[id].cardCode).toBe(id === 'a2-swiss' ? 's-index' : 'none');
+    }
     // A2 反白标题条：黑底 + 纸白字，与明暗模式无关
     expect(SKIN_MOTIFS['a2-swiss'].cardTitleBg).toBe('#111110');
     expect(SKIN_MOTIFS['a2-swiss'].cardTitleInk).toBe('#f7f6f1');
@@ -88,6 +94,7 @@ describe('currentCanvasPalette 读取母题', () => {
       '--skin-canvas-grid-style': 'dots',
       '--skin-canvas-card-title-style': 'inverse',
       '--skin-canvas-speed-label-style': 'block',
+      '--skin-canvas-card-code': 's-index',
       '--skin-canvas-card-title-bg': '#000000',
       '--skin-canvas-card-title-ink': '#ffffff',
     });
@@ -98,6 +105,7 @@ describe('currentCanvasPalette 读取母题', () => {
       gridStyle: 'dots',
       cardTitleStyle: 'inverse',
       speedLabelStyle: 'block',
+      cardCode: 's-index',
       cardTitleBg: '#000000',
       cardTitleInk: '#ffffff',
     });
@@ -106,6 +114,7 @@ describe('currentCanvasPalette 读取母题', () => {
     stubDom('b1-oscilloscope', 'dark', {
       '--skin-canvas-coverage-texture': 'zigzag',
       '--skin-canvas-grid-style': '',
+      '--skin-canvas-card-code': 'qr',
     });
     // 模块缓存按 skin|mode，清掉缓存后重新读取
     vi.resetModules();

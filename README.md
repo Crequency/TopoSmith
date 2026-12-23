@@ -18,8 +18,8 @@
 <p align="center">
   <a href="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml"><img src="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/tests-102%20engine%20%C2%B7%20367%20web-brightgreen" alt="Tests">
-  <img src="https://img.shields.io/badge/build-586%20kB%20%C2%B7%20184%20kB%20gzip-blue" alt="Build size">
+  <img src="https://img.shields.io/badge/tests-102%20engine%20%C2%B7%20387%20web-brightgreen" alt="Tests">
+  <img src="https://img.shields.io/badge/build-591%20kB%20%C2%B7%20185%20kB%20gzip-blue" alt="Build size">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6" alt="TypeScript strict">
   <img src="https://img.shields.io/badge/backend-none-8b5cf6" alt="No backend">
   <img src="https://img.shields.io/badge/status-M0-orange" alt="Status: M0">
@@ -54,10 +54,10 @@ TopoSmith 不是逐包网络仿真器，而是**确定性推演器**：从拓扑
   设备被拖出覆盖圈（或不在扇区朝向内）时关联当场断开，并说明还差几米（[D-57](docs/DECISIONS.md)）
 - 框选与 Ctrl/Shift 多选；六向对齐 + 两轴等距分布；网格与节点吸附（带引导线）
 - 撤销重做（含拖动事务合并）、导入导出、节点树（搜索 / 排序 / 双击定位）
-- **侧栏页面可排版**：**两侧都用页签**——左栏「设备目录 / 节点树」，右栏「检查器 / 连通性诊断 / 矩阵 / 场景对比 / 教学判分」；默认右栏宽 560px，页面可跨侧拖动、换位（键盘 `Alt+←/→` 亦可），布局与宽度都会记住；批量可达性拆成独立「矩阵」页签，诊断页保留 DNS 缓存操作
-- **命令菜单** `Ctrl/Cmd+Shift+P`：VSCode 习惯的面板（搜索 / 分组图标 / 键盘导航 / 加宽面板 / 高亮 rail）；**36 条命令全部可执行**（外观 / 视图 / 场景 / 编辑 / 诊断 / 布局，含七个面板的页签切换），不再有「未接入」占位
+- **侧栏页面可排版**：**两侧都用页签**——左栏「设备目录 / 节点树 / 最近」，右栏「检查器 / 连通性诊断 / 矩阵 / 场景对比 / 教学判分」；默认右栏宽 560px，页面可跨侧拖动、换位（键盘 `Alt+←/→` 亦可），布局与宽度都会记住；批量可达性拆成独立「矩阵」页签，诊断页保留 DNS 缓存操作；「最近」页记录最近选中 / 定位的设备（点击选中并居中，刷新保留）
+- **命令菜单** `Ctrl/Cmd+Shift+P`：VSCode 习惯的面板（搜索 / 分组图标 / 键盘导航 / 加宽面板 / 高亮 rail）；**37 条命令全部可执行**（外观 / 视图 / 场景 / 编辑 / 诊断 / 布局，含八个面板的页签切换），不再有「未接入」占位
 - **按住 `Space` 在画布任意位置拖拽平移**：左键可从空白、设备、线缆乃至右上图例 / 右下帮助 / 左下流控上起手，不必先点画布；中键同样可从任意位置起手，窗口失焦会自动复位，并显示抓取手型光标
-- **Skin 系统**：六种设计语言（A1 测绘图 / C1 工位 / B2 机架面牌 / B4 蓝图工作台 / A2 瑞士网格 / B1 示波器台）× 浅 / 深 = 12 套；「设置 → 外观」即时切换、按设备记住、不进场景与分享链接；画布几何、物理、命中与推演结果都不变。区域材质（B2 黑右栏 / A2 黑页签 / B4 蓝墨标题条）与每套皮肤的签名装饰（A1 图框 / 标尺 / 图签、C1 坐标 HUD、B2 工单条、B4 蓝图图框 / 校核章、A2 巨型 01、B1 CH 读数）已就位；**画布母题**（A1 覆盖 hatch、A2 反白卡头 / 点阵覆盖 / 块面标签、C1 点阵网格）与 **C1 工位控件**（LOD 状态 / 工具轨 / 小地图）已补齐；组件 className 已全量迁到语义色类（surface / ink / line / primary / success / warning / danger / on-emphasis；[D-73](docs/DECISIONS.md)、[D-74](docs/DECISIONS.md)、[D-75](docs/DECISIONS.md)、[D-77](docs/DECISIONS.md)）
+- **Skin 系统**：六种设计语言（A1 测绘图 / C1 工位 / B2 机架面牌 / B4 蓝图工作台 / A2 瑞士网格 / B1 示波器台）× 浅 / 深 = 12 套；「设置 → 外观」即时切换、按设备记住、不进场景与分享链接；画布几何、物理、命中与推演结果都不变。区域材质（B2 黑右栏 / A2 黑页签 / B4 蓝墨标题条）与每套皮肤的签名装饰（A1 图框 / 标尺 / 图签、C1 坐标 HUD、B2 工单条、B4 蓝图图框 / 校核章、A2 巨型 01、B1 CH 读数）已就位；**画布母题**（A1 覆盖 hatch、A2 反白卡头 / 点阵覆盖 / 块面标签 / 卡头 `S-01` 短编号、C1 点阵网格）、**C1 工位控件**（LOD 状态 / 工具轨 / 小地图）与左栏分组 `01`–`07` 编号 / 「最近」页已补齐；组件 className 已全量迁到语义色类（surface / ink / line / primary / success / warning / danger / on-emphasis；[D-73](docs/DECISIONS.md)、[D-74](docs/DECISIONS.md)、[D-75](docs/DECISIONS.md)、[D-77](docs/DECISIONS.md)）
 
 **推演与诊断（四类，全部带证据链）**
 - **可达性**：能不能通，不通卡在哪一跳、原因码是什么
@@ -196,8 +196,9 @@ toposmith/
 
 ## 质量
 
-- **单测在仓库里**：引擎 102 项（Node，无 jsdom）、前端 367 项（几何 / 覆盖交互 / 端口布局 / 侧栏布局 /
-  Skin 外观与画布调色 / 画布母题 / 语义色类 / 命令菜单 / store 行为 / 九套预置场景的行为承诺）；`pnpm check` 一次跑完；
+- **单测在仓库里**：引擎 102 项（Node，无 jsdom）、前端 387 项（几何 / 覆盖交互 / 端口布局 / 侧栏布局 /
+  Skin 外观与画布调色 / 画布母题 / 语义色类 / 命令菜单 / 最近记录 / store 行为 / 九套预置场景的行为承诺）；`pnpm check` 一次跑完；
+- **对比度门禁**：`pnpm contrast:check` 对 12 变体 × 44 组关键对（含矩阵成功 / 失败格的有效底色合成、选中环）做 WCAG 校验；CI 还新增 **Skin QA** 浏览器任务（Chromium，12 套 × office/IDC 24 张截图 artifact + 几何 / 命中 / 主题 / 页签 / 命令面板烟测，0 console error）；
 - **端到端与规模压测**用真实 Chromium 驱动，覆盖画布交互、四类诊断、侧栏排版与性能预算，
   实测数据记在 [`docs/08-roadmap.md`](docs/08-roadmap.md)（810 台设备场景：拖动中位帧 33 ms）；
   脚本与截图属**本机产物**，放在工作区级 `.meta/crequency/toposmith/verify/`（不入库，见工作区 `AGENTS.md`）；

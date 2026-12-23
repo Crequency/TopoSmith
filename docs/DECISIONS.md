@@ -1580,4 +1580,29 @@
   - 矩阵独立页签后右栏 5 页签一次只显示一页；旧 `verify-ia.mjs` 的 4 页签断言由 `palette-matrix/verify-palette-matrix.mjs` 取代；
   - A2 mockup 的「最近」左栏页 / 分组编号 / `S-01` 编号等元数据细节、验收自动化（IDC 低缩放截图矩阵 / 矩阵单元对比度门禁 / CI 视觉回归）仍未做；
   - A2 正交走线、每皮肤速率色等仍按 `CANVAS-CONTRACT` 不采用。
+- **M6 修订（D-78）**：「最近」页 / 分组编号 / A2 `S-01` 编号与验收自动化在 M6 完成；命令 36 → 37、卡片 7 → 8、左页签 2 → 3。
 - **状态**：✅ 生效（2026-12-24）；提交到 PR #2（Issue #6）。
+
+## D-78 M6：A2 元数据细节（最近 / 分组编号 / S-01）与验收自动化
+
+- **背景**：用户确认继续做上一条回复列出的剩余项；建议整理为 PR #2 Code Review `6486795821`（2026-12-24），Issue #7。
+- **决策**：
+  1. **「最近」页**：左栏新增第 3 页 `recent`（设备目录 / 节点树 / 最近），全站 8 卡片 / 37 命令；`UiLayout.recentDevices`（默认 []、上限 12）随布局落盘。`applySelection`（点选 / 多选 / 端口选择）统一把设备提到最前；`clearSelection` 与只选线缆不记录；只写 `uiLayout`，不进撤销栈。`mutate`、`undo` / `redo`、`loadScenario` / `loadPreset` / `clearScenario` / `importJson` 按新世界剔除悬空 id；启动读盘也剔一遍；`resetLayout` 保留最近记录；`clearRecentDevices` 只清记录。旧存档缺 `recent` 时补到左栏末尾（保留顺序 / `activeLeft` / 宽度）。Recent 页点击行调用 `focusDevice`（选中 + 居中 + 提前）；空态 / 清空 / 可访问名称齐备。
+  2. **分组编号**：设备目录分组标题前缀 `01`–`07`（`TEMPLATE_GROUPS` 顺序，10px mono `text-ink-500`）；全皮肤共享，240 / 180px 不溢出。
+  3. **A2 `S-01`**：`CanvasMotifs.cardCode: 'none' | 's-index'`（仅 A2），drawScene 按 `world.ordered` 建一次 id→1-based 序号映射（O(n)）并经 DrawParams 传卡片；`drawDeviceCard` 在反白标题条右侧右对齐画 `S-01`，名称 truncate 让出宽度；不改卡片尺寸 / 端口 / 命中 / 选区；≥100 自然扩位。
+  4. **对比度门禁**：`scripts/check-contrast.mjs` 零依赖，读生成的 `skins.css`，解析 12 变体与 B2 右栏 / A2 / B4 页签区域 token，按 alpha 逐层合成有效底色；44 组门禁对 × 12 变体 = 528 次比较（正文 4.5:1 / 图形 3:1），覆盖正文 / 面板 / 状态 / 图表 / 区域 / 矩阵成功与失败格 / 选中环。矩阵格旧配色（success-500/75 on success-950、danger-500/80 on danger-50）实测最低约 3.99 / 3.77，未达标；改为成功格 `bg-success-900 text-success-200`、失败格 `bg-danger-800 text-danger-50`（hover 反色），布局 / 选中环 / 语义不变；最弱 4.88:1 / 6.88:1。
+  5. **验收自动化**：新增 `scripts/skin-qa.mjs`（Playwright 1.62.1 开发依赖）：12 皮肤 × office / IDC 810 低缩放 = 24 张 1600×1000 截图（`--out` 默认 `artifacts/skin-qa`，已 gitignore）；跨变体校验 dataset / theme-color / `--skin-surface-canvas` / world 引用、关键几何与命中、左栏 3 页签 / 右栏 5 页签 / 矩阵 / 命令面板 ≥36（实测 37）、真实鼠标设备与端口命中、0 console error。CI 新增 `skin-qa` job（needs verify；安装 Chromium + Noto CJK、build、:4173 dev 等待、运行、上传 `skin-qa-screenshots` artifact）；Verify 补 `semantic:check` 与 `contrast:check` 步骤。
+- **验证**（2026-12-24）：
+  - `pnpm check`：引擎 102 + 前端 **387**（panels 29 / command-menu 16 / store 64 / motifs + card-code 等）；`semantic:check`、`contrast:check`（528 组全过）、`docs:check` 通过；
+  - 最近页 / 分组编号 / 37 命令：`verify-recent.mjs` **62/62**（1600×1000，含刷新持久化、删除 / 预置 / 导入剔除、清空、跨栏拖拽、240/180px 编号）；
+  - A2 `S-01`：12 套几何探针差异全 0；810 台 A2 light↔dark 6 次切换中位 69.8 ms / p95 85.9 ms；长名称截断测试；
+  - 对比度：矩阵成功格最弱 **4.88:1**、失败格 **6.88:1**、选中环 5.57:1；12 类 / 43 次 advisory 打印不阻塞；
+  - 浏览器：`scripts/skin-qa.mjs` 对 31006 通过（约 11.8s，24/24 PNG 约 8 MiB）；office 15 设备 / IDC 810 设备跨 12 套几何一致；真实鼠标命中 PASS；命令面板 37 条；
+  - CI：`skin-qa` job 已加入工作流并在 PR 提交后验证；`pnpm build` 单包 **591.25 kB**（gzip 184.81 kB）+ jsx-runtime 8.77 kB + A1 装饰 4.61 kB ≈ **605 kB 初始**；CSS **125.27 kB**（gzip 20.25 kB）；
+  - 12 套截图、README 主图重拍。
+- **代价 / 后续**：
+  - 初始总量约 605 kB（单包 591 < 600）—— 首次略超 600 初始总和；再增长需切分（预置场景 / 矩阵页等）；
+  - 像素级截图 diff 基线未引入（当前为真实浏览器截图 artifact + 几何 / 命中 / 主题 / UI 门禁）；
+  - 对比度 advisory 12 类（主按钮 / 命令面板选中行 on-emphasis on primary-500/600；danger-500 hover；A2/B4 页签；surface-800 弱文字；warning-300；A1 暗色速率标签；速率标签不在门禁内等）需另开任务；
+  - A2 正交走线 / 每皮肤速率色仍按契约不采用。
+- **状态**：✅ 生效（2026-12-24）；提交到 PR #2（Issue #7）。

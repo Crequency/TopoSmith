@@ -43,6 +43,8 @@ export const CARD_TITLE_STYLES = ['default', 'inverse'] as const;
 export type CardTitleStyle = (typeof CARD_TITLE_STYLES)[number];
 export const SPEED_LABEL_STYLES = ['pill', 'block'] as const;
 export type SpeedLabelStyle = (typeof SPEED_LABEL_STYLES)[number];
+export const CARD_CODES = ['none', 's-index'] as const;
+export type CardCode = (typeof CARD_CODES)[number];
 
 /** 一套皮肤的完整画布母题数据 */
 export interface CanvasMotifs {
@@ -54,6 +56,8 @@ export interface CanvasMotifs {
   cardTitleStyle: CardTitleStyle;
   /** 速率标签：圆角胶囊 / 硬边方块（A2） */
   speedLabelStyle: SpeedLabelStyle;
+  /** 反白标题条右侧短码：不显示 / 按 world.ordered 序号显示 S-01…（A2） */
+  cardCode: CardCode;
   /** 反白标题条底色（仅 cardTitleStyle='inverse' 使用） */
   cardTitleBg: string;
   /** 反白标题条文字色（仅 cardTitleStyle='inverse' 使用） */
@@ -66,6 +70,7 @@ export const DEFAULT_MOTIFS: CanvasMotifs = {
   gridStyle: 'lines',
   cardTitleStyle: 'default',
   speedLabelStyle: 'pill',
+  cardCode: 'none',
   cardTitleBg: '#0f172a',
   cardTitleInk: '#e2e8f0',
 };
@@ -79,6 +84,7 @@ export const SKIN_MOTIFS: Record<SkinId, CanvasMotifs> = {
     coverageTexture: 'dots',
     cardTitleStyle: 'inverse',
     speedLabelStyle: 'block',
+    cardCode: 's-index',
     // A2 反白印刷：黑标题条 + 纸白字在浅 / 深两种模式下都保持一致
     cardTitleBg: '#111110',
     cardTitleInk: '#f7f6f1',
@@ -405,6 +411,7 @@ export function currentCanvasPalette(): CanvasPalette {
     gridStyle: readMotif(style, '--skin-canvas-grid-style', GRID_STYLES, baseMotifs.gridStyle),
     cardTitleStyle: readMotif(style, '--skin-canvas-card-title-style', CARD_TITLE_STYLES, baseMotifs.cardTitleStyle),
     speedLabelStyle: readMotif(style, '--skin-canvas-speed-label-style', SPEED_LABEL_STYLES, baseMotifs.speedLabelStyle),
+    cardCode: readMotif(style, '--skin-canvas-card-code', CARD_CODES, baseMotifs.cardCode),
     cardTitleBg: token(baseMotifs.cardTitleBg, '--skin-canvas-card-title-bg'),
     cardTitleInk: token(baseMotifs.cardTitleInk, '--skin-canvas-card-title-ink'),
   };

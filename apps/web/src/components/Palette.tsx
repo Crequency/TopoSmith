@@ -18,11 +18,17 @@ export function Palette() {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {TEMPLATE_GROUPS.map((group) => {
+        {TEMPLATE_GROUPS.map((group, index) => {
           const templates = templatesByGroup(group.id);
           if (templates.length === 0) return null;
           return (
-            <PaletteGroup key={group.id} groupId={group.id} label={group.label} hint={group.hint} />
+            <PaletteGroup
+              key={group.id}
+              groupId={group.id}
+              index={index + 1}
+              label={group.label}
+              hint={group.hint}
+            />
           );
         })}
       </div>
@@ -33,10 +39,13 @@ export function Palette() {
 /** 目录里的一个分组：标题 + 设备条目（同一页内的小节，不是独立卡片） */
 function PaletteGroup({
   groupId,
+  index,
   label,
   hint,
 }: {
   groupId: string;
+  /** 组序号（按 TEMPLATE_GROUPS 的顺序从 1 起；标题上补零成 01、02 …） */
+  index: number;
   label: string;
   hint: string;
 }) {
@@ -53,12 +62,27 @@ function PaletteGroup({
   };
 
   const templates = templatesByGroup(groupId as TemplateGroup);
+  const indexLabel = String(index).padStart(2, '0');
 
   return (
     <section className="border-b border-line-800/60 px-2 py-2">
-      <div className="mb-1.5 flex items-baseline justify-between px-1">
-        <h3 className="text-[11px] font-semibold text-ink-400">{label}</h3>
-        <span className="text-[10px] text-ink-600">{hint}</span>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2 px-1">
+        <h3 className="flex shrink-0 items-baseline gap-1.5 text-[11px] font-semibold text-ink-400">
+          <span
+            data-group-index
+            aria-hidden="true"
+            className="shrink-0 font-mono text-[10px] leading-none tabular-nums tracking-wide text-ink-500"
+          >
+            {indexLabel}
+          </span>
+          <span className="whitespace-nowrap">{label}</span>
+        </h3>
+        <span
+          className="min-w-0 flex-1 truncate text-right text-[10px] text-ink-600"
+          title={hint}
+        >
+          {hint}
+        </span>
       </div>
       <ul className="flex flex-col gap-1">
       {templates.map((template) => (
