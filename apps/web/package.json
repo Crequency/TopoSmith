@@ -1,6 +1,6 @@
 {
   "name": "@toposmith/web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "TopoSmith 网页应用：拓扑画布 + 配置面板 + 四类诊断",

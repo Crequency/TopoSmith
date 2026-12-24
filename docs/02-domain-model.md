@@ -1,6 +1,6 @@
 # 领域模型与数据 Schema
 
-> 版本：v0.1（M0） ｜ 权威定义在 `packages/schema/src/index.ts`，本文档说明设计意图
+> 版本：v0.2.0 ｜ 权威定义在 `packages/schema/src/index.ts`，本文档说明设计意图
 
 ## 1. 实体关系总览
 

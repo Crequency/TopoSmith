@@ -32,9 +32,12 @@ BASE_PATH=/TopoSmith/ pnpm preview    # 用真实子路径本地预览
 
 ## 3. GitHub Pages
 
-`.github/workflows/ci.yml` 的 `deploy` 任务：`verify` 通过后，用 `actions/configure-pages`
-输出的 `base_path` 作为 `BASE_PATH` 构建，再经 `upload-pages-artifact` + `deploy-pages` 发布。
-首次运行会通过 `enablement: true` 自动开通 Pages。线上地址见仓库首页与 README 顶部徽章。
+`.github/workflows/ci.yml` 的 `release-tag` + `deploy`：**只有推送 `vX.Y.Z` 且与根 `package.json` 版本一致的 tag 时才部署**；
+`main` 推送、PR、`workflow_dispatch` 只跑校验（Verify / Skin QA / Image），不部署。`release-tag` 校验失败时 CI 变红、
+`deploy` 不会运行。
+
+部署时用 `actions/configure-pages` 输出的 `base_path` 作为 `BASE_PATH` 构建，再经 `upload-pages-artifact` +
+`deploy-pages` 发布。首次运行会通过 `enablement: true` 自动开通 Pages。线上地址见仓库首页与 README 顶部徽章。
 
 ## 4. 容器：多阶段镜像
 
@@ -119,7 +122,7 @@ Docker 会把宿主/守护进程的代理配置注入容器（`HTTP_PROXY=…`�
 由环境变量给出（示例用占位域名与 `crequency` 项目名）：
 
 ```
-<你的-registry>/crequency/toposmith:0.1.0
+<你的-registry>/crequency/toposmith:<version>
 <你的-registry>/crequency/toposmith:latest
 ```
 
@@ -134,13 +137,47 @@ HARBOR_PROJECT=other scripts/image-push.sh        # 换项目
 镜像 tag 策略：**版本号（不可变）+ `latest`（便利）**。已发布的 `0.1.0` 摘要为
 `sha256:61a13c4c…`，从 registry 回拉后运行验证过（入口 200、缺失资源 404）。
 
-## 9. CI 里与部署相关的两个任务
+## 9. CI 里的校验与部署任务
 
-- `verify`：类型检查、两套单测、生产构建；
+- `verify`：类型检查、两套单测、semantic / contrast / docs / `version:check`、生产构建；
+- `skin-qa`：真实 Chromium 的 12×2 截图矩阵与几何 / 命中 / 主题 / 命令面板门禁；
 - `image`：**真的构建镜像并起容器冒烟**（`push: false`，不推 registry）—— 等 Caddy 在
   `:41006` 应答，核对入口 200 + `text/html`、深链接回退、缺失 `/assets/*` 是 404、
   以及入口不缓存 / 哈希资源 `immutable`。需要 `docker/setup-buildx-action`
-  （Dockerfile 的缓存挂载需要 docker-container 驱动）。
+  （Dockerfile 的缓存挂载需要 docker-container 驱动）；
+- `release-tag`：仅 tag 推送时运行，校验 tag 为 `vX.Y.Z` 且等于根 `package.json` 版本；
+- `deploy`：needs 上述四者；只有 tag 推送且全部成功才部署 GitHub Pages；
+  `main` / PR / `workflow_dispatch` 不部署。
 
 **未接入**：CI 不推送镜像到 Harbor（需要把凭据放进 GitHub Secrets 并在流程里登录）；
-目前推送由本机 `scripts/image-push.sh` 完成。
+目前推送由本机 `scripts/image-push.sh` 完成；发版如需镜像，手动执行一次。
+
+## 10. 发版流程（Release）
+
+版本唯一事实源是根 `package.json`；`scripts/set-version.mjs` 负责把「当前版本」批量同步到所有 workspace
+`package.json` 与 README 版本徽章，App 构建期读取根版本，镜像脚本与 CI tag guard 也读它。
+
+```bash
+# 1. 在从最新 main 切出的发版分支上设定版本（脚本可带 v 前缀，支持 --dry-run）
+pnpm version:set X.Y.Z
+pnpm version:check
+
+# 2. 完整门禁
+pnpm check
+pnpm build
+pnpm skin:qa
+
+# 3. 提交、推送、开 PR；PR 合并且 main CI 全绿后，在合并提交上打 tag
+git tag -a vX.Y.Z -m "TopoSmith vX.Y.Z"
+git push origin vX.Y.Z
+
+# 4. 确认 tag CI 的 release-tag / deploy 成功，并创建 GitHub Release
+gh release create vX.Y.Z --generate-notes
+```
+
+- **只有 tag 推送会部署**：`vX.Y.Z` 触发 Verify / Skin QA / Image / release-tag，全部通过后 Deploy 到
+  GitHub Pages（`https://crequency.github.io/TopoSmith/`）；合并 PR 到 `main` 本身只跑校验。
+- **tag 必须与版本一致**：`vX.Y.Z` 且与根 `package.json` 的 `version` 相等；否则 `release-tag` 失败、不部署。
+- **不改写历史**：脚本只改当前版本声明（根 / workspace `package.json`、README 版本徽章）；
+  `docs/01` 的 M0 验收、`docs/08` 的 M0 记录和已发布镜像摘要里的旧版本号保留为历史。
+- **容器镜像**：CI 只做镜像构建冒烟；正式推送镜像仍由本机 `scripts/image-push.sh`（需要 registry 登录）完成。
