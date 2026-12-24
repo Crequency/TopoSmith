@@ -1,8 +1,8 @@
 /**
  * 外观（Skin）设置
  *
- * 放在 SettingsDialog 里，只负责「外观」这一节：
- *  · 六套皮肤卡片（≥sm 两列，窄屏一列），每张卡片用 registry 里的 preview 色值画一张
+ * 全页设置的「外观」一节（外观分类的唯一内容来源）：
+ *  · 六套皮肤卡片（≥sm 两列、≥xl 三列，窄屏一列），每张卡片用 registry 里的 preview 色值画一张
  *    16:10 的迷你示意图，并列出名称、英文名、主推/备选、一句话风格与 4 个代表色；
  *  · 浅 / 深 / 跟随系统 分段控件；
  *  · 恢复默认外观（A1 · 跟随系统）。
@@ -194,43 +194,35 @@ export function AppearanceSettings(): ReactNode {
   };
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="appearance-settings-title">
-      <div className="flex flex-col gap-0.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span aria-hidden="true" className="flex items-center gap-0.5">
-            {currentMeta.swatches.map((color) => (
-              <span
-                key={color}
-                className="h-2 w-2 rounded-sm border border-line-600"
-                style={{ backgroundColor: color }}
-              />
-            ))}
-          </span>
-          <h3 id="appearance-settings-title" className="text-xs font-semibold text-ink-200">
-            外观（Skin）
-          </h3>
-          <span className="text-[10px] text-ink-500">六种设计语言 × 浅 / 深</span>
-        </div>
-        <p className="text-[10px] leading-snug text-ink-500">
-          切换即时生效，只保存在本机（不同设备各自独立），不会写入场景文件或分享链接；画布的几何、物理与布局都不变，Logo 为 Gate。
-        </p>
-      </div>
-
+    <div className="flex flex-col gap-5">
       {/* 皮肤：六选一 */}
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span
-            id="appearance-skin-group-label"
-            className="text-[10px] font-semibold tracking-wide text-ink-400"
-          >
-            皮肤
+          <div className="flex items-center gap-2">
+            <span
+              id="appearance-skin-group-label"
+              className="text-[10px] font-semibold tracking-wide text-ink-400"
+            >
+              皮肤
+            </span>
+            <span aria-hidden="true" className="flex items-center gap-0.5">
+              {currentMeta.swatches.map((color) => (
+                <span
+                  key={color}
+                  className="h-2 w-2 rounded-sm border border-line-600"
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </span>
+          </div>
+          <span className="text-[10px] text-ink-500">
+            当前皮肤：{currentMeta.label} · 预览 {resolvedModeLabel}
           </span>
-          <span className="text-[10px] text-ink-500">当前预览：{resolvedModeLabel}</span>
         </div>
         <div
           role="radiogroup"
           aria-labelledby="appearance-skin-group-label"
-          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"
         >
           {SKINS.map((skin, index) => (
             <SkinCard
@@ -299,19 +291,19 @@ export function AppearanceSettings(): ReactNode {
         </div>
       </div>
 
-      {/* 只恢复外观：全局「恢复默认」仍由 SettingsDialog 提供 */}
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-line-800 bg-surface-950/40 px-3 py-2">
-        <span className="text-[10px] leading-snug text-ink-500">
+      {/* 只恢复外观：全局「恢复默认设置」在设置页的「常规」里 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-800 bg-surface-950/40 px-3.5 py-3">
+        <span className="max-w-xl text-[10px] leading-relaxed text-ink-500">
           恢复默认只改本机外观偏好（A1 测绘图 · 跟随系统），不会影响拓扑与场景。
         </span>
         <button
           type="button"
           onClick={() => setAppearance(DEFAULT_APPEARANCE)}
-          className="shrink-0 rounded-md border border-line-700 px-2 py-1 text-[11px] text-ink-300 transition hover:border-line-500 hover:text-ink-100"
+          className="shrink-0 rounded-md border border-line-700 px-2.5 py-1 text-[11px] text-ink-300 transition hover:border-line-500 hover:text-ink-100 focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:outline-none"
         >
           恢复默认外观（A1 · 跟随系统）
         </button>
       </div>
-    </section>
+    </div>
   );
 }

@@ -17,24 +17,42 @@
  */
 
 import { instantiate } from '@toposmith/catalog';
-import { SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { NODE_W, SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { LAYOUT_X, LAYOUT_Y, ROW_STEP, STAGE_GAP, placeStack } from './layout';
 
 export function buildFtthScenario(): Scenario {
   const make = (key: string, id: string, name: string, x: number, y: number): Device =>
     instantiate(key, id, name, x, y);
 
-  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 60, 40);
-  const olt = make('olt', 'dev-olt', 'OLT 局端', 60, 220);
+  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 0, 0);
+  const olt = make('olt', 'dev-olt', 'OLT 局端', 0, 0);
   // A 户：桥接光猫 + 自备路由器
-  const ontA = make('ont-bridge', 'dev-ont-a', 'A 户光猫（桥接）', 60, 420);
-  const routerA = make('router', 'dev-router-a', 'A 户路由器', 380, 420);
-  const pcA = make('pc-desktop', 'dev-pc-a', 'A 户台式机', 760, 300);
-  const lapA = make('pc-laptop', 'dev-lap-a', 'A 户笔记本', 760, 430);
-  const phA = make('mobile-phone', 'dev-phone-a', 'A 户手机', 760, 560);
+  const ontA = make('ont-bridge', 'dev-ont-a', 'A 户光猫（桥接）', 0, 0);
+  const routerA = make('router', 'dev-router-a', 'A 户路由器', 0, 0);
+  const pcA = make('pc-desktop', 'dev-pc-a', 'A 户台式机', 0, 0);
+  const lapA = make('pc-laptop', 'dev-lap-a', 'A 户笔记本', 0, 0);
+  const phA = make('mobile-phone', 'dev-phone-a', 'A 户手机', 0, 0);
   // B 户：路由模式光猫一台搞定
-  const ontB = make('ont', 'dev-ont-b', 'B 户光猫（路由）', 60, 700);
-  const pcB = make('pc-desktop', 'dev-pc-b', 'B 户台式机', 760, 700);
-  const phB = make('mobile-phone', 'dev-phone-b', 'B 户手机', 760, 830);
+  const ontB = make('ont', 'dev-ont-b', 'B 户光猫（路由）', 0, 0);
+  const pcB = make('pc-desktop', 'dev-pc-b', 'B 户台式机', 0, 0);
+  const phB = make('mobile-phone', 'dev-phone-b', 'B 户手机', 0, 0);
+
+  /*
+   * 排版（网格见 ./layout）：
+   *   接入列：云 → OLT（8U，高 178）→ A 户光猫 → B 户光猫，全部按真实高度留 24 间隙；
+   *   A 户路由器与 A 户光猫同一行；终端列里 A 户三台（台式机 / 笔记本 / 手机）
+   *   与 B 户两台（台式机 / 手机）同列等距 24，且 B 户台式机与 B 户光猫同一行。
+   * 手机放在 B 户光猫 40 m 覆盖圈内（旧坐标已留够，新坐标也按 20 u/m 复核过）。
+   */
+  const backboneX = LAYOUT_X;
+  const routerX = backboneX + NODE_W + STAGE_GAP;
+  const clientX = routerX + NODE_W + STAGE_GAP;
+  placeStack([cloud, olt, ontA, ontB], backboneX, LAYOUT_Y);
+  routerA.x = routerX;
+  routerA.y = ontA.y;
+  // A 户手机与光猫 / 路由器同排，往上倒推两台（台式机、笔记本）保持 24 等距
+  placeStack([pcA, lapA, phA], clientX, ontA.y - 2 * ROW_STEP);
+  placeStack([pcB, phB], clientX, ontB.y);
 
   // ── 云侧：ISP 网关 + 权威 DNS
   cloud.l3.interfaces = [

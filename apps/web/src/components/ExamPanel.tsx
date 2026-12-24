@@ -51,7 +51,7 @@ export function ExamPanel() {
       {question && <p className="text-[10px] leading-snug text-ink-500">{question.prompt}</p>}
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <Button variant="primary" onClick={runExam} title="按当前拓扑跑一遍断言">
+        <Button variant="primary" icon="play" onClick={runExam} title="按当前拓扑跑一遍断言">
           判分
         </Button>
         <span className="text-[10px] text-ink-500">

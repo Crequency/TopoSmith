@@ -5,20 +5,20 @@ import { CABLE_SPECS, cableLabel } from '@toposmith/catalog';
 import { encodeScenarioHash } from '../lib/share';
 import { downloadScenarioJson } from '../lib/scenario-io';
 import type { CableType } from '@toposmith/schema';
-import { GitHubIcon, Icon, uiIcon } from '../lib/icons';
+import { Icon, uiIcon } from '../lib/icons';
 import { REPO_URL } from '../lib/project';
 import { selectionCount, useApp } from '../state/store';
+import type { TopbarMenuItem } from './TopbarMenu';
 import { Button, NumberInput, Select } from './ui';
 
 /*
- * 三个弹窗只在打开时渲染：按需加载（React.lazy）能把它们从首屏 JS 里拆出去。
+ * 两个弹窗只在打开时渲染：按需加载（React.lazy）能把它们从首屏 JS 里拆出去。
  * 皮肤系统新增了 12 套 token 的生成逻辑与外观选择器，首屏预算 600 kB 需要这条分割。
  * 打开弹窗时浏览器本地拉一个 chunk（局域网/本地几乎即时），不影响画布首屏。
+ * 设置页由 App 按需加载（SettingsPage），不再从这里挂一个弹窗。
  */
 const AboutDialog = lazy(() => import('./AboutDialog').then((m) => ({ default: m.AboutDialog })));
-const SettingsDialog = lazy(() =>
-  import('./SettingsDialog').then((m) => ({ default: m.SettingsDialog })),
-);
+const TopbarMenu = lazy(() => import('./TopbarMenu').then((m) => ({ default: m.TopbarMenu })));
 const PresetDialog = lazy(() =>
   import('./PresetDialog').then((m) => ({ default: m.PresetDialog })),
 );
@@ -34,6 +34,7 @@ export function Toolbar() {
   const viewport = useApp((s) => s.viewport);
   const history = useApp((s) => s.history);
   const snapEnabled = useApp((s) => s.snapEnabled);
+  const deviceCount = useApp((s) => s.world.ordered.length);
 
   const setLinkMode = useApp((s) => s.setLinkMode);
   const setCableDefaults = useApp((s) => s.setCableDefaults);
@@ -43,9 +44,7 @@ export function Toolbar() {
   const zoomAt = useApp((s) => s.zoomAt);
   const [sharing, setSharing] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const settingsOpen = useApp((s) => s.settingsOpen);
   const openSettings = useApp((s) => s.openSettings);
-  const closeSettings = useApp((s) => s.closeSettings);
   const presetOpen = useApp((s) => s.presetOpen);
   const openPresetDialog = useApp((s) => s.openPresetDialog);
   const closePresetDialog = useApp((s) => s.closePresetDialog);
@@ -107,6 +106,78 @@ export function Toolbar() {
     }
   };
 
+  const selectAll = () => {
+    const state = useApp.getState();
+    state.selectManyDevices(state.world.ordered.map((device) => device.id));
+  };
+
+  /*
+   * 顶栏右侧折叠菜单（Issue #8 方向 1）：原平铺的 全选 / 预置场景 / 清空 / 导出 / 导入 / 分享 /
+   * GitHub 收进「场景 / 编辑 / 帮助」三级两组；齿轮设置入口保留在顶栏最右。
+   * 帮助项跳到全页设置的对应分类（openSettings('shortcuts' | 'about')），与齿轮入口同一套
+   * 设置页内容；品牌按钮仍打开模态 AboutDialog（行为不变）。
+   */
+  const menuItems: TopbarMenuItem[] = [
+    {
+      id: 'scenario',
+      label: '场景',
+      icon: 'scenario',
+      items: [
+        { id: 'presets', label: '预置场景…', icon: 'scenario', onSelect: openPresetDialog },
+        { id: 'clear', label: '清空拓扑', icon: 'delete', onSelect: clearScenario },
+        {
+          id: 'import',
+          label: '导入场景…',
+          icon: 'scenario-import',
+          onSelect: () => fileInputRef.current?.click(),
+        },
+        { id: 'export', label: '导出场景', icon: 'scenario-export', onSelect: download },
+        {
+          id: 'share',
+          label: '分享链接',
+          icon: 'share',
+          disabled: sharing,
+          onSelect: () => void share(),
+        },
+      ],
+    },
+    {
+      id: 'edit',
+      label: '编辑',
+      icon: 'edit',
+      items: [
+        {
+          id: 'select-all',
+          label: '全选设备',
+          icon: 'select-all',
+          hint: 'Ctrl/Cmd+A',
+          disabled: deviceCount === 0,
+          onSelect: selectAll,
+        },
+      ],
+    },
+    {
+      id: 'help',
+      label: '帮助',
+      icon: 'help',
+      items: [
+        {
+          id: 'shortcuts',
+          label: '快捷键',
+          icon: 'keyboard',
+          onSelect: () => openSettings('shortcuts'),
+        },
+        {
+          id: 'about',
+          label: '关于 TopoSmith',
+          icon: 'info',
+          onSelect: () => openSettings('about'),
+        },
+        { id: 'github', label: 'GitHub 源码', icon: 'github', href: REPO_URL },
+      ],
+    },
+  ];
+
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line-800 bg-surface-900 px-3 py-2">
       <div className="flex items-center gap-2">
@@ -141,6 +212,7 @@ export function Toolbar() {
       <div className="flex items-center gap-1.5">
         <Button
           active={linkMode}
+          icon="link"
           onClick={() => setLinkMode(!linkMode)}
           title="连线模式：点击设备底部的端口方块选择两端"
         >
@@ -189,6 +261,7 @@ export function Toolbar() {
 
       <div className="flex items-center gap-1.5">
         <Button
+          icon="delete"
           onClick={deleteSelection}
           disabled={selectionCount(selection) === 0}
           variant="danger"
@@ -198,19 +271,29 @@ export function Toolbar() {
         </Button>
         <Button
           active={snapEnabled}
+          icon="snap"
           onClick={() => setSnapEnabled(!snapEnabled)}
           title="网格吸附（8 单位 + 节点对齐），按住 Alt 拖动可临时关闭"
         >
           网格吸附
         </Button>
-        <Button onClick={fitView}>适应视图</Button>
-        <Button onClick={() => zoomAt(1 / 1.2, 400, 300)} title="缩小">
-          −
-        </Button>
-        <Button onClick={() => zoomAt(1.2, 400, 300)} title="放大">
-          ＋
+        <Button icon="maximize" onClick={fitView}>
+          适应视图
         </Button>
         <Button
+          icon="zoom-out"
+          ariaLabel="缩小"
+          onClick={() => zoomAt(1 / 1.2, 400, 300)}
+          title="缩小"
+        />
+        <Button
+          icon="zoom-in"
+          ariaLabel="放大"
+          onClick={() => zoomAt(1.2, 400, 300)}
+          title="放大"
+        />
+        <Button
+          icon="reset-view"
           onClick={() => setViewport({ x: 40, y: 20, k: 1 })}
           title={`当前缩放 ${Math.round(viewport.k * 100)}%`}
         >
@@ -219,34 +302,6 @@ export function Toolbar() {
       </div>
 
       <div className="ml-auto flex items-center gap-1.5">
-        <Button
-          onClick={() =>
-            useApp
-              .getState()
-              .selectManyDevices(useApp.getState().world.ordered.map((device) => device.id))
-          }
-          title="全选设备（Ctrl/Cmd+A）"
-        >
-          全选
-        </Button>
-        <Button
-          onClick={openPresetDialog}
-          title="载入一套预置场景（家庭 / 办公 / 机房 / 光接入 / 园区，会覆盖当前拓扑）"
-        >
-          预置场景
-        </Button>
-        <Button onClick={clearScenario} title="清空当前拓扑">
-          清空
-        </Button>
-        <Button onClick={download}>导出</Button>
-        <Button onClick={() => fileInputRef.current?.click()}>导入</Button>
-        <Button
-          onClick={() => void share()}
-          disabled={sharing}
-          title="把当前场景压缩进链接并复制（只存浏览器 hash，不上传服务器；大场景会超限）"
-        >
-          {sharing ? '生成中…' : '分享'}
-        </Button>
         <input
           ref={fileInputRef}
           type="file"
@@ -259,27 +314,21 @@ export function Toolbar() {
           }}
         />
         <span className="mx-0.5 h-5 w-px bg-surface-800" aria-hidden />
-        {/* 用户设置：外观（Skin）与无线动画（FR-86） */}
+        {/* 用户设置：打开全页设置（App 按需加载 SettingsPage；默认落在「外观」） */}
         <button
           type="button"
-          onClick={openSettings}
-          title="用户设置（外观与无线连接动画）"
+          data-settings-trigger
+          onClick={() => openSettings()}
+          title="用户设置（外观、交互与快捷键等）"
           aria-label="用户设置"
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-700 text-ink-300 transition hover:border-primary-500 hover:text-primary-300"
         >
           <Icon node={uiIcon('settings')} size={16} />
         </button>
-        {/* 顶栏最右侧：GitHub 图标按钮，指向 git 远端对应的仓库 */}
-        <a
-          href={REPO_URL}
-          target="_blank"
-          rel="noreferrer noopener"
-          title="在 GitHub 上查看源码（Crequency/TopoSmith）"
-          aria-label="GitHub 仓库"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-700 text-ink-300 transition hover:border-primary-500 hover:text-primary-300"
-        >
-          <GitHubIcon size={16} />
-        </a>
+        {/* 顶栏最右：多级「更多操作」菜单（场景 / 编辑 / 帮助）；按需加载，守住首屏预算 */}
+        <Suspense fallback={null}>
+          <TopbarMenu items={menuItems} />
+        </Suspense>
       </div>
 
       {presetOpen && (
@@ -290,11 +339,6 @@ export function Toolbar() {
       {aboutOpen && (
         <Suspense fallback={null}>
           <AboutDialog onClose={() => setAboutOpen(false)} />
-        </Suspense>
-      )}
-      {settingsOpen && (
-        <Suspense fallback={null}>
-          <SettingsDialog onClose={closeSettings} />
         </Suspense>
       )}
     </header>

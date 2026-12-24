@@ -34,35 +34,55 @@
  */
 
 import { instantiate } from '@toposmith/catalog';
-import { SCHEMA_VERSION, omniCoverage, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { NODE_W, SCHEMA_VERSION, omniCoverage, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { LAYOUT_X, LAYOUT_Y, PAIR_GAP, ROW_STEP, STAGE_GAP, placeStack } from './layout';
 
 export function buildLoopScenario(): Scenario {
   const make = (key: string, id: string, name: string, x: number, y: number): Device =>
     instantiate(key, id, name, x, y);
 
+  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 0, 0);
+  const olt = make('olt', 'dev-olt', 'OLT 局端', 0, 0);
+  const ont = make('ont', 'dev-ont', '企业光猫', 0, 0);
+  const router = make('router', 'dev-router', '企业路由器', 0, 0);
+  const swCore = make('switch-24-1g', 'dev-sw-core', '核心交换机', 0, 0);
+  const srv = make('server-rack', 'dev-srv', '仓储服务器', 0, 0);
+  const srv2 = make('server-rack', 'dev-srv2', '备份服务器', 0, 0);
+  const swA = make('switch-24-1g', 'dev-sw-a', '一楼接入交换机', 0, 0);
+  const swB = make('switch-24-1g', 'dev-sw-b', '二楼接入交换机', 0, 0);
+  const ap1 = make('ap', 'dev-ap1', '办公 AP', 0, 0);
+  const ap2 = make('ap', 'dev-ap2', '二楼中继 AP', 0, 0);
+  const pc1 = make('pc-desktop', 'dev-pc1', '财务台式机', 0, 0);
+  const printer = make('printer', 'dev-printer', '网络打印机', 0, 0);
+  const pc2 = make('workstation-tower', 'dev-pc2', '仓储工作站', 0, 0);
+  const camera = make('camera', 'dev-camera', '仓库摄像头', 0, 0);
+  const laptop = make('pc-laptop', 'dev-laptop', '笔记本', 0, 0);
+  const phone = make('mobile-phone', 'dev-phone', '员工手机', 0, 0);
+
   /*
-   * 坐标按"自上而下、自左向右"的信息流排：出口在最左，接入交换机在右，
-   * 环路两侧（一楼/二楼）各占一列 —— 两根冗余线因此在画面上是两条短竖线，
-   * 一眼就能看出"同一对设备之间接了两根"。行距按卡片高度（86）留够而不多留：
-   * 场景太高会让适应视图被迫缩得更小（与办公网场景的构图收紧同理，FR-62）。
+   * 排版（网格见 ./layout）：
+   *   信息流自左向右：接入列 → 路由器 → 核心交换机（上方叠着 VLAN 20 的两台服务器）
+   *   → 一楼接入交换机（一列）→ 二楼接入交换机（一列）。
+   * 旧坐标是按 152×86 写的（OLT 8U 高 178 会压住下方的光猫），且一楼下方的终端
+   * 行距是 74（不一致）。现在每一列内部相邻卡片都是 24 间隙；一楼 / 二楼两列只在
+   * 水平方向隔 24 —— 两根冗余线因此是两条短弧线，一眼看出"同一对设备之间接了两根"。
+   * AP 列仍在交换机正下方并靠近笔记本 / 手机，无线中继与覆盖圈（35 m）都在范围里。
    */
-  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 60, 40);
-  const olt = make('olt', 'dev-olt', 'OLT 局端', 60, 220);
-  const ont = make('ont', 'dev-ont', '企业光猫', 60, 400);
-  const router = make('router', 'dev-router', '企业路由器', 380, 400);
-  const swCore = make('switch-24-1g', 'dev-sw-core', '核心交换机', 700, 400);
-  const srv = make('server-rack', 'dev-srv', '仓储服务器', 700, 40);
-  const srv2 = make('server-rack', 'dev-srv2', '备份服务器', 700, 200);
-  const swA = make('switch-24-1g', 'dev-sw-a', '一楼接入交换机', 1020, 400);
-  const swB = make('switch-24-1g', 'dev-sw-b', '二楼接入交换机', 1340, 400);
-  const ap1 = make('ap', 'dev-ap1', '办公 AP', 1020, 700);
-  const ap2 = make('ap', 'dev-ap2', '二楼中继 AP', 1340, 700);
-  const pc1 = make('pc-desktop', 'dev-pc1', '财务台式机', 1020, 860);
-  const printer = make('printer', 'dev-printer', '网络打印机', 1020, 1020);
-  const pc2 = make('workstation-tower', 'dev-pc2', '仓储工作站', 1340, 860);
-  const camera = make('camera', 'dev-camera', '仓库摄像头', 1340, 1020);
-  const laptop = make('pc-laptop', 'dev-laptop', '笔记本', 1020, 1180);
-  const phone = make('mobile-phone', 'dev-phone', '员工手机', 1340, 1180);
+  const backboneX = LAYOUT_X;
+  const routerX = backboneX + NODE_W + STAGE_GAP;
+  const coreX = routerX + NODE_W + STAGE_GAP;
+  const swAX = coreX + NODE_W + STAGE_GAP;
+  const swBX = swAX + NODE_W + PAIR_GAP;
+  placeStack([cloud, olt, ont], backboneX, LAYOUT_Y);
+  const chainY = ont.y;
+  router.x = routerX;
+  router.y = chainY;
+  // 服务器组紧贴核心交换机上方（与 OLT 的底边对齐），列内照样 24 等距
+  placeStack([srv, srv2], coreX, chainY - 2 * ROW_STEP);
+  swCore.x = coreX;
+  swCore.y = chainY;
+  placeStack([swA, ap1, pc1, printer, laptop], swAX, chainY);
+  placeStack([swB, ap2, pc2, camera, phone], swBX, chainY);
 
   // ── 云侧：权威 DNS（把服务器域名也挂在公网权威上，便于演示"DNS 通了但网瘫了"）
   cloud.l3.interfaces = [{ id: 'l3-cloud', portId: 'port-sfp1', ip: '203.0.113.10', prefix: 24 }];

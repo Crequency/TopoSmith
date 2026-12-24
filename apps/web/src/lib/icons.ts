@@ -33,20 +33,28 @@ import {
   Sparkles,
   Cable,
   Cctv,
+  ChevronDown,
+  ChevronLeft,
   ChevronRight,
+  ChevronUp,
   CircuitBoard,
   Cloud,
   Cpu,
   EthernetPort,
   FilePlus,
   FolderOpen,
+  Gauge,
   GitFork,
   Globe,
   HardDrive,
+  Info,
+  Keyboard,
   LayoutGrid,
   Laptop,
+  Link2,
   Magnet,
   Monitor,
+  MoreHorizontal,
   Palette,
   Pause,
   Pencil,
@@ -56,8 +64,10 @@ import {
   Printer,
   Radio,
   RadioTower,
+  Radar,
   Redo2,
   RotateCcw,
+  Route,
   Router,
   Server,
   Smartphone,
@@ -65,6 +75,7 @@ import {
   Rotate3d,
   Scan,
   Search,
+  Share2,
   SquareCheck,
   Tablet,
   Trash2,
@@ -73,6 +84,7 @@ import {
   Warehouse,
   Waypoints,
   Wifi,
+  X,
   ZoomIn,
   ZoomOut,
   type IconNode,
@@ -154,6 +166,9 @@ export type UiIconName =
   | 'flip'
   | 'help'
   | 'chevron-right'
+  | 'chevron-left'
+  | 'chevron-down'
+  | 'chevron-up'
   | 'search'
   | 'measure'
   | 'maximize'
@@ -176,7 +191,19 @@ export type UiIconName =
   | 'clear'
   | 'layout'
   | 'zoom-in'
-  | 'zoom-out';
+  | 'zoom-out'
+  | 'more'
+  | 'link'
+  | 'reset-view'
+  | 'share'
+  | 'keyboard'
+  | 'info'
+  | 'close'
+  | 'ping'
+  | 'trace'
+  | 'bandwidth'
+  | 'download'
+  | 'upload';
 
 const UI_ICON: Record<UiIconName, IconNode> = {
   'align-left': AlignStartVertical,
@@ -195,6 +222,9 @@ const UI_ICON: Record<UiIconName, IconNode> = {
   flip: Rotate3d, // 转动观察角度（不用相机图标）
   help: CircleHelp,
   'chevron-right': ChevronRight,
+  'chevron-left': ChevronLeft,
+  'chevron-down': ChevronDown,
+  'chevron-up': ChevronUp,
   search: Search,
   measure: Ruler, // "测量这一点"
   maximize: Maximize2, // "适应视图"
@@ -218,6 +248,18 @@ const UI_ICON: Record<UiIconName, IconNode> = {
   layout: LayoutGrid, // 面板 / 布局
   'zoom-in': ZoomIn, // 放大
   'zoom-out': ZoomOut, // 缩小
+  more: MoreHorizontal, // 更多操作（顶栏折叠菜单）
+  link: Link2, // 连线模式
+  'reset-view': RotateCcw, // 视图复位
+  share: Share2, // 分享链接
+  keyboard: Keyboard, // 快捷键
+  info: Info, // 关于 / 说明
+  close: X, // 关闭 / 取消
+  ping: Radar, // 可达性诊断（Ping）
+  trace: Route, // 数据包链路（Trace）
+  bandwidth: Gauge, // 通讯速度（带宽）
+  download: Download, // 导出 CSV / 下载
+  upload: Upload, // 导入 / 上传
 };
 
 export function uiIcon(name: UiIconName): IconNode {

@@ -13,7 +13,7 @@ import {
   MIN_LABEL_RATIO,
   clampLabelRatio,
 } from '@toposmith/schema';
-import { useApp } from '../store';
+import { DEFAULT_SETTINGS_SECTION, useApp } from '../store';
 
 const state = () => useApp.getState();
 const addressOf = (deviceId: string) => state().world.addresses.get(deviceId)?.[0]?.ip ?? '';
@@ -842,5 +842,63 @@ describe('最近设备（「最近」页）', () => {
     state().resetLayout();
     expect(state().uiLayout.left).toEqual(['palette', 'tree', 'recent']);
     expect(recent()).toEqual(['dev-pc']);
+  });
+});
+
+describe('全页设置的状态（FR-87 重构）', () => {
+  beforeEach(() => {
+    state().closeSettings();
+  });
+
+  it('默认关闭且分类是外观；openSettings() 打开到默认分类「外观」', () => {
+    expect(state().settingsOpen).toBe(false);
+    expect(state().settingsSection).toBe('appearance');
+    expect(DEFAULT_SETTINGS_SECTION).toBe('appearance');
+    state().openSettings();
+    expect(state().settingsOpen).toBe(true);
+    expect(state().settingsSection).toBe('appearance');
+  });
+
+  it('openSettings(section) 可直接打开指定分类（命令 / 菜单入口用）', () => {
+    state().openSettings('shortcuts');
+    expect(state().settingsOpen).toBe(true);
+    expect(state().settingsSection).toBe('shortcuts');
+    state().closeSettings();
+    state().openSettings('about');
+    expect(state().settingsOpen).toBe(true);
+    expect(state().settingsSection).toBe('about');
+  });
+
+  it('setSettingsSection 只切分类，不改变打开状态，也不会把页面关掉', () => {
+    state().openSettings();
+    state().setSettingsSection('interaction');
+    expect(state().settingsOpen).toBe(true);
+    expect(state().settingsSection).toBe('interaction');
+    state().setSettingsSection('general');
+    expect(state().settingsOpen).toBe(true);
+    expect(state().settingsSection).toBe('general');
+  });
+
+  it('closeSettings 关闭页面并把分类复位：再次打开仍回到默认「外观」', () => {
+    state().openSettings('about');
+    state().closeSettings();
+    expect(state().settingsOpen).toBe(false);
+    expect(state().settingsSection).toBe('appearance');
+    state().openSettings();
+    expect(state().settingsSection).toBe('appearance');
+  });
+
+  it('打开 / 切换 / 关闭设置页不改用户偏好、拓扑与撤销历史', () => {
+    state().setAppearance({ skin: 'b2-rackface', mode: 'dark' });
+    state().setWirelessAnimation({ mode: 'unified', style: 'ripple' });
+    const settingsBefore = state().settings;
+    const scenarioBefore = state().scenario;
+    state().openSettings('general');
+    state().setSettingsSection('about');
+    state().closeSettings();
+    expect(state().settings).toBe(settingsBefore);
+    expect(state().scenario).toBe(scenarioBefore);
+    expect(state().history.canUndo).toBe(false);
+    state().resetSettings();
   });
 });

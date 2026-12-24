@@ -133,14 +133,16 @@ toposmith/
     ├─ components/ContextMenu.tsx     画布右键菜单（只放真能执行的命令，FR-80）
     ├─ components/WirelessMeasure.tsx 无线测量面板（数据全部来自引擎，FR-80）
     ├─ components/ChannelChart.tsx    信道重叠图（2.4G 穹顶曲线 / 正交频段占用条，FR-83）
-    ├─ components/SettingsDialog.tsx  用户设置弹窗（无线动画的两层设置，FR-87）
+    ├─ components/SettingsPage.tsx    全页设置（外观 / 交互与动画 / 快捷键 / 常规 / 关于；按需加载，FR-96）
+    ├─ components/TopbarMenu.tsx      顶栏「更多操作」两级菜单（按需加载，FR-97）
     ├─ render/Canvas.tsx     画布组件 + 指针交互 + 多选 + 吸附 + 动画循环 + 两层画布调度
     ├─ components/           Toolbar / LeftPanel / RightSidebar / SidebarTabs（左右栏页签）/
     │                        SidebarStack（旧堆叠实现，当前无 UI，仅兼容）/ sidebar-drop（跨栏落点判定）/
     │                        cards.tsx（页面 id → 内容的唯一登记表）/ Inspector / Diagnostics /
     │                        CommandPalette / Palette / NodeTree / 各弹窗
     ├─ scenarios/           九套预置场景（home / campus / idc / access / cellular /
-    │                        loop / animations…）；index.ts 是唯一登记表（FR-54）
+    │                        loop / animations…）；index.ts 是唯一登记表（FR-54）；
+    │                        layout.ts 是真实卡片足迹的排版助手（FR-98）
     └─ state/store.ts        zustand store
 ```
 

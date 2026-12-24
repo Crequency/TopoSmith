@@ -18,32 +18,50 @@
  */
 
 import { instantiate } from '@toposmith/catalog';
-import { SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { NODE_W, SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { LAYOUT_X, LAYOUT_Y, STAGE_GAP, mountInRack, placeStack } from './layout';
+import { RACK_W } from '../lib/geometry';
 
 export function buildDatacenterScenario(): Scenario {
   const make = (key: string, id: string, name: string, x: number, y: number): Device =>
     instantiate(key, id, name, x, y);
 
-  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 80, 40);
-  const olt = make('olt', 'dev-olt', 'OLT 局端', 80, 200);
-  const ont = make('ont-bridge', 'dev-ont', '专线光猫（桥接）', 80, 380);
-  const router = make('router', 'dev-router', '机房出口路由器', 380, 380);
-  const rack = make('rack-24u', 'dev-rack', 'A 列 42U 机柜', 460, 80);
+  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 0, 0);
+  const olt = make('olt', 'dev-olt', 'OLT 局端', 0, 0);
+  const ont = make('ont-bridge', 'dev-ont', '专线光猫（桥接）', 0, 0);
+  const router = make('router', 'dev-router', '机房出口路由器', 0, 0);
+  const rack = make('rack-24u', 'dev-rack', 'A 列 42U 机柜', 0, 0);
   rack.rack = { heightU: 42, flipped: false };
 
   const sw = make('switch-24-1g', 'dev-sw', '柜内接入交换机', 0, 0);
   const srv1 = make('server-rack', 'dev-srv1', '应用服务器 01', 0, 0);
   const srv2 = make('server-rack', 'dev-srv2', '应用服务器 02', 0, 0);
   const srv3 = make('server-rack', 'dev-srv3', '备份服务器', 0, 0);
-  const nas = make('nas', 'dev-nas', '存储 NAS', 1180, 300);
-  const admin = make('pc-mini', 'dev-admin', '运维终端', 1180, 520);
-  const laptop = make('pc-laptop', 'dev-laptop', '巡检笔记本', 1180, 660);
+  const nas = make('nas', 'dev-nas', '存储 NAS', 0, 0);
+  const admin = make('pc-mini', 'dev-admin', '运维终端', 0, 0);
+  const laptop = make('pc-laptop', 'dev-laptop', '巡检笔记本', 0, 0);
+
+  /*
+   * 排版（网格见 ./layout）：
+   *   接入列（云 → OLT → 桥接光猫 → 出口路由）→ 42U 机柜（310 宽、1010 高）→ 柜外三台。
+   * 旧坐标把出口路由放在机柜里（与 42U 机柜、柜内服务器都重叠）；
+   * 这里接入列与机柜之间留 96 的逻辑阶段间距，柜外设备列在机柜右侧 96 处。
+   * OLT 是 8U（高 178），接入列按真实高度往下排。
+   */
+  const backboneX = LAYOUT_X;
+  const rackX = backboneX + NODE_W + STAGE_GAP;
+  const sideX = rackX + RACK_W + STAGE_GAP;
+  placeStack([cloud, olt, ont, router], backboneX, LAYOUT_Y);
+  rack.x = rackX;
+  rack.y = LAYOUT_Y;
+  // 柜外三台（3×86 + 2×24 = 306 高）垂直居中于 42U 机柜（1010 高）：偏移 (1010−306)/2 = 352
+  placeStack([nas, admin, laptop], sideX, LAYOUT_Y + 352);
 
   // ── 上架：交换机 1–4U，三台服务器 5–16U，其余 U 位留空
-  mount(sw, rack, 1);
-  mount(srv1, rack, 5);
-  mount(srv2, rack, 9);
-  mount(srv3, rack, 13);
+  mountInRack(sw, rack, 1);
+  mountInRack(srv1, rack, 5);
+  mountInRack(srv2, rack, 9);
+  mountInRack(srv3, rack, 13);
 
   // ── 云侧：ISP 网关 .1 + 权威 DNS .10（同一个端口上两个地址）
   cloud.l3.interfaces = [
@@ -156,12 +174,4 @@ export function buildDatacenterScenario(): Scenario {
     cables,
     updatedAt: new Date().toISOString(),
   };
-}
-
-/** 上架：U 位从 1 开始，位置由机柜几何算出（与 UI 的拖放结果一致） */
-function mount(device: Device, rack: Device, startU: number): void {
-  device.mount = { rackId: rack.id, startU };
-  const units = device.rackUnits ?? 4;
-  device.x = rack.x + 30;
-  device.y = rack.y + 32 + 12 + (startU - 1) * 23 + Math.max(0, (units - 4) * 23) / 2;
 }

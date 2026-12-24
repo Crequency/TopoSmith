@@ -13,7 +13,7 @@
  *     所以每一格的终端位置都按半径算过（约 17–23 m，半径 22–80 m）；
  *  3. **形态与频段搭配**：电磁波放在 6 GHz（频点最高、波长最短 → 波最密，正好体现
  *     "频率越高波越密"），蜂窝网格与 Massive MIMO 放在 5G 基站上（这两件事本来就是蜂窝的）；
- *  4. **九宫格 + 光猫无线关闭**：九台设备按 3×3 摆开（间距 1150 世界单位），公网/汇聚三台居中摆在
+ *  4. **九宫格 + 光猫无线关闭**：九台设备按 3×3 摆开（列距 1152、行距 960 世界单位，都是 8 的倍数），公网/汇聚三台居中摆在
  *     正上方；光猫自带的无线**显式关掉**，否则它是第 10 个"没有动画的提供方"，
  *     会多画一个覆盖圈、破坏"九格一形态"的对照关系（详见下面的注释）。
  *
@@ -45,7 +45,7 @@ interface Cell {
   /** 提供接入的设备模板 */
   template: string;
   label: string;
-  /** 覆盖半径（米）：终端都放在圈内约 17–23 m 处 */
+  /** 覆盖半径（米）：单终端统一偏移 (320,160) ≈ 17.9 m；MIMO 三台统一偏移 400 列，都在圈内 */
   radiusM: number;
   x: number;
   y: number;
@@ -69,64 +69,64 @@ const CELLS: Cell[] = [
     template: 'ap',
     label: 'AP-1 信号波',
     radiusM: 22,
-    x: 300,
+    x: 304,
     y: 800,
     ssid: 'Showcase-Waves',
     band: '5G',
     standard: '802.11ax',
     channel: 44,
     host: 11,
-    peers: [{ template: 'pc-laptop', label: '笔记本（信号波）', dx: 320, dy: 150 }],
+    peers: [{ template: 'pc-laptop', label: '笔记本（信号波）', dx: 320, dy: 160 }],
   },
   {
     animation: 'ripple',
     template: 'ap',
     label: 'AP-2 信号涟漪',
     radiusM: 32,
-    x: 1450,
+    x: 1456,
     y: 800,
     ssid: 'Showcase-Ripple',
     band: '5G',
     standard: '802.11ax',
     channel: 36,
     host: 12,
-    peers: [{ template: 'mobile-phone', label: '手机（涟漪）', dx: 330, dy: 170 }],
+    peers: [{ template: 'mobile-phone', label: '手机（涟漪）', dx: 320, dy: 160 }],
   },
   {
     animation: 'beam',
     template: 'ap',
     label: 'AP-3 波束扫描',
     radiusM: 26,
-    x: 2600,
+    x: 2608,
     y: 800,
     ssid: 'Showcase-Beam',
     band: '5G',
     standard: '802.11ax',
     channel: 48,
     host: 13,
-    peers: [{ template: 'pc-tablet', label: '平板（波束扫描）', dx: 330, dy: 160 }],
+    peers: [{ template: 'pc-tablet', label: '平板（波束扫描）', dx: 320, dy: 160 }],
   },
   {
     animation: 'stream',
     template: 'ap',
     label: 'AP-4 数据流光点',
     radiusM: 22,
-    x: 300,
-    y: 1750,
+    x: 304,
+    y: 1760,
     ssid: 'Showcase-Stream',
     band: '5G',
     standard: '802.11ac',
     channel: 149,
     host: 14,
-    peers: [{ template: 'pc-laptop', label: '笔记本（数据流）', dx: 330, dy: 150 }],
+    peers: [{ template: 'pc-laptop', label: '笔记本（数据流）', dx: 320, dy: 160 }],
   },
   {
     animation: 'line',
     template: 'ap',
     label: 'AP-5 连接线',
     radiusM: 24,
-    x: 1450,
-    y: 1750,
+    x: 1456,
+    y: 1760,
     ssid: 'Showcase-Line',
     band: '2.4G',
     standard: '802.11n',
@@ -139,39 +139,39 @@ const CELLS: Cell[] = [
     template: 'bs-5g',
     label: '5G 基站 A 蜂窝网格',
     radiusM: 60,
-    x: 2600,
-    y: 1750,
+    x: 2608,
+    y: 1760,
     plmn: '46000',
     host: 16,
-    peers: [{ template: 'mobile-phone', label: '手机（蜂窝网格）', dx: 400, dy: 200 }],
+    peers: [{ template: 'mobile-phone', label: '手机（蜂窝网格）', dx: 320, dy: 160 }],
   },
   {
     animation: 'em',
     template: 'ap',
     label: 'AP-6 电磁波（6 GHz）',
     radiusM: 22,
-    x: 300,
-    y: 2700,
+    x: 304,
+    y: 2720,
     ssid: 'Showcase-EM',
     band: '6G',
     standard: '802.11be',
     channel: 37,
     host: 17,
-    peers: [{ template: 'pc-tablet', label: '平板（电磁波）', dx: 330, dy: 150 }],
+    peers: [{ template: 'pc-tablet', label: '平板（电磁波）', dx: 320, dy: 160 }],
   },
   {
     animation: 'mimo',
     template: 'bs-5g',
     label: '5G 基站 B Massive MIMO 波束',
     radiusM: 80,
-    x: 1450,
-    y: 2700,
+    x: 1456,
+    y: 2720,
     plmn: '46000',
     host: 18,
     peers: [
-      { template: 'mobile-phone', label: '手机 A（MIMO 波束）', dx: 400, dy: -250 },
-      { template: 'mobile-phone', label: '手机 B（MIMO 波束）', dx: 430, dy: 120 },
-      { template: 'pc-tablet', label: '平板（MIMO 波束）', dx: 380, dy: 430 },
+      { template: 'mobile-phone', label: '手机 A（MIMO 波束）', dx: 400, dy: 0 },
+      { template: 'mobile-phone', label: '手机 B（MIMO 波束）', dx: 400, dy: 110 },
+      { template: 'pc-tablet', label: '平板（MIMO 波束）', dx: 400, dy: 220 },
     ],
   },
   {
@@ -179,14 +179,14 @@ const CELLS: Cell[] = [
     template: 'ap',
     label: 'AP-7 脉冲闪烁',
     radiusM: 26,
-    x: 2600,
-    y: 2700,
+    x: 2608,
+    y: 2720,
     ssid: 'Showcase-Pulse',
     band: '2.4G',
     standard: '802.11n',
     channel: 1,
     host: 19,
-    peers: [{ template: 'mobile-phone', label: '手机（脉冲）', dx: 330, dy: 160 }],
+    peers: [{ template: 'mobile-phone', label: '手机（脉冲）', dx: 320, dy: 160 }],
   },
 ];
 
@@ -194,10 +194,10 @@ export function buildAnimationsScenario(): Scenario {
   const make = (key: string, id: string, name: string, x: number, y: number): Device =>
     instantiate(key, id, name, x, y);
 
-  // 三条公网/汇聚设备摆在九宫格正上方（与网格中心 x 对齐），回程缆扇才不会全从角落斜穿画面
-  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 1150, 60);
-  const ont = make('ont', 'dev-ont', '光猫（路由模式）', 1450, 60);
-  const sw = make('switch-24-1g', 'dev-sw', '接入交换机', 1750, 60);
+  // 三条公网/汇聚设备摆在九宫格正上方：中列对齐（x=1456），左右各隔 144，顶点 y=48
+  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 1160, 48);
+  const ont = make('ont', 'dev-ont', '光猫（路由模式）', 1456, 48);
+  const sw = make('switch-24-1g', 'dev-sw', '接入交换机', 1752, 48);
 
   // ── 公网侧：云提供公网目标与权威 DNS，光猫在公网段拿地址
   cloud.l3.interfaces = [{ id: 'l3-cloud', portId: 'port-sfp1', ip: '203.0.113.1', prefix: 24 }];

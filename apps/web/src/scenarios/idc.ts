@@ -34,27 +34,41 @@
  */
 
 import { instantiate } from '@toposmith/catalog';
-import { rackMountPosition } from '../lib/geometry';
-import { SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { NODE_W, SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { RACK_FOOTER_H, RACK_HEADER_H, RACK_UNIT_H, RACK_W } from '../lib/geometry';
+import { COL_STEP, LAYOUT_Y, ROW_STEP, mountInRack, placeStack } from './layout';
 
 /** 机房定义：字母 + 管理段第二段 */
 const ROOMS = [
-  { letter: 'A', seg: 10, originY: 0 },
-  { letter: 'B', seg: 20, originY: 2300 },
-  { letter: 'C', seg: 30, originY: 4600 },
+  { letter: 'A', seg: 10 },
+  { letter: 'B', seg: 20 },
+  { letter: 'C', seg: 30 },
 ] as const;
 
 const RACKS_PER_ROOM = 24;
 const RACKS_PER_ROW = 12;
 const SERVERS_PER_RACK = 9;
 const RACK_HEIGHT_U = 42;
-/** 机柜间距（世界坐标） */
-const RACK_STEP_X = 350;
-const ROW_STEP_Y = 1100;
+/**
+ * 排版常数（与 ./layout 同一套 8 网格约定）：
+ *   机柜外框 RACK_W×RACK_H（310×1010），机柜行/列间隙 88 / 40；
+ *   同一机房两行、相邻机房之间、以及机房顶部，全部用同一个 88 的垂直间隙；
+ *   左边两列（汇聚 / 出口与办公）各宽 152，列间隙 224（留出线缆与机柜门空间）。
+ */
+const RACK_H = RACK_HEADER_H + RACK_HEIGHT_U * RACK_UNIT_H + RACK_FOOTER_H;
+const RACK_GAP_X = 40;
+const RACK_GAP_Y = 88;
+const RACK_STEP_X = RACK_W + RACK_GAP_X;
+const RACK_ROW_STEP_Y = RACK_H + RACK_GAP_Y;
+const ROOM_STEP_Y = RACK_ROW_STEP_Y + RACK_H + RACK_GAP_Y;
+const ROOM_ORIGIN_Y = LAYOUT_Y;
+const LEFT_GAP_X = 224;
 /** 机房左侧放汇聚交换机的位置 */
-const AGG_X = -380;
+const AGG_X = -LEFT_GAP_X - NODE_W;
 /** 最左侧放出口 / 核心 / 办公区的位置 */
-const CORE_X = -760;
+const CORE_X = AGG_X - NODE_W - LEFT_GAP_X;
+/** 汇聚交换机对齐到对应机柜行顶部下方多少（与旧版同一视觉位置） */
+const AGG_Y_OFFSET = 320;
 
 export function buildIdcScenario(): Scenario {
   const devices: Device[] = [];
@@ -72,7 +86,12 @@ export function buildIdcScenario(): Scenario {
   };
 
   /* ── 出口侧：云 → OLT → 桥接光猫 → 出口路由器 ── */
-  const cloud = instantiate('cloud', 'dev-cloud', '云 / 互联网', CORE_X, 40);
+  /*
+   * 出口 / 核心 / 办公列统一从 CORE_X 起按真实卡片高度向下排（OLT 是 8U 高 178）；
+   * 办公室两列（左列交换机 + 两台 PC、右列 AP + 笔记本 / 手机）紧接在核心交换机对的
+   * 下方 24 处，不再向右伸进机房 A13 机柜（旧坐标的办公室手机与机柜 / 服务器重叠）。
+   */
+  const cloud = instantiate('cloud', 'dev-cloud', '云 / 互联网', 0, 0);
   cloud.l3.interfaces = [
     { id: 'l3-cloud-gw', portId: 'port-sfp1', ip: '203.0.113.1', prefix: 24 },
     { id: 'l3-cloud-dns', portId: 'port-sfp1', ip: '203.0.113.10', prefix: 24 },
@@ -86,15 +105,15 @@ export function buildIdcScenario(): Scenario {
     forwarders: [],
   };
 
-  const olt = instantiate('olt', 'dev-olt', 'OLT 局端', CORE_X, 200);
+  const olt = instantiate('olt', 'dev-olt', 'OLT 局端', 0, 0);
   olt.l3.interfaces = [
     { id: 'l3-olt-pon', portId: 'port-pon1', ip: '100.64.0.1', prefix: 24 },
     { id: 'l3-olt-sfp', portId: 'port-sfp1', ip: '203.0.113.2', prefix: 24 },
   ];
 
-  const ont = instantiate('ont-bridge', 'dev-ont', '专线光猫（桥接）', CORE_X, 360);
+  const ont = instantiate('ont-bridge', 'dev-ont', '专线光猫（桥接）', 0, 0);
 
-  const router = instantiate('router', 'dev-router', 'IDC 出口路由器', CORE_X, 520);
+  const router = instantiate('router', 'dev-router', 'IDC 出口路由器', 0, 0);
   /*
    * 四个网关地址全在同一个物理口（sfp-1）上 —— 见文件头的"已知简化 1"。
    * 万兆口与核心交换机对相连，于是机房之间的流量走的是万兆。
@@ -117,14 +136,15 @@ export function buildIdcScenario(): Scenario {
   };
   router.services.dns = { enabled: true, records: [], forwarders: ['203.0.113.10'] };
 
-  const coreA = instantiate('switch-24-1g', 'dev-core-1', '核心交换机 1', CORE_X, 700);
-  const coreB = instantiate('switch-24-1g', 'dev-core-2', '核心交换机 2', CORE_X, 860);
+  const coreA = instantiate('switch-24-1g', 'dev-core-1', '核心交换机 1', 0, 0);
+  const coreB = instantiate('switch-24-1g', 'dev-core-2', '核心交换机 2', 0, 0);
   coreA.l3.interfaces = [{ id: 'l3-core1', portId: 'port-sfp-1', ip: '10.40.0.4', prefix: 24 }];
   coreA.l3.defaultGateway = '10.40.0.1';
   // 核心 2 的管理地址也挂在上联口（sfp-1 接 B 机房汇聚）
   coreB.l3.interfaces = [{ id: 'l3-core2', portId: 'port-sfp-1', ip: '10.40.0.5', prefix: 24 }];
   coreB.l3.defaultGateway = '10.40.0.1';
 
+  placeStack([cloud, olt, ont, router, coreA, coreB], CORE_X, ROOM_ORIGIN_Y);
   devices.push(cloud, olt, ont, router, coreA, coreB);
   link('lc-sm', 1500, { deviceId: cloud.id, portId: 'port-sfp1' }, { deviceId: olt.id, portId: 'port-sfp1' });
   link('lc-sm', 700, { deviceId: olt.id, portId: 'port-pon1' }, { deviceId: ont.id, portId: 'port-pon1' });
@@ -136,8 +156,10 @@ export function buildIdcScenario(): Scenario {
 
   /* ── 三个机房 ── */
   ROOMS.forEach((room, roomIndex) => {
-    const agg1 = instantiate('switch-24-1g', `dev-agg-${room.letter}-1`, `${room.letter} 机房汇聚 1`, AGG_X, room.originY + 320);
-    const agg2 = instantiate('switch-24-1g', `dev-agg-${room.letter}-2`, `${room.letter} 机房汇聚 2`, AGG_X, room.originY + 760);
+    const originY = ROOM_ORIGIN_Y + roomIndex * ROOM_STEP_Y;
+    // 汇聚 1 服务机房第 1 行（1–12 柜）、汇聚 2 服务第 2 行（13–24 柜），各与本行机柜顶部对齐
+    const agg1 = instantiate('switch-24-1g', `dev-agg-${room.letter}-1`, `${room.letter} 机房汇聚 1`, AGG_X, originY + AGG_Y_OFFSET);
+    const agg2 = instantiate('switch-24-1g', `dev-agg-${room.letter}-2`, `${room.letter} 机房汇聚 2`, AGG_X, originY + RACK_ROW_STEP_Y + AGG_Y_OFFSET);
     // 汇聚的管理地址挂在万兆上联口上（那是它唯一"有线"的口）
     agg1.l3.interfaces = [{ id: `l3-agg-${room.letter}-1`, portId: 'port-sfp-1', ip: `10.${room.seg}.0.11`, prefix: 16 }];
     agg1.l3.defaultGateway = `10.${room.seg}.0.1`;
@@ -161,7 +183,7 @@ export function buildIdcScenario(): Scenario {
       const row = Math.floor((n - 1) / RACKS_PER_ROW);
       const col = (n - 1) % RACKS_PER_ROW;
       const rackX = col * RACK_STEP_X;
-      const rackY = room.originY + row * ROW_STEP_Y;
+      const rackY = originY + row * RACK_ROW_STEP_Y;
 
       const rack = instantiate('rack-24u', `dev-rack-${room.letter}${n}`, `${label} 机柜`, rackX, rackY);
       rack.rack = { heightU: RACK_HEIGHT_U, flipped: false };
@@ -170,7 +192,7 @@ export function buildIdcScenario(): Scenario {
       // ToR：U1–4
       const tor = instantiate('switch-24-1g', `dev-tor-${room.letter}${n}`, `${label} ToR`, rackX, rackY);
       tor.rackUnits = 4;
-      mount(tor, rack, 1);
+      mountInRack(tor, rack, 1);
       // 管理地址挂在上联口 GE10（有连线的口）
       tor.l3.interfaces = [
         { id: `l3-tor-${room.letter}${n}`, portId: 'port-ge10', ip: `10.${room.seg}.${n}.2`, prefix: 16 },
@@ -188,7 +210,7 @@ export function buildIdcScenario(): Scenario {
           rackY,
         );
         srv.rackUnits = 4;
-        mount(srv, rack, 5 + (s - 1) * 4);
+        mountInRack(srv, rack, 5 + (s - 1) * 4);
         srv.l3.interfaces = [
           {
             id: `l3-srv-${room.letter}${n}-${s}`,
@@ -215,18 +237,22 @@ export function buildIdcScenario(): Scenario {
   });
 
   /* ── 管理办公室 ── */
-  const officeSw = instantiate('switch-8-1g', 'dev-office-sw', '办公区交换机', CORE_X, 1180);
+  const officeSw = instantiate('switch-8-1g', 'dev-office-sw', '办公区交换机', 0, 0);
   officeSw.l3.interfaces = [{ id: 'l3-office-sw', portId: 'port-ge1', ip: '10.40.0.2', prefix: 24 }];
   officeSw.l3.defaultGateway = '10.40.0.1';
-  const officeAp = instantiate('ap', 'dev-office-ap', '办公区 AP', CORE_X + 360, 1180);
+  const officeAp = instantiate('ap', 'dev-office-ap', '办公区 AP', 0, 0);
   officeAp.l3.interfaces = [{ id: 'l3-office-ap', portId: 'port-ge1', ip: '10.40.0.3', prefix: 24 }];
   officeAp.l3.defaultGateway = '10.40.0.1';
   officeAp.wireless = { ...officeAp.wireless, mode: 'ap', ssid: 'IDC-Ops', band: '5G', standard: '802.11ax', channel: 36 };
 
-  const officePc1 = instantiate('pc-desktop', 'dev-office-pc1', '办公区 PC 1', CORE_X, 1420);
-  const officePc2 = instantiate('pc-desktop', 'dev-office-pc2', '办公区 PC 2', CORE_X + 220, 1420);
-  const officeLap = instantiate('pc-laptop', 'dev-office-lap', '值班笔记本', CORE_X + 440, 1420);
-  const officePhone = instantiate('mobile-phone', 'dev-office-phone', '值班手机', CORE_X + 660, 1420);
+  const officePc1 = instantiate('pc-desktop', 'dev-office-pc1', '办公区 PC 1', 0, 0);
+  const officePc2 = instantiate('pc-desktop', 'dev-office-pc2', '办公区 PC 2', 0, 0);
+  const officeLap = instantiate('pc-laptop', 'dev-office-lap', '值班笔记本', 0, 0);
+  const officePhone = instantiate('mobile-phone', 'dev-office-phone', '值班手机', 0, 0);
+  // 办公室两列三行：左列 交换机 / PC1 / PC2，右列 AP / 笔记本 / 手机（列间隙 COL_STEP=176，行间隙 24）
+  const officeY = coreB.y + ROW_STEP;
+  placeStack([officeSw, officePc1, officePc2], CORE_X, officeY);
+  placeStack([officeAp, officeLap, officePhone], CORE_X + COL_STEP, officeY);
   for (const host of [officePc1, officePc2, officeLap, officePhone]) {
     host.client = { mode: 'dhcp', dns: [] };
   }
@@ -255,12 +281,4 @@ export function buildIdcScenario(): Scenario {
     cables,
     updatedAt: new Date().toISOString(),
   };
-}
-
-/** 上架并摆到机柜内的位置（与 UI 拖放上架算的是同一套几何） */
-function mount(device: Device, rack: Device, startU: number): void {
-  device.mount = { rackId: rack.id, startU };
-  const position = rackMountPosition(rack, startU, device.rackUnits ?? 4);
-  device.x = position.x;
-  device.y = position.y;
 }

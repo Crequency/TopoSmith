@@ -22,6 +22,8 @@
 
 import { instantiate } from '@toposmith/catalog';
 import {
+  NODE_H,
+  NODE_W,
   SCHEMA_VERSION,
   omniCoverage,
   sectorCoverage,
@@ -29,29 +31,64 @@ import {
   type Device,
   type Scenario,
 } from '@toposmith/schema';
+import { CARD_GAP, LAYOUT_X, LAYOUT_Y, ROW_STEP, STAGE_GAP, placeRow, placeStack } from './layout';
 
 export function buildCellularScenario(): Scenario {
   const make = (key: string, id: string, name: string, x: number, y: number): Device =>
     instantiate(key, id, name, x, y);
 
-  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 60, 40);
-  const core = make('router', 'dev-core', '核心路由器（蜂窝核心）', 60, 260);
-  const swAgg = make('switch-5-2.5g', 'dev-sw-agg', '回传汇聚交换机', 480, 200);
-  const swAcc = make('switch-5-2.5g', 'dev-sw-acc', '回传接入交换机', 480, 760);
+  const cloud = make('cloud', 'dev-cloud', '云 / 互联网', 0, 0);
+  const core = make('router', 'dev-core', '核心路由器（蜂窝核心）', 0, 0);
+  const swAgg = make('switch-5-2.5g', 'dev-sw-agg', '回传汇聚交换机', 0, 0);
+  const swAcc = make('switch-5-2.5g', 'dev-sw-acc', '回传接入交换机', 0, 0);
 
-  const bs4g = make('bs-4g', 'dev-bs-4g', '4G 基站（全向 40 m）', 1200, 1600);
-  const bs5a = make('bs-5g', 'dev-bs-5g-a', '5G 基站 A（定向 120°→右）', 2000, 300);
-  const bs5b = make('bs-5g', 'dev-bs-5g-b', '5G 基站 B（定向 90°→下）', 2000, 1400);
+  const bs4g = make('bs-4g', 'dev-bs-4g', '4G 基站（全向 40 m）', 0, 0);
+  const bs5a = make('bs-5g', 'dev-bs-5g-a', '5G 基站 A（定向 120°→右）', 0, 0);
+  const bs5b = make('bs-5g', 'dev-bs-5g-b', '5G 基站 B（定向 90°→下）', 0, 0);
 
-  const phone4gA = make('mobile-phone', 'dev-phone-4g-a', '4G 手机 A', 1500, 1750);
-  const phone4gB = make('mobile-phone', 'dev-phone-4g-b', '4G 手机 B', 900, 1300);
-  const phone5g = make('mobile-phone', 'dev-phone-5g', '5G 手机', 2500, 300);
-  const phone5gIn = make('mobile-phone', 'dev-phone-5g-in', '5G 手机（扇区内）', 2000, 2000);
-  const phone5gOff = make('mobile-phone', 'dev-phone-5g-off', '5G 手机（扇区外）', 2000, 900);
-  const tabletOut = make('pc-tablet', 'dev-tablet-out', '跑出覆盖的平板', 3400, 1600);
-  const laptopWifi = make('pc-laptop', 'dev-laptop-wifi', '只有 WiFi 的笔记本', 1000, 1950);
-  const cpe = make('cpe-5g', 'dev-cpe', '5G CPE', 2800, 700);
-  const pc = make('pc-desktop', 'dev-pc', 'CPE 下的台式机', 3100, 700);
+  const phone4gA = make('mobile-phone', 'dev-phone-4g-a', '4G 手机 A', 0, 0);
+  const phone4gB = make('mobile-phone', 'dev-phone-4g-b', '4G 手机 B', 0, 0);
+  const phone5g = make('mobile-phone', 'dev-phone-5g', '5G 手机', 0, 0);
+  const phone5gIn = make('mobile-phone', 'dev-phone-5g-in', '5G 手机（扇区内）', 0, 0);
+  const phone5gOff = make('mobile-phone', 'dev-phone-5g-off', '5G 手机（扇区外）', 0, 0);
+  const tabletOut = make('pc-tablet', 'dev-tablet-out', '跑出覆盖的平板', 0, 0);
+  const laptopWifi = make('pc-laptop', 'dev-laptop-wifi', '只有 WiFi 的笔记本', 0, 0);
+  const cpe = make('cpe-5g', 'dev-cpe', '5G CPE', 0, 0);
+  const pc = make('pc-desktop', 'dev-pc', 'CPE 下的台式机', 0, 0);
+
+  /*
+   * 排版（网格见 ./layout）：
+   *   回传三台（云 / 核心路由 / 汇聚 / 接入）在顶部一行等距 96；
+   *   基站按**覆盖几何**摆放，而不是均匀网格：
+   *     · 5G 基站 A 朝右的 70 m 扇区：扇区内的手机、CPE 在它右侧（CPE 的台式机再右一格），
+   *       跑出覆盖的平板在 70 m 半径之外；
+   *     · 5G 基站 B 朝下的 50 m 扇区：扇区内的手机在正下方，扇区外的手机在正上方
+   *       （距离够近、方向不对），与 8U 基站同列且都隔 24；
+   *     · 4G 基站全向 40 m：两台手机与一台只有 WiFi 的笔记本在它右侧一列，
+   *       这一列与 5G 扇区里的手机同一行（列距 24）。
+   * 所有 8U 基站卡片高 178，4U 终端高 86 —— 坐标按真实高度留 24 间隙，
+   * 旧坐标（基站按 86 算、终端相距 250–500）已重新收紧。
+   */
+  placeRow([cloud, core, swAgg, swAcc], LAYOUT_X, LAYOUT_Y, STAGE_GAP);
+  const stationX = swAcc.x + NODE_W + STAGE_GAP; // 1040：5G 基站的列
+  const stationY = LAYOUT_Y + NODE_H + CARD_GAP; // 158：紧接顶行下方 24
+  // 5G A → 扇区外手机（在 5G B 正上方）→ 5G B → 扇区内手机：同列、8U/4U 混排、间距 24
+  placeStack([bs5a, phone5gOff, bs5b, phone5gIn], stationX, stationY);
+  // 4G 基站放在全向覆盖圈的中心，与 5G B 的扇区内手机同一行
+  bs4g.x = swAgg.x;
+  bs4g.y = phone5gIn.y;
+  placeStack([phone4gA, phone4gB, laptopWifi], bs4g.x + NODE_W + CARD_GAP, bs4g.y);
+  // 5G A 的扇区终端：手机在正右（水平偏移 560 u = 28 m，仍在 70 m 半径内），CPE 在下一行；
+  // 台式机是唯一有线终端，紧贴 CPE 右侧一格
+  const sectorPeerX = stationX + 560;
+  phone5g.x = sectorPeerX;
+  phone5g.y = bs5a.y;
+  cpe.x = sectorPeerX;
+  cpe.y = phone5g.y + ROW_STEP;
+  pc.x = cpe.x + NODE_W + CARD_GAP;
+  pc.y = cpe.y;
+  tabletOut.x = sectorPeerX + 1000; // 距 5G A 约 78 m，刻意跑出 70 m 扇区
+  tabletOut.y = bs5a.y;
 
   // ── 核心网侧：公网出口 + NAT/DHCP/DNS
   cloud.l3.interfaces = [{ id: 'l3-cloud', portId: 'port-sfp1', ip: '203.0.113.1', prefix: 24 }];

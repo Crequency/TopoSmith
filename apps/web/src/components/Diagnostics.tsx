@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { addressesOf, type DiagResult, type DiagStep } from '@toposmith/anvil';
 import { formatMbpsAsBytesPerSecond, formatSpeed } from '@toposmith/catalog';
+import { Icon, uiIcon } from '../lib/icons';
 import { useApp } from '../state/store';
 import { Button, Field, TextInput } from './ui';
 
@@ -69,8 +70,9 @@ export function Diagnostics() {
             type="button"
             onClick={clearDnsCache}
             title="清空后下次解析会走完整链路（教学演示用）"
-            className="shrink-0 rounded border border-line-700 px-1.5 py-0.5 text-[10px] text-ink-400 transition hover:border-primary-600 hover:text-primary-300"
+            className="inline-flex shrink-0 items-center gap-1 rounded border border-line-700 px-1.5 py-0.5 text-[10px] text-ink-400 transition hover:border-primary-600 hover:text-primary-300"
           >
+            <Icon node={uiIcon('clear')} size={10} className="shrink-0" />
             DNS 缓存 {cacheSize} 条 · 清空
           </button>
         </div>
@@ -122,11 +124,15 @@ export function Diagnostics() {
           </div>
 
           <div className="flex flex-wrap gap-1.5 pt-1">
-            <Button variant="primary" onClick={() => runDiag('ping')}>
+            <Button variant="primary" icon="ping" onClick={() => runDiag('ping')}>
               可达性
             </Button>
-            <Button onClick={() => runDiag('trace')}>数据包链路</Button>
-            <Button onClick={() => runDiag('bandwidth')}>通讯速度</Button>
+            <Button icon="trace" onClick={() => runDiag('trace')}>
+              数据包链路
+            </Button>
+            <Button icon="bandwidth" onClick={() => runDiag('bandwidth')}>
+              通讯速度
+            </Button>
           </div>
 
           <div className="mt-1 border-t border-line-800 pt-2">
@@ -134,7 +140,9 @@ export function Diagnostics() {
               <TextInput value={diag.dnsName} onChange={setDnsName} placeholder="www.example.com" />
             </Field>
             <div className="mt-1.5">
-              <Button onClick={() => runDiag('dns')}>DNS 解析路径</Button>
+              <Button icon="dns" onClick={() => runDiag('dns')}>
+                DNS 解析路径
+              </Button>
             </div>
           </div>
         </div>

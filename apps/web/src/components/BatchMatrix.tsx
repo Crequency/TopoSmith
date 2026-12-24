@@ -19,6 +19,7 @@ import {
   type BatchMatrix as BatchMatrixData,
 } from '@toposmith/anvil';
 import { batchMatrixToCsv } from '../lib/batch-csv';
+import { Icon, uiIcon, type UiIconName } from '../lib/icons';
 import { useApp } from '../state/store';
 import { DiagResultView } from './Diagnostics';
 import { Button } from './ui';
@@ -116,6 +117,7 @@ export function BatchMatrix() {
           <div className="flex flex-wrap items-center gap-1.5">
             <Button
               variant="primary"
+              icon="play"
               onClick={runBatch}
               disabled={batch.running}
               title="按当前源与目标计算可达性矩阵"
@@ -123,6 +125,7 @@ export function BatchMatrix() {
               {batch.running ? '计算中…' : '运行矩阵'}
             </Button>
             <Button
+              icon="download"
               onClick={downloadCsv}
               disabled={!batch.result}
               title="导出当前矩阵为 CSV（src 名称、src id、dst 名称、dst ip、ok、reason code、首错 detail）"
@@ -189,8 +192,9 @@ export function BatchMatrix() {
                 <button
                   type="button"
                   onClick={() => setSelectedPair(null)}
-                  className="shrink-0 rounded border border-line-700 px-1.5 py-0.5 text-[10px] text-ink-400 hover:border-primary-600 hover:text-primary-300"
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded border border-line-700 px-1.5 py-0.5 text-[10px] text-ink-400 hover:border-primary-600 hover:text-primary-300"
                 >
+                  <Icon node={uiIcon('close')} size={10} className="shrink-0" />
                   关闭
                 </button>
               </div>
@@ -258,8 +262,9 @@ function DevicePicker({
           type="button"
           aria-label={`选择${label}`}
           onClick={() => setExpanded((value) => !value)}
-          className="ml-auto rounded border border-line-700 px-1.5 py-0.5 text-[10px] text-ink-400 hover:border-primary-600 hover:text-primary-300"
+          className="ml-auto inline-flex items-center gap-0.5 rounded border border-line-700 px-1.5 py-0.5 text-[10px] text-ink-400 hover:border-primary-600 hover:text-primary-300"
         >
+          <Icon node={uiIcon(expanded ? 'chevron-up' : 'chevron-down')} size={10} className="shrink-0" />
           {expanded ? '收起' : '选择'}
         </button>
       </div>
@@ -275,14 +280,21 @@ function DevicePicker({
             className="w-full rounded border border-line-700 bg-surface-950 px-1.5 py-1 text-[11px] text-ink-100 outline-none focus:border-primary-500"
           />
           <div className="mt-1 flex flex-wrap gap-1">
-            <MiniButton onClick={() => union(matches.map((device) => device.id))}>
+            <MiniButton icon="select-all" onClick={() => union(matches.map((device) => device.id))}>
               全选筛选结果（{matches.length}）
             </MiniButton>
-            <MiniButton onClick={() => union(addressableIds)}>全选有地址（{addressableIds.length}）</MiniButton>
-            <MiniButton onClick={() => setAll(matches.map((device) => device.id), false)}>
+            <MiniButton icon="select-all" onClick={() => union(addressableIds)}>
+              全选有地址（{addressableIds.length}）
+            </MiniButton>
+            <MiniButton
+              icon="close"
+              onClick={() => setAll(matches.map((device) => device.id), false)}
+            >
               取消筛选结果
             </MiniButton>
-            <MiniButton onClick={() => onChange([])}>清空</MiniButton>
+            <MiniButton icon="clear" onClick={() => onChange([])}>
+              清空
+            </MiniButton>
           </div>
           <div className="mt-1 max-h-40 overflow-y-auto">
             {shown.map((device) => {
@@ -320,13 +332,22 @@ function DevicePicker({
   );
 }
 
-function MiniButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+function MiniButton({
+  children,
+  onClick,
+  icon,
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  icon?: UiIconName;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="rounded border border-line-700 bg-surface-900 px-1 py-0.5 text-[9px] text-ink-400 hover:border-primary-600 hover:text-primary-300"
+      className="inline-flex items-center gap-0.5 rounded border border-line-700 bg-surface-900 px-1 py-0.5 text-[9px] text-ink-400 hover:border-primary-600 hover:text-primary-300"
     >
+      {icon && <Icon node={uiIcon(icon)} size={9} className="shrink-0" />}
       {children}
     </button>
   );

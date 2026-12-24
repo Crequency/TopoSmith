@@ -326,7 +326,7 @@ function PortInspector({ device, port, world }: { device: Device; port: Port; wo
                 {issue.text}
               </div>
             ))}
-            <Button variant="danger" onClick={() => removeCable(link.id)}>
+            <Button variant="danger" icon="delete" onClick={() => removeCable(link.id)}>
               断开这条连线
             </Button>
           </>
@@ -345,9 +345,10 @@ function PortInspector({ device, port, world }: { device: Device; port: Port; wo
           <button
             type="button"
             onClick={() => removePort(device.id, port.id)}
-            className="rounded border border-danger-800 px-2 py-0.5 text-[10px] text-danger-300 hover:bg-danger-500/10"
+            className="inline-flex items-center gap-1 rounded border border-danger-800 px-2 py-0.5 text-[10px] text-danger-300 hover:bg-danger-500/10"
             title="删除该端口（同时移除挂在其上的连线与三层接口）"
           >
+            <Icon node={uiIcon('delete')} size={10} className="shrink-0" />
             删除此端口
           </button>
         </div>
@@ -554,7 +555,7 @@ function RackInspector({ device, world }: { device: Device; world: World }) {
             />
           </Field>
           <Field label="当前观察面">
-            <Button onClick={() => flipRack(device.id)} active={flipped}>
+            <Button icon="flip" onClick={() => flipRack(device.id)} active={flipped}>
               翻转到{flipped ? '正面' : '背面'}
             </Button>
           </Field>
@@ -676,8 +677,10 @@ function MultiSelectInspector() {
         </div>
 
         <div className="flex gap-1.5">
-          <Button onClick={() => selectManyDevices(world.ordered.map((d) => d.id))}>全选设备</Button>
-          <Button variant="danger" onClick={deleteSelection}>
+          <Button icon="select-all" onClick={() => selectManyDevices(world.ordered.map((d) => d.id))}>
+            全选设备
+          </Button>
+          <Button variant="danger" icon="delete" onClick={deleteSelection}>
             删除选中的 {devices.length} 台
           </Button>
         </div>
@@ -847,15 +850,16 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
               />
               <button
                 type="button"
-                className="text-ink-500 hover:text-danger-400"
+                className="inline-flex size-4 shrink-0 items-center justify-center text-ink-500 hover:text-danger-400"
                 title="删除该接口"
+                aria-label="删除该接口"
                 onClick={() =>
                   patchDevice(device.id, (d) => {
                     d.l3.interfaces = d.l3.interfaces.filter((i) => i.id !== itf.id);
                   })
                 }
               >
-                ×
+                <Icon node={uiIcon('close')} size={12} />
               </button>
             </div>
           ))}
@@ -928,14 +932,16 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
               />
               <button
                 type="button"
-                className="text-ink-500 hover:text-danger-400"
+                className="inline-flex size-4 shrink-0 items-center justify-center text-ink-500 hover:text-danger-400"
+                title="删除该静态路由"
+                aria-label="删除该静态路由"
                 onClick={() =>
                   patchDevice(device.id, (d) => {
                     d.l3.staticRoutes = d.l3.staticRoutes.filter((r) => r.id !== route.id);
                   })
                 }
               >
-                ×
+                <Icon node={uiIcon('close')} size={12} />
               </button>
             </div>
           ))}
@@ -1184,7 +1190,9 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
                     />
                     <button
                       type="button"
-                      className="text-ink-500 hover:text-danger-400"
+                      className="inline-flex size-4 shrink-0 items-center justify-center text-ink-500 hover:text-danger-400"
+                      title="删除该域名记录"
+                      aria-label="删除该域名记录"
                       onClick={() =>
                         patchDevice(device.id, (d) => {
                           if (d.services.dns)
@@ -1194,7 +1202,7 @@ function DeviceInspector({ device, world }: { device: Device; world: World }) {
                         })
                       }
                     >
-                      ×
+                      <Icon node={uiIcon('close')} size={12} />
                     </button>
                   </div>
                 ))}

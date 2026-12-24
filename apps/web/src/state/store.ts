@@ -112,6 +112,9 @@ import {
 
 const STORAGE_KEY = 'toposmith.scenario.v1';
 
+/** 「常规」设置里展示存储位置用（与真正读写场景的键是同一个值，避免两处各写一份） */
+export const SCENARIO_STORAGE_KEY = STORAGE_KEY;
+
 /** 各类线缆的默认长度（米）—— 用户可改，这里只是合理的起点 */
 export const DEFAULT_LENGTH: Record<CableType, number> = {
   cat5: 10,
@@ -269,6 +272,12 @@ export interface ExamState {
   durationMs: number | null;
 }
 
+/** 全页设置的分类（左侧二级导航）；默认打开「外观」 */
+export type SettingsSection = 'appearance' | 'interaction' | 'shortcuts' | 'general' | 'about';
+
+/** 打开设置页时的默认分类：与工具栏齿轮、命令菜单「打开设置…」的落点一致 */
+export const DEFAULT_SETTINGS_SECTION: SettingsSection = 'appearance';
+
 interface AppState {
   scenario: Scenario;
   world: World;
@@ -297,12 +306,14 @@ interface AppState {
   /** 命令菜单（Ctrl/Cmd+Shift+P）是否打开 */
   paletteOpen: boolean;
   /**
-   * 用户设置（使用偏好，与拓扑分开落盘）：当前只有无线动画的表现形式（FR-86）。
-   * 两层结构：这里的 `wirelessAnimation` 决定"统一覆盖"还是"遵照每台设备"。
+   * 用户设置（使用偏好，与拓扑分开落盘）：无线动画的表现形式（FR-86）与外观（Skin）。
+   * 两层结构：`wirelessAnimation` 决定"统一覆盖"还是"遵照每台设备"，`appearance` 是皮肤 + 浅/深。
    */
   settings: UserSettings;
-  /** 设置弹窗是否打开 */
+  /** 全页设置是否打开（打开时铺满工作区，工具栏与画布暂时不渲染） */
   settingsOpen: boolean;
+  /** 设置页左侧导航当前选中的分类 */
+  settingsSection: SettingsSection;
   /** 预置场景弹窗是否打开（工具栏与命令面板共用） */
   presetOpen: boolean;
 
@@ -328,8 +339,11 @@ interface AppState {
   /** 局部更新外观；先改 DOM 再更新 store，保证订阅者重绘时 CSS 变量已是新皮肤 */
   setAppearance: (patch: Partial<Appearance>) => void;
   resetSettings: () => void;
-  openSettings: () => void;
+  /** 打开全页设置；可指定分类（未指定时默认「外观」） */
+  openSettings: (section?: SettingsSection) => void;
   closeSettings: () => void;
+  /** 切换设置页的左侧导航分类（保持打开状态） */
+  setSettingsSection: (section: SettingsSection) => void;
   openPresetDialog: () => void;
   closePresetDialog: () => void;
   /* 命令菜单（FR-71） */
@@ -777,6 +791,7 @@ export const useApp = create<AppState>((set, get) => {
     linkDraft: null,
     settings: loadStoredSettings(),
     settingsOpen: false,
+    settingsSection: DEFAULT_SETTINGS_SECTION,
     presetOpen: false,
     cableDefaults: { type: 'cat6', lengthM: DEFAULT_LENGTH.cat6 },
     diag: initialDiag(initialWorld),
@@ -1022,8 +1037,11 @@ export const useApp = create<AppState>((set, get) => {
       get().showToast('已恢复默认设置：动画＝信号波，外观＝A1 测绘图（跟随系统）。', 'info');
     },
 
-    openSettings: () => set({ settingsOpen: true }),
-    closeSettings: () => set({ settingsOpen: false }),
+    openSettings: (section) =>
+      set({ settingsOpen: true, settingsSection: section ?? DEFAULT_SETTINGS_SECTION }),
+    closeSettings: () =>
+      set({ settingsOpen: false, settingsSection: DEFAULT_SETTINGS_SECTION }),
+    setSettingsSection: (section) => set({ settingsSection: section }),
     openPresetDialog: () => set({ presetOpen: true }),
     closePresetDialog: () => set({ presetOpen: false }),
 
