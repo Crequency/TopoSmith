@@ -1,6 +1,6 @@
 # TopoSmith 需求规格
 
-> 版本：v0.1（M0） ｜ 需求编号一经分配不再复用；状态：`M0` 本期交付 / `M1`–`M4` 后续 / `✗` 非目标
+> 版本：v0.2.0 ｜ 需求编号一经分配不再复用；状态：`M0` 本期交付 / `M1`–`M4` 后续 / `✗` 非目标
 >
 > 文中出现的 `.meta/crequency/toposmith/verify/*.mjs` 是**端到端验证脚本**，属本机产物、
 > **不入库**（2026-11-02 从仓库内的 `.verify/` 迁到工作区 `.meta/crequency/toposmith/verify/`）；条目保留路径只为可追溯。
@@ -634,7 +634,7 @@ activeRight / 宽度）。
 版本号由构建期注入（`define: __APP_VERSION__`，取自仓库根 `package.json`），
 界面不另写一份，避免"发了新版但关于里还是旧号"。读取用 JSON import 而非 node 内置模块 ——
 本包 tsconfig 只有 DOM 类型，不为一个版本号把 `@types/node` 引进应用。
-**验收**：关于弹窗显示 `0.1.0`（与 `package.json` 一致）（端到端）。
+**验收**：关于弹窗显示根 `package.json` 的当前版本（构建期注入），界面不出现第二份手写版本。
 
 ### FR-66 链路聚合（LACP）建模：并联线缆不再一律当成环路 [M0]
 "C 两根线接到同一对交换机"在真实网络里是两件完全不同的事：**做了聚合**就是带宽叠加的
@@ -1324,6 +1324,29 @@ B1/B2/B4 在 1600 / 1280 × light/dark 与图例 / 帮助 / 流控 / 卡片零�
 
 **验收**：9 场景真实尺寸重叠 **0**（同柜 4U 之间 6 为 U 几何固有，测试排除）；`pnpm test` web 436 / engine 102；
 9 组 before/after 截图 0 console error；IDC 810 设备构建 / 世界 / 性能断言仍通过。
+
+### FR-99 版本号统一管理与 tag 发版门禁（M8 / D-80）[M0]
+
+- **单一事实源**：根 `package.json` 的 `version` 是当前版本唯一来源；App 通过 `vite.config.ts` 的
+  `define: __APP_VERSION__` 注入（见 FR-65），`scripts/image-push.sh` 与 CI `release-tag` guard 都读它；
+  界面不写死版本。
+- **批改脚本** `scripts/set-version.mjs`（`pnpm version:set <x.y.z|vx.y.z>`）：
+  同步根 `package.json`、`apps/*` 与 `packages/*` 的全部 workspace `package.json`、README 的版本徽章；
+  支持 `--dry-run`；`pnpm version:check` 校验三者一致（接入 `pnpm check` 与 CI Verify）；
+  非 `x.y.z` 参数直接失败；先校验后落盘，可重复执行。
+- **CI 发版门禁** `.github/workflows/ci.yml`：
+  - 触发：`push` 到 `main`、`pull_request`、`workflow_dispatch`、以及 `v*` tag 推送；
+  - `release-tag` job 仅在 tag 推送时运行：tag 必须匹配 `^v[0-9]+\.[0-9]+\.[0-9]+$` 且与根 `package.json` 的版本一致；
+  - `deploy`（GitHub Pages）needs `verify / skin-qa / image / release-tag`，且仅当 tag 推送、四个依赖全部成功时运行；
+    main / PR / workflow_dispatch 不再部署；
+  - 构建仍使用 `configure-pages` 的 `base_path`，tag 提交与 `main` 一致。
+- **发版流程**（docs/09 §10）：`pnpm version:set X.Y.Z` → `pnpm check` / `pnpm build` / `pnpm skin:qa` →
+  提交 + PR 合并 → `git tag -a vX.Y.Z` + push tag → tag CI 构建部署 Pages → `gh release create vX.Y.Z`；
+  镜像推送仍需本机 `scripts/image-push.sh`（依赖 registry 登录，不在 CI 内）。
+
+**验收**：`pnpm version:set 0.2.0` 后 5 个 `package.json` 与 README 徽章均为 `0.2.0`；`pnpm version:check`、
+`pnpm check`、`pnpm build`、`pnpm skin:qa` 全绿；tag `v0.2.0` 的 CI 中 `release-tag` / `deploy` 成功、
+`main` 推送只跑校验不部署；`v0.2.0` GitHub Release 与 Pages 站点可访问。
 
 ---
 

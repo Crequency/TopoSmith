@@ -1,10 +1,11 @@
 name: CI
 
-# Runs on every push to main and on every pull request.
-# `workflow_dispatch` allows a manual re-run (useful to re-deploy after a settings change).
+# 每次 push 到 main / PR 都跑 Verify + Skin QA + Image；只有推送 vX.Y.Z tag 才触发 Deploy。
+# tag 还必须与根 package.json 的 version 一致（release-tag guard）；workflow_dispatch 只做校验，不部署。
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -57,6 +58,10 @@ jobs:
       # 文档契约：过期表述 / 「已知不足」编号 / README 徽章与文档数字（零依赖，几毫秒）
       - name: Docs contract
         run: pnpm docs:check
+
+      # 版本清单：根 / workspace package.json 与 README 版本徽章必须一致（deploy guard 也读根版本）
+      - name: Version manifests
+        run: pnpm version:check
 
       # A production build is part of the contract: it must not break.
       - name: Build
@@ -200,11 +205,44 @@ jobs:
         if: always()
         run: docker rm -f toposmith-ci || true
 
+  # 发版门禁：只接受 vX.Y.Z 形式的 tag，且必须与根 package.json 的版本完全一致。
+  # 不符合时本 job 失败，deploy 不会运行；分支 / PR / workflow_dispatch 不会运行本 job。
+  release-tag:
+    name: Release tag guard (vX.Y.Z == package.json)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::tag '$tag' 不符合 vX.Y.Z 规则，拒绝部署"
+            exit 1
+          fi
+          version="${tag#v}"
+          manifest="$(node -p "require('./package.json').version")"
+          if [[ "$manifest" != "$version" ]]; then
+            echo "::error::tag $tag 与根 package.json 版本 $manifest 不一致，拒绝部署"
+            exit 1
+          fi
+          echo "Release tag OK: $tag == package.json $manifest"
+
   deploy:
     name: Deploy to GitHub Pages
-    needs: verify
-    # Only deploy from main (never from a pull request), and only for real pushes.
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # 全部门禁（含 Skin QA / Image）通过 + release-tag 通过才部署；只认 tag 推送。
+    needs: [verify, skin-qa, image, release-tag]
+    if: >-
+      github.event_name == 'push' &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      needs['verify'].result == 'success' &&
+      needs['skin-qa'].result == 'success' &&
+      needs['image'].result == 'success' &&
+      needs['release-tag'].result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read

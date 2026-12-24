@@ -22,7 +22,7 @@
   <img src="https://img.shields.io/badge/build-596%20kB%20%C2%B7%20186%20kB%20gzip-blue" alt="Build size">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6" alt="TypeScript strict">
   <img src="https://img.shields.io/badge/backend-none-8b5cf6" alt="No backend">
-  <img src="https://img.shields.io/badge/status-M0-orange" alt="Status: M0">
+  <img src="https://img.shields.io/badge/version-0.2.0-blueviolet" alt="Version">
 </p>
 
 <p align="center">
@@ -118,6 +118,9 @@ pnpm preview      # 预览构建产物
 BASE_PATH=/TopoSmith/ pnpm build                   # 子路径构建
 docker build -t toposmith . && docker run --rm -p 41006:41006 toposmith
 ```
+
+GitHub Pages 上线由 **`vX.Y.Z` tag 推送**触发（tag 还必须与根 `package.json` 版本一致）；合并到 `main` 只跑校验，不部署。
+版本号批改用 `pnpm version:set X.Y.Z`，完整发版步骤见 [`docs/09-deployment.md`](docs/09-deployment.md) §10。
 
 容器端口、compose 用法、缓存策略与容器里踩过的坑：见 [`docs/09-deployment.md`](docs/09-deployment.md)。
 

@@ -1,6 +1,6 @@
 # 里程碑与验收
 
-> 版本：v0.1（M0） ｜ 时间估算按"单人全职"计
+> 版本：v0.2.0 ｜ 时间估算按"单人全职"计
 >
 > 说明：下方历史条目里提到的 `.verify/xxx.mjs`、`.verify/*.png` 是端到端验证脚本与截图。
 > 它们属**本机产物**，现已迁到工作区级 `.meta/crequency/toposmith/verify/`（不入库）；
@@ -12,7 +12,7 @@
 
 状态标记：✅ 已实现且已验证 ｜ 🟡 已实现未验证 ｜ ⬜ 未做
 
-**当前质量门（`pnpm check`）**：引擎 **102** 项、前端 **436** 项；`semantic:check`（旧色阶类 0 处）、`contrast:check`（12 变体 × 44 组对比度）与 `docs:check` 一并校验（README 徽章与 docs 一致）。CI 另有 **Skin QA** 浏览器任务（见 M6）。
+**当前质量门（`pnpm check`）**：引擎 **102** 项、前端 **436** 项；`semantic:check`（旧色阶类 0 处）、`contrast:check`（12 变体 × 44 组对比度）、`version:check`（5 个 package.json + README 徽章 + 9 个文档页眉）与 `docs:check` 一并校验（README 徽章与 docs 一致）。CI 另有 **Skin QA** 浏览器任务（见 M6）。
 
 | 交付物 | 验收标准 | 状态 |
 |---|---|---|
@@ -431,3 +431,15 @@
 **M7 构建**：单包 JS **596.15 kB**（gzip 186.13 kB）+ jsx-runtime 8.77 kB + A1 装饰 4.61 kB ≈ **610 kB 初始**；CSS **127.99 kB**（gzip 20.74 kB）；`SettingsPage` 24.47 kB（6.24 kB）、`TopbarMenu` 6.23 kB（2.19 kB）按需加载。单包 < 600 kB。
 
 **M7 未做 / 后续**：`.meta` 里部分旧端到端脚本仍定位旧顶栏按钮（预置场景 / GitHub / 用户设置弹窗），需按新菜单路径更新；初始 JS 总量约 609 kB（单包 596 kB 未触发，再增长需切分）；像素级截图 diff 基线、对比度 advisory 12 类与按契约不采用的 A2 正交走线 / 每皮肤速率色仍留待后续。
+
+### M8 — 版本号批改脚本、tag-only 部署与 0.2.0 发版（2026-12-24）
+
+| 需求 | 交付 | 实测 |
+|---|---|---|
+| FR-99 版本号统一与批改脚本（D-80） | 新增零依赖 `scripts/set-version.mjs`：`pnpm version:set <x.y.z|vx.y.z>` 同步根 + `apps/*` + `packages/*` 的 5 个 `package.json`、README 版本徽章、`docs/00–08` 的页眉版本；`--dry-run` / `--check`；先校验后落盘；接入 `pnpm check` 与 CI Verify。App 版本仍由 Vite `__APP_VERSION__` 从根 `package.json` 注入，`image-push.sh` 与 CI guard 读根版本 | `0.1.0 → 0.2.0` 六类文件同步（5 manifests + README + 9 文档页眉）；`version:check` 通过；非法 `1.2` / `01.2.3` 拒绝；历史记录（M0 验收 / 旧镜像摘要）不改；436 web / 102 engine 保持 |
+| FR-99 tag-only 部署（D-80） | `.github/workflows/ci.yml`：`on.push` 增加 `tags: ['v*']`；新增 `release-tag` guard（仅 tag 推送运行：`^v[0-9]+\.[0-9]+\.[0-9]+$` 且与根 `package.json` 一致）；`deploy` needs `[verify, skin-qa, image, release-tag]`，只有 tag 推送且四者成功才部署；main / PR / `workflow_dispatch` 只跑校验不部署；Verify 增加 `version:check` | YAML 解析通过；本地 guard 逻辑核对；main 推送 run 验证不部署；`v0.2.0` tag 推送 run 的 release-tag / deploy 通过（见发版） |
+| 0.2.0 发版 | `pnpm version:set 0.2.0` → 提交 / PR / merge → tag `v0.2.0` → tag CI 部署 GitHub Pages → GitHub Release `v0.2.0`；README 徽章由 `status-M0` 换为 `version-0.2.0` | `pnpm check`（102 + 436 + semantic + contrast + version + docs）、`pnpm build`（596.15 kB / 186.13 kB gzip；CSS 127.99 kB）、`pnpm skin:qa` 24/24；tag CI 全绿、Pages 可访问；容器镜像未在本轮推送（需 registry 登录，仍手动） |
+
+**M8 说明**：发版流程写入 `docs/09-deployment.md` §10；`version:set` 只改当前版本声明，不批量覆盖历史记录；旧 `status-M0` 徽章已替换为版本徽章；`docs/01` 的 FR-65 验收改为「与根 package.json 一致」，不再写死版本。
+
+**M8 未做 / 后续**：CI 仍不自动推镜像到 Harbor（`scripts/image-push.sh` 手动，需 registry 登录）；tag 只接受严格 `vX.Y.Z`（预发布后缀如 `-rc.1` 目前会被 guard 拒绝，若需要另行扩展）；`docs/01` 的里程碑状态说明仍是 M0 模板（历史标签未重写）。

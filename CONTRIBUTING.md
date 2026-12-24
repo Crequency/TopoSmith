@@ -25,7 +25,9 @@ pnpm dev          # 开发服务器（vite.config.ts 里固定 0.0.0.0:31006 + s
 | `pnpm typecheck` | 四个包的全量类型检查（`tsc --noEmit`） |
 | `pnpm test` | 引擎单测（纯 Node，无 jsdom） |
 | `pnpm test:web` | 前端单测（几何 / 布局 / store / 预置场景行为） |
-| `pnpm check` | 上面三项一起跑 |
+| `pnpm check` | 类型检查 + 两套单测 + semantic / contrast / version / docs 门禁 |
+| `pnpm version:set 0.2.0` | 批量同步当前版本号（5 个 `package.json` + README 徽章 + 文档页眉；支持 `v` 前缀 / `--dry-run`） |
+| `pnpm version:check` | 版本号一致性校验（已包含在 `pnpm check` 与 CI Verify） |
 | `pnpm build` | 生产构建到 `apps/web/dist` |
 | `pnpm preview` | 预览构建产物 |
 | `pnpm screenshot` | 重新生成 README 的界面截图 |
@@ -103,7 +105,11 @@ pnpm screenshot     # README 主图
 **真实环境里 git 图标不会自动刷新**：换了 favicon 之后，旧标签页 / 书签会继续显示缓存里的旧图，
 这是浏览器行为，不是构建问题。发布后需要硬刷新或新开标签页才能看到新图标。
 
-## 部署与打包
+## 部署、打包与发版
 
 见 [`docs/09-deployment.md`](docs/09-deployment.md)：静态托管与基路径、GitHub Pages、
-容器镜像（Docker + Caddy）、端口策略、镜像仓库与推送。
+容器镜像（Docker + Caddy）、端口策略、镜像仓库与推送；发版流程（版本号 → tag → tag CI → GitHub Release）
+见该文档 §10。
+
+要点：**合并到 main 不再自动部署**；只有推送 `vX.Y.Z` 且与根 `package.json` 版本一致的 tag 才会触发
+GitHub Pages 部署。发版前先 `pnpm version:set X.Y.Z`，合并版本 PR 后打 tag 并推送。

@@ -1623,3 +1623,19 @@
   - 构建：单包 JS **596.15 kB**（gzip 186.13 kB）+ jsx-runtime 8.77 kB + A1 装饰 4.61 kB ≈ **610 kB 初始**；CSS **127.99 kB**（gzip 20.74 kB）；`TopbarMenu` / `SettingsPage` 已按需加载，单包 < 600 kB。
 - **代价 / 后续**：初始总量约 610 kB（超过 600 初始总和，但单包 596.15 < 600）；`.meta` 中部分旧顶栏端到端脚本需按新菜单路径更新；像素级截图 diff 基线、对比度 advisory 12 类、A2 正交走线 / 每皮肤速率色仍留待后续；布局只改预置初值，不改变用户拖动 / 上架 / 撤销语义。
 - **状态**：✅ 生效（2026-12-24）；提交到 PR #3（Issue #8）。
+
+## D-80 版本号统一管理、tag-only 部署与 0.2.0 发版
+
+- **背景**：用户要求一个可直接传参的版本号批改脚本（尽量借构建流程简化）、CI 仅在 `vX.Y.Z` tag 推送时部署，并走发版流程发布 0.2.0；Issue #10，分支 `chore/10-version-release`。
+- **决策**：
+  1. **版本唯一事实源**：根 `package.json` 的 `version` 是当前版本唯一来源。App 原本已由 `vite.config.ts` 的 `define: __APP_VERSION__` 读取根版本（FR-65，D-48），继续沿用；`scripts/image-push.sh` 从根版本取 tag；CI `release-tag` guard 校验 tag 与根版本一致；界面不写版本字面量。
+  2. **批改脚本** `scripts/set-version.mjs`（零依赖、可重复执行、先校验后落盘）：`pnpm version:set <x.y.z|vx.y.z>` 同步 5 个 `package.json`（根 + `apps/web` + `packages/{schema,catalog,engine}`）、README 的 `version-x.y.z-blueviolet` 徽章、`docs/00–08` 页眉的「版本：」；支持 `--dry-run` / `--check`；严格 `x.y.z`（拒绝 `1.2` / `01.2.3`）。`version:check` 接入 `pnpm check` 与 CI Verify。只改「当前版本」声明，不覆盖历史记录（M0 验收、旧镜像摘要等）。README 原来的 `status-M0` 徽章已替换为版本徽章。
+  3. **tag-only 部署**：`.github/workflows/ci.yml` 的 `on.push` 增加 `tags: ['v*']`；新增 `release-tag` job（仅 tag 推送运行），要求 tag 匹配 `^v[0-9]+\.[0-9]+\.[0-9]+$` 且等于根 `package.json` 版本，否则失败；`deploy` needs `[verify, skin-qa, image, release-tag]` 且只有 tag 推送 + 四者成功才运行。`main` 推送 / PR / `workflow_dispatch` 只跑校验，不再自动部署。
+  4. **发版流程**：写入 `docs/09-deployment.md` §10：`pnpm version:set X.Y.Z` → 全量门禁 → 版本提交 + PR 合并 → 在合并提交上 `git tag -a vX.Y.Z` 并 push → tag CI 构建部署 Pages → `gh release create vX.Y.Z`；镜像仍由本机 `scripts/image-push.sh` 手动推送（需要 registry 登录）。本次发布 0.2.0，tag `v0.2.0`。
+- **验证**（2026-12-24）：
+  - `pnpm version:set 0.2.0`：5 个 `package.json` + README 徽章 + 9 个文档页眉同步；`pnpm version:check` 通过；`--dry-run` 不写盘；非法参数拒绝；历史 0.1.0 记录保留；
+  - `pnpm check`：102 engine + 436 web + semantic + contrast + `version:check` + docs 全绿；`pnpm build`：596.15 kB（gzip 186.13 kB）/ CSS 127.99 kB；`pnpm skin:qa` 24/24；
+  - CI YAML 解析通过；tag `v0.2.0` 推送后 `release-tag` / Verify / Skin QA / Image / Deploy 成功，Pages 站点可访问；`main` 推送仅跑校验不部署；GitHub Release `v0.2.0` 创建；
+  - 容器镜像未在本轮推送（需本机 registry 登录，按既有流程手动）。
+- **代价 / 后续**：合并到 main 不再自动上线，必须发 tag；非法 `v*` tag 会让 CI 变红且不部署；当前只接受严格 `vX.Y.Z`，预发布 tag（如 `-rc.1`）需另行扩展；deploy 等待 Verify / Skin QA / Image / release-tag 全部完成，发版等待时间变长但更稳；镜像发布仍不在 CI；README 徽章、文档页眉随版本滚动，历史记录不回写。
+- **状态**：✅ 生效（2026-12-24）；Issue #10 / 发版 PR。
