@@ -1319,6 +1319,8 @@ B1/B2/B4 在 1600 / 1280 × light/dark 与图例 / 帮助 / 流控 / 卡片零�
   群组列 / 行对齐、等间距（24 / 96 / 160 等 8 的倍数）；IDC 810 设备 / 809 链路与机柜 U 位语义不变。
 - 新增 `scenarios/__tests__/layout.test.ts` 布局不变量（真实足迹无重叠 / 最小间隔 / 上架位置 / 8U 清单 / 列对齐 / 等距 / IDC 规模）；
   `presets.test.ts` 49 项不改仍过。
+- **office 用户手工微调（2026-12-24）**：内置 office 坐标、12 条线缆 `labelRatio`、机柜内服务器 `startU=9` 按用户导出场景同步；
+  `layout.test` 对此逐项锁定（不再套自动网格）；内置导出与手工场景逐字段 diff 0。
 
 **验收**：9 场景真实尺寸重叠 **0**（同柜 4U 之间 6 为 U 几何固有，测试排除）；`pnpm test` web 436 / engine 102；
 9 组 before/after 截图 0 console error；IDC 810 设备构建 / 世界 / 性能断言仍通过。

@@ -7,6 +7,7 @@
  *      任意两件设备的间距至少 16（现在实际最小是 24）。
  *   2. 兄弟列对齐（x 相同）、列内等距；兄弟行对齐（y 相同）、行内等距；
  *      逻辑阶段列之间用 STAGE_GAP=96、强关联成对列（AP↔无线终端 / 两楼层交换机）用 PAIR_GAP=160。
+ *      例外：office 已被用户手工微调（非自动网格），其坐标 / 线缆标签按手工导出逐项锁定。
  *   3. 8U 框式设备保留 catalog 默认（OLT / 4G / 5G 基站卡片高 178）：它们自由摆放时不为
  *      「看起来矮一点」改成 4U —— 而是让坐标按真实高度留出 24 间隙；其余卡片一律 86。
  *   4. 上架设备用与 UI 相同的 rackMountPosition，全部 4U、宽 250、落在机柜内容区里。
@@ -242,17 +243,17 @@ describe('机柜与上架几何（office / datacenter / idc）', () => {
     }
   });
 
-  it('office：12U 机柜（320 高）里 2 台，1U 交换机 + 6U 服务器', () => {
+  it('office：12U 机柜（320 高）里 2 台，1U 交换机 + 9U 服务器（中间留 4U）', () => {
     const scenario = scenarioOf('office');
     const rack = deviceOf(scenario, 'dev-rack');
     expect(rack.rack?.heightU).toBe(12);
     const box = rectOf(rack);
-    expect({ x: box.x, y: box.y, w: box.w, h: box.h }).toEqual({ x: 544, y: 48, w: RACK_W, h: 320 });
+    expect({ x: box.x, y: box.y, w: box.w, h: box.h }).toEqual({ x: 472, y: 64, w: RACK_W, h: 320 });
     const starts = scenario.devices
       .filter((device) => device.mount?.rackId === rack.id)
       .map((device) => device.mount!.startU)
       .sort((a, b) => a - b);
-    expect(starts).toEqual([1, 6]);
+    expect(starts).toEqual([1, 9]);
   });
 
   it('datacenter：42U 机柜（1010 高）里 4 台，交换机 1U + 服务器 5/9/13U，柜外三台让开机柜', () => {
@@ -337,22 +338,49 @@ describe('兄弟分组对齐与等距（逐场景）', () => {
     expect(rectOf(deviceOf(scenario, 'dev-ont')).y).toBe(360);
   });
 
-  it('office：接入链 + 路由器 + 机柜 + 两列终端；终端四行对齐、两列间距 160（无线标签有地方）', () => {
+  it('office（用户手工微调）：设备坐标与线缆标签位置逐项锁定，不再套自动网格', () => {
     const scenario = scenarioOf('office');
-    expectColumn(scenario, ['dev-cloud', 'dev-olt', 'dev-ont'], 48, CARD_GAP);
-    expectRow(scenario, ['dev-ont', 'dev-router'], 360, STAGE_GAP);
-    expectColumn(scenario, ['dev-ap', 'dev-pc1', 'dev-pc2', 'dev-nas'], 950, CARD_GAP);
-    expectColumn(scenario, ['dev-laptop', 'dev-phone', 'dev-printer', 'dev-camera'], 1262, CARD_GAP);
-    expectRow(scenario, ['dev-ap', 'dev-laptop'], 48, PAIR_GAP);
-    expectRow(scenario, ['dev-pc1', 'dev-phone'], 158, PAIR_GAP);
-    expectRow(scenario, ['dev-pc2', 'dev-printer'], 268, PAIR_GAP);
-    expectRow(scenario, ['dev-nas', 'dev-camera'], 378, PAIR_GAP);
-    // 机柜与路由器、终端列之间各留 96
-    const rack = rectOf(deviceOf(scenario, 'dev-rack'));
-    const router = rectOf(deviceOf(scenario, 'dev-router'));
-    const ap = rectOf(deviceOf(scenario, 'dev-ap'));
-    expect(rack.x - (router.x + router.w)).toBe(STAGE_GAP);
-    expect(ap.x - (rack.x + rack.w)).toBe(STAGE_GAP);
+    // 手工场景是产品内容：坐标以用户导出为准；这里逐台锁定，防止后续排版重构误改
+    const expected: [string, number, number][] = [
+      ['dev-cloud', 32, -64],
+      ['dev-olt', 32, 126],
+      ['dev-ont', 32, 408],
+      ['dev-router', 272, 392],
+      ['dev-rack', 472, 64],
+      ['dev-ap', 912, 63],
+      ['dev-pc1', 912, 204],
+      ['dev-pc2', 912, 346],
+      ['dev-nas', 912, 487],
+      ['dev-laptop', 1232, 64],
+      ['dev-phone', 1232, 205],
+      ['dev-printer', 1232, 347],
+      ['dev-camera', 1232, 488],
+    ];
+    for (const [id, x, y] of expected) {
+      expect({ x: deviceOf(scenario, id).x, y: deviceOf(scenario, id).y }, `${id} 的手工坐标`).toEqual({ x, y });
+    }
+    // 上架设备由机柜 + startU 推导（1U 交换机 / 9U 服务器）
+    expect(deviceOf(scenario, 'dev-sw').mount).toEqual({ rackId: 'dev-rack', startU: 1 });
+    expect(deviceOf(scenario, 'dev-srv').mount).toEqual({ rackId: 'dev-rack', startU: 9 });
+    // 12 条线缆的标签锚点保留用户手工值；未拖动的线缆不写 labelRatio
+    const ratios = Object.fromEntries(scenario.cables.map((cable) => [cable.id, cable.labelRatio]));
+    expect(ratios).toEqual({
+      'cbl-backbone': 0.18665218643851095,
+      'cbl-pon': 0.2584183875547953,
+      'cbl-ont-rt': undefined,
+      'cbl-rt-office': 0.35413939725886684,
+      'cbl-rt-guest': 0.45071596123377006,
+      'cbl-rt-srv': 0.19494258466294456,
+      'cbl-sw-ap': 0.6655493725753572,
+      'cbl-sw-nas': 0.6413690396788084,
+      'cbl-sw-pc1': 0.6695944470530124,
+      'cbl-sw-pc2': 0.673205805267335,
+      'cbl-sw-printer': 0.8037552800036417,
+      'cbl-sw-camera': 0.8220730209372837,
+      'cbl-srv-sfp': 0.2530298222280591,
+      'cbl-wifi-laptop': undefined,
+      'cbl-wifi-phone': undefined,
+    });
   });
 
   it('datacenter：接入列等距 24（OLT 8U 下推），机柜两侧各 96，柜外三台等距 24', () => {

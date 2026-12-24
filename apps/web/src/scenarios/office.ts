@@ -23,9 +23,8 @@
  */
 
 import { instantiate } from '@toposmith/catalog';
-import { NODE_W, SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
-import { LAYOUT_X, LAYOUT_Y, PAIR_GAP, STAGE_GAP, mountInRack, placeStack } from './layout';
-import { RACK_W } from '../lib/geometry';
+import { SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
+import { mountInRack } from './layout';
 
 export function buildOfficeScenario(): Scenario {
   const make = (key: string, id: string, name: string, x: number, y: number): Device =>
@@ -51,25 +50,28 @@ export function buildOfficeScenario(): Scenario {
   const phone = make('mobile-phone', 'dev-phone', '员工手机', 0, 0);
 
   /*
-   * 排版（网格见 ./layout）：
-   *   接入列（云 / OLT / 光猫） → 路由器 → 12U 机柜 → 终端两列。
-   * 机柜外框宽 310（RACK_W）；左右各留 96 的逻辑阶段间距，机柜与终端列不重叠。
-   * 终端两列各四行等距 24：左列 AP / 财务台式机 / 设计工作站 / NAS，
-   * 右列访客笔记本 / 员工手机 / 网络打印机 / 门口摄像头；
-   * AP 与它无线覆盖的两台终端（笔记本、手机）在同一行 / 下一行。
+   * 排版：本场景经过用户手工微调（2026-12-24），坐标与线缆标签位置是产品内容，
+   * 不再由 layout.ts 的自动网格生成；改动前请对照导出场景 JSON 逐字段同步。
+   * 列：接入 x=32（云 / OLT / 光猫）、路由 x=272、12U 机柜 (472, 64)、终端 x=912 / 1232；
+   * 终端两列四行（y≈63/64、204/205、346/347、487/488）；机柜内 1U 交换机 + 9U 服务器。
    */
-  const backboneX = LAYOUT_X;
-  const routerX = backboneX + NODE_W + STAGE_GAP;
-  const rackX = routerX + NODE_W + STAGE_GAP;
-  const clientsX = rackX + RACK_W + STAGE_GAP;
-  const peersX = clientsX + NODE_W + PAIR_GAP;
-  placeStack([cloud, olt, ont], backboneX, LAYOUT_Y);
-  router.x = routerX;
-  router.y = ont.y;
-  rack.x = rackX;
-  rack.y = LAYOUT_Y;
-  placeStack([ap, pc1, pc2, nas], clientsX, LAYOUT_Y);
-  placeStack([laptop, phone, printer, camera], peersX, LAYOUT_Y);
+  const place = (device: Device, x: number, y: number): void => {
+    device.x = x;
+    device.y = y;
+  };
+  place(cloud, 32, -64);
+  place(olt, 32, 126);
+  place(ont, 32, 408);
+  place(router, 272, 392);
+  place(rack, 472, 64);
+  place(ap, 912, 63);
+  place(pc1, 912, 204);
+  place(pc2, 912, 346);
+  place(nas, 912, 487);
+  place(laptop, 1232, 64);
+  place(phone, 1232, 205);
+  place(printer, 1232, 347);
+  place(camera, 1232, 488);
 
   // ── 云侧：权威 DNS
   cloud.l3.interfaces = [{ id: 'l3-cloud', portId: 'port-sfp1', ip: '203.0.113.10', prefix: 24 }];
@@ -150,9 +152,9 @@ export function buildOfficeScenario(): Scenario {
     return { ...port, role: 'access', vlan: 1 };
   });
 
-  // ── 上架：交换机与服务器装进机柜（坐标走与 UI 相同的 rackMountPosition）
+  // ── 上架：交换机 1–4U、服务器 9–12U（中间留 4U），坐标走与 UI 相同的 rackMountPosition
   mountInRack(sw, rack, 1);
-  mountInRack(srv, rack, 6);
+  mountInRack(srv, rack, 9);
 
   // ── AP：办公 WiFi（与办公 VLAN 同段，管理地址在办公网）
   ap.l3.interfaces = [{ id: 'l3-ap', portId: 'port-ge1', ip: '192.168.10.2', prefix: 24 }];
@@ -200,23 +202,23 @@ export function buildOfficeScenario(): Scenario {
   ];
 
   const cables: Cable[] = [
-    { id: 'cbl-backbone', type: 'lc-sm', lengthM: 1200, a: { deviceId: cloud.id, portId: 'port-sfp1' }, b: { deviceId: olt.id, portId: 'port-sfp1' } },
-    { id: 'cbl-pon', type: 'lc-sm', lengthM: 400, a: { deviceId: olt.id, portId: 'port-pon1' }, b: { deviceId: ont.id, portId: 'port-pon1' } },
+    { id: 'cbl-backbone', type: 'lc-sm', lengthM: 1200, labelRatio: 0.18665218643851095, a: { deviceId: cloud.id, portId: 'port-sfp1' }, b: { deviceId: olt.id, portId: 'port-sfp1' } },
+    { id: 'cbl-pon', type: 'lc-sm', lengthM: 400, labelRatio: 0.2584183875547953, a: { deviceId: olt.id, portId: 'port-pon1' }, b: { deviceId: ont.id, portId: 'port-pon1' } },
     { id: 'cbl-ont-rt', type: 'cat6', lengthM: 3, a: { deviceId: ont.id, portId: 'port-ge1' }, b: { deviceId: router.id, portId: 'port-wan1' } },
     // 路由器三个 LAN 口 → 交换机上同 VLAN 的上联口
-    { id: 'cbl-rt-office', type: 'cat6', lengthM: 2, a: { deviceId: router.id, portId: 'port-ge2' }, b: { deviceId: sw.id, portId: 'port-ge24' } },
-    { id: 'cbl-rt-guest', type: 'cat6', lengthM: 2, a: { deviceId: router.id, portId: 'port-ge3' }, b: { deviceId: sw.id, portId: 'port-ge23' } },
-    { id: 'cbl-rt-srv', type: 'cat6', lengthM: 2, a: { deviceId: router.id, portId: 'port-ge4' }, b: { deviceId: sw.id, portId: 'port-ge22' } },
+    { id: 'cbl-rt-office', type: 'cat6', lengthM: 2, labelRatio: 0.35413939725886684, a: { deviceId: router.id, portId: 'port-ge2' }, b: { deviceId: sw.id, portId: 'port-ge24' } },
+    { id: 'cbl-rt-guest', type: 'cat6', lengthM: 2, labelRatio: 0.45071596123377006, a: { deviceId: router.id, portId: 'port-ge3' }, b: { deviceId: sw.id, portId: 'port-ge23' } },
+    { id: 'cbl-rt-srv', type: 'cat6', lengthM: 2, labelRatio: 0.19494258466294456, a: { deviceId: router.id, portId: 'port-ge4' }, b: { deviceId: sw.id, portId: 'port-ge22' } },
     // 办公段（VLAN 1）：AP 的无线口要并进这一段，所以整段必须待在 VLAN 1
-    { id: 'cbl-sw-ap', type: 'cat6', lengthM: 30, a: { deviceId: sw.id, portId: 'port-ge2' }, b: { deviceId: ap.id, portId: 'port-ge1' } },
-    { id: 'cbl-sw-nas', type: 'cat5e', lengthM: 8, a: { deviceId: sw.id, portId: 'port-ge3' }, b: { deviceId: nas.id, portId: 'port-2-5ge1' } },
-    { id: 'cbl-sw-pc1', type: 'cat6', lengthM: 12, a: { deviceId: sw.id, portId: 'port-ge4' }, b: { deviceId: pc1.id, portId: 'port-ge1' } },
-    { id: 'cbl-sw-pc2', type: 'cat6a', lengthM: 18, a: { deviceId: sw.id, portId: 'port-ge6' }, b: { deviceId: pc2.id, portId: 'port-ge1' } },
-    { id: 'cbl-sw-printer', type: 'cat5e', lengthM: 6, a: { deviceId: sw.id, portId: 'port-ge5' }, b: { deviceId: printer.id, portId: 'port-ge1' } },
+    { id: 'cbl-sw-ap', type: 'cat6', lengthM: 30, labelRatio: 0.6655493725753572, a: { deviceId: sw.id, portId: 'port-ge2' }, b: { deviceId: ap.id, portId: 'port-ge1' } },
+    { id: 'cbl-sw-nas', type: 'cat5e', lengthM: 8, labelRatio: 0.6413690396788084, a: { deviceId: sw.id, portId: 'port-ge3' }, b: { deviceId: nas.id, portId: 'port-2-5ge1' } },
+    { id: 'cbl-sw-pc1', type: 'cat6', lengthM: 12, labelRatio: 0.6695944470530124, a: { deviceId: sw.id, portId: 'port-ge4' }, b: { deviceId: pc1.id, portId: 'port-ge1' } },
+    { id: 'cbl-sw-pc2', type: 'cat6a', lengthM: 18, labelRatio: 0.673205805267335, a: { deviceId: sw.id, portId: 'port-ge6' }, b: { deviceId: pc2.id, portId: 'port-ge1' } },
+    { id: 'cbl-sw-printer', type: 'cat5e', lengthM: 6, labelRatio: 0.8037552800036417, a: { deviceId: sw.id, portId: 'port-ge5' }, b: { deviceId: printer.id, portId: 'port-ge1' } },
     // 访客段：摄像头（百兆口）—— 这一段的上联口就是那处配错，ping 它会得到 VLAN_MISMATCH
-    { id: 'cbl-sw-camera', type: 'cat5e', lengthM: 40, a: { deviceId: sw.id, portId: 'port-ge8' }, b: { deviceId: camera.id, portId: 'port-fe1' } },
+    { id: 'cbl-sw-camera', type: 'cat5e', lengthM: 40, labelRatio: 0.8220730209372837, a: { deviceId: sw.id, portId: 'port-ge8' }, b: { deviceId: camera.id, portId: 'port-fe1' } },
     // 服务器段：10G 光口到服务器
-    { id: 'cbl-srv-sfp', type: 'dac', lengthM: 3, a: { deviceId: sw.id, portId: 'port-sfp-1' }, b: { deviceId: srv.id, portId: 'port-sfp-1' } },
+    { id: 'cbl-srv-sfp', type: 'dac', lengthM: 3, labelRatio: 0.2530298222280591, a: { deviceId: sw.id, portId: 'port-sfp-1' }, b: { deviceId: srv.id, portId: 'port-sfp-1' } },
     { id: 'cbl-wifi-laptop', type: 'wireless', lengthM: 0, a: { deviceId: ap.id, portId: 'port-wlan' }, b: { deviceId: laptop.id, portId: 'port-wlan' } },
     { id: 'cbl-wifi-phone', type: 'wireless', lengthM: 0, a: { deviceId: ap.id, portId: 'port-wlan' }, b: { deviceId: phone.id, portId: 'port-wlan' } },
   ];
