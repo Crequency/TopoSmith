@@ -11,9 +11,13 @@ import {
   DEFAULT_LABEL_RATIO,
   MAX_LABEL_RATIO,
   MIN_LABEL_RATIO,
+  SITE_DEFAULT_WALL_HEIGHT_M,
+  SITE_DEFAULT_WALL_THICKNESS_M,
+  SITE_OBSTACLE_DEFAULTS,
   clampLabelRatio,
 } from '@toposmith/schema';
-import { DEFAULT_SETTINGS_SECTION, useApp } from '../store';
+import { buildSiteTemplate, siteTemplateByKey } from '../../components/site/templates';
+import { DEFAULT_SETTINGS_SECTION, SCENARIO_STORAGE_KEY, useApp } from '../store';
 
 const state = () => useApp.getState();
 const addressOf = (deviceId: string) => state().world.addresses.get(deviceId)?.[0]?.ip ?? '';
@@ -898,7 +902,287 @@ describe('全页设置的状态（FR-87 重构）', () => {
     state().closeSettings();
     expect(state().settings).toBe(settingsBefore);
     expect(state().scenario).toBe(scenarioBefore);
+
     expect(state().history.canUndo).toBe(false);
     state().resetSettings();
+  });
+});
+
+/* ────────────────────────────── 3D 空间（Issue #12） ────────────────────────────── */
+
+/** 安装一个最小 localStorage 替身，验证持久化；结束后恢复原状（Node 下通常没有 localStorage） */
+function installFakeStorage(): { map: Map<string, string>; restore: () => void } {
+  const original = (globalThis as { localStorage?: Storage }).localStorage;
+  const map = new Map<string, string>();
+  const fake = {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      map.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      map.delete(key);
+    },
+    clear: () => map.clear(),
+    key: (index: number) => [...map.keys()][index] ?? null,
+    get length() {
+      return map.size;
+    },
+  } as Storage;
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: fake,
+    configurable: true,
+    writable: true,
+  });
+  return {
+    map,
+    restore: () => {
+      if (original === undefined) Reflect.deleteProperty(globalThis, 'localStorage');
+      else {
+        Object.defineProperty(globalThis, 'localStorage', {
+          value: original,
+          configurable: true,
+          writable: true,
+        });
+      }
+    },
+  };
+}
+
+const savedScenario = (map: Map<string, string>) =>
+  JSON.parse(map.get(SCENARIO_STORAGE_KEY) ?? 'null') as {
+    site?: { version: number; walls: unknown[]; obstacles: unknown[] };
+  };
+
+describe('3D 空间的状态与编辑（Issue #12）', () => {
+  beforeEach(() => {
+    state().resetScenario();
+    state().closeSite();
+  });
+
+  it('openSite / closeSite 只切换全页空间模式，不碰拓扑与撤销历史', () => {
+    expect(state().siteOpen).toBe(false);
+    const scenarioBefore = state().scenario;
+    state().openSite();
+    expect(state().siteOpen).toBe(true);
+    state().closeSite();
+    expect(state().siteOpen).toBe(false);
+    expect(state().scenario).toBe(scenarioBefore);
+    expect(state().history.canUndo).toBe(false);
+  });
+
+  it('首次编辑自动补 emptySite：加墙用默认材质/高度/厚度，id 为 site-wall-N 且唯一', () => {
+    expect(state().scenario.site).toBeUndefined();
+    const beforeWorld = state().world;
+    const updatedAt = state().scenario.updatedAt;
+
+    const first = state().addSiteWall({ x: 0, z: 0 }, { x: 3, z: 0 });
+    expect(first).toBe('site-wall-1');
+    const site = state().scenario.site!;
+    expect(site.version).toBe(1);
+    expect(site.walls).toHaveLength(1);
+    expect(site.walls[0]).toEqual({
+      id: 'site-wall-1',
+      a: { x: 0, z: 0 },
+      b: { x: 3, z: 0 },
+      heightM: SITE_DEFAULT_WALL_HEIGHT_M,
+      thicknessM: SITE_DEFAULT_WALL_THICKNESS_M,
+      material: 'drywall',
+    });
+
+    // 空间编辑不重建世界：设备索引原样复用，只把 world.scenario 指向新场景
+    const afterWorld = state().world;
+    expect(afterWorld.devices).toBe(beforeWorld.devices);
+    expect(afterWorld.scenario).toBe(state().scenario);
+    expect(afterWorld.scenario.site).toBe(site);
+    // 空间层不参与 2D 推演：不改 updatedAt，避免把 2D 诊断结果误标为"已过期"
+    expect(state().scenario.updatedAt).toBe(updatedAt);
+
+    const second = state().addSiteWall({ x: 0, z: 0 }, { x: 0, z: 2 });
+    expect(second).toBe('site-wall-2');
+    expect(state().scenario.site!.walls.map((wall) => wall.id)).toEqual([
+      'site-wall-1',
+      'site-wall-2',
+    ]);
+  });
+
+  it('过短的墙 / 非有限坐标被拒绝，不产生 site 与历史', () => {
+    expect(state().addSiteWall({ x: 0, z: 0 }, { x: 0.05, z: 0 })).toBeNull();
+    expect(state().scenario.site).toBeUndefined();
+    expect(state().history.canUndo).toBe(false);
+
+    expect(state().addSiteWall({ x: Number.NaN, z: 0 }, { x: 1, z: 0 })).toBeNull();
+    expect(state().scenario.site).toBeUndefined();
+    expect(state().history.canUndo).toBe(false);
+    expect(state().toast?.level).toBe('warn');
+  });
+
+  it('加障碍物：尺寸取草稿，高度/材质取 SITE_OBSTACLE_DEFAULTS，id 为 site-obstacle-N', () => {
+    const wallId = state().addSiteWall({ x: 0, z: 0 }, { x: 4, z: 0 });
+    expect(wallId).toBe('site-wall-1');
+
+    const first = state().addSiteObstacle({ kind: 'rack', x: 2, z: 3, widthM: 1.2, depthM: 0.9 });
+    const second = state().addSiteObstacle({ kind: 'shelf', x: 1, z: 1, widthM: 2, depthM: 0.6 });
+    expect(first).toBe('site-obstacle-1');
+    expect(second).toBe('site-obstacle-2');
+
+    const rack = state().scenario.site!.obstacles[0]!;
+    expect(rack).toEqual({
+      id: 'site-obstacle-1',
+      kind: 'rack',
+      x: 2,
+      z: 3,
+      widthM: 1.2,
+      depthM: 0.9,
+      heightM: SITE_OBSTACLE_DEFAULTS.rack.heightM,
+      material: SITE_OBSTACLE_DEFAULTS.rack.material,
+    });
+    expect(state().scenario.site!.obstacles[1]).toMatchObject({
+      kind: 'shelf',
+      widthM: 2,
+      depthM: 0.6,
+      heightM: SITE_OBSTACLE_DEFAULTS.shelf.heightM,
+      material: SITE_OBSTACLE_DEFAULTS.shelf.material,
+    });
+
+    // 非法尺寸不写入
+    const before = state().scenario;
+    expect(state().addSiteObstacle({ kind: 'rack', x: 0, z: 0, widthM: 0, depthM: 1 })).toBeNull();
+    expect(state().scenario).toBe(before);
+  });
+
+  it('修改墙体材质/高度/厚度可撤销、重做；非法材质被忽略', () => {
+    const id = state().addSiteWall({ x: 0, z: 0 }, { x: 3, z: 0 })!;
+    state().updateSiteWall(id, { material: 'brick' });
+    expect(state().scenario.site!.walls[0]!.material).toBe('brick');
+
+    state().updateSiteWall(id, { heightM: 4.2, thicknessM: 0.3 });
+    expect(state().scenario.site!.walls[0]).toMatchObject({
+      material: 'brick',
+      heightM: 4.2,
+      thicknessM: 0.3,
+    });
+
+    // 非法材质不会把墙改成非法值
+    state().updateSiteWall(id, { material: 'unobtainium' as never });
+    expect(state().scenario.site!.walls[0]!.material).toBe('brick');
+
+    state().undo(); // 撤销高度/厚度调整
+    expect(state().scenario.site!.walls[0]).toMatchObject({
+      material: 'brick',
+      heightM: SITE_DEFAULT_WALL_HEIGHT_M,
+      thicknessM: SITE_DEFAULT_WALL_THICKNESS_M,
+    });
+    state().undo(); // 撤销材质
+    expect(state().scenario.site!.walls[0]!.material).toBe('drywall');
+    state().redo();
+    expect(state().scenario.site!.walls[0]!.material).toBe('brick');
+  });
+
+  it('修改障碍物材质/尺寸可撤销；越界尺寸被钳制', () => {
+    const id = state().addSiteObstacle({ kind: 'rack', x: 2, z: 3, widthM: 0.8, depthM: 0.8 })!;
+    state().updateSiteObstacle(id, { material: 'wood' });
+    expect(state().scenario.site!.obstacles[0]!.material).toBe('wood');
+
+    state().updateSiteObstacle(id, { widthM: 1.5, heightM: 1.0, depthM: -3 });
+    expect(state().scenario.site!.obstacles[0]).toMatchObject({
+      material: 'wood',
+      widthM: 1.5,
+      heightM: 1.0,
+      depthM: 0.05,
+    });
+
+    state().undo();
+    expect(state().scenario.site!.obstacles[0]).toMatchObject({
+      material: 'wood',
+      widthM: 0.8,
+      heightM: SITE_OBSTACLE_DEFAULTS.rack.heightM,
+    });
+    state().undo();
+    expect(state().scenario.site!.obstacles[0]!.material).toBe(
+      SITE_OBSTACLE_DEFAULTS.rack.material,
+    );
+    state().redo();
+    expect(state().scenario.site!.obstacles[0]!.material).toBe('wood');
+  });
+
+  it('删除选中的墙 / 障碍物可撤销、重做', () => {
+    const wallId = state().addSiteWall({ x: 0, z: 0 }, { x: 4, z: 0 })!;
+    const obstacleId = state().addSiteObstacle({
+      kind: 'shelf',
+      x: 2,
+      z: 2,
+      widthM: 2,
+      depthM: 0.6,
+    })!;
+
+    state().removeSiteElement('wall', wallId);
+    expect(state().scenario.site!.walls).toEqual([]);
+    expect(state().scenario.site!.obstacles).toHaveLength(1);
+    state().undo();
+    expect(state().scenario.site!.walls).toHaveLength(1);
+    expect(state().scenario.site!.obstacles).toHaveLength(1);
+    state().redo();
+    expect(state().scenario.site!.walls).toEqual([]);
+
+    state().removeSiteElement('obstacle', obstacleId);
+    expect(state().scenario.site!.obstacles).toEqual([]);
+    state().undo();
+    expect(state().scenario.site!.obstacles).toHaveLength(1);
+
+    // 删除不存在的元素不会新增历史
+    const historyLabel = state().history.undoLabel;
+    state().removeSiteElement('wall', 'site-wall-999');
+    expect(state().history.undoLabel).toBe(historyLabel);
+  });
+
+  it('应用模板替换整个空间层并记入历史（可撤销/重做），且不重建世界', () => {
+    state().addSiteWall({ x: 0, z: 0 }, { x: 2, z: 0 });
+    const beforeWorld = state().world;
+    const office = buildSiteTemplate('office');
+    state().applySiteTemplate(office, siteTemplateByKey('office').name);
+    expect(state().scenario.site).toEqual(office);
+    expect(state().world.devices).toBe(beforeWorld.devices);
+    expect(state().world.scenario).toBe(state().scenario);
+    expect(state().history.undoLabel).toContain('办公室');
+
+    state().undo();
+    expect(state().scenario.site!.walls).toHaveLength(1);
+    expect(state().scenario.site!.obstacles).toHaveLength(0);
+    state().redo();
+    expect(state().scenario.site).toEqual(office);
+
+    // 首次应用空模板也会初始化 site；撤销后回到"没有 site"的原始状态
+    state().resetScenario();
+    expect(state().scenario.site).toBeUndefined();
+    state().applySiteTemplate(buildSiteTemplate('empty'), siteTemplateByKey('empty').name);
+    expect(state().scenario.site).toEqual({ version: 1, walls: [], obstacles: [] });
+    state().undo();
+    expect(state().scenario.site).toBeUndefined();
+  });
+
+  it('空间编辑自动落盘 localStorage；撤销/模板/导入导出都带上 site', () => {
+    const { map, restore } = installFakeStorage();
+    try {
+      state().addSiteWall({ x: 0, z: 0 }, { x: 5, z: 0 });
+      expect(savedScenario(map).site?.walls).toHaveLength(1);
+
+      state().undo();
+      expect(savedScenario(map).site).toBeUndefined();
+
+      const house = buildSiteTemplate('house');
+      state().applySiteTemplate(house, siteTemplateByKey('house').name);
+      expect(savedScenario(map).site?.walls).toHaveLength(house.walls.length);
+      expect(savedScenario(map).site?.obstacles).toHaveLength(house.obstacles.length);
+
+      // 导出 JSON 含 site；清空后导入回来仍保留（schema 校验通过）
+      const exported = state().exportJson();
+      expect(JSON.parse(exported).site).toEqual(house);
+      state().clearScenario();
+      expect(state().scenario.site).toBeUndefined();
+      expect(state().importJson(exported)).toBeNull();
+      expect(state().scenario.site).toEqual(house);
+    } finally {
+      restore();
+    }
   });
 });

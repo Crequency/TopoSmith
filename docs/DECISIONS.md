@@ -1639,3 +1639,25 @@
   - 容器镜像未在本轮推送（需本机 registry 登录，按既有流程手动）。
 - **代价 / 后续**：合并到 main 不再自动上线，必须发 tag；非法 `v*` tag 会让 CI 变红且不部署；当前只接受严格 `vX.Y.Z`，预发布 tag（如 `-rc.1`）需另行扩展；deploy 等待 Verify / Skin QA / Image / release-tag 全部完成，发版等待时间变长但更稳；镜像发布仍不在 CI；README 徽章、文档页眉随版本滚动，历史记录不回写。
 - **状态**：✅ 生效（2026-12-24）；Issue #10 / 发版 PR。
+
+## D-81 3D 空间模式 Phase 1：2D 平面建模 + 3D 视角 + 确定性穿墙衰减
+
+- **背景**：用户提出新增 3D 建模模式，用几种工具搭房屋/厂房并在 3D 中查看无线穿墙衰减；讨论后收敛为「2D 平面快速摆墙/货架，3D 视角查看，确定性衰减诊断」，用户确认「3D 建模只是手段，用户只是摆放哪里有墙体、哪里有货架之类的，并且能用 3D 视角查看」。Issue #12，分支 `feat/12-site-mode`。
+- **决策**：
+  1. **产品形态**：不做 CAD / 自由网格 / 写实渲染；空间层是 `Scenario.site` 可选字段，2D 拓扑与引擎仍为逻辑事实源。3D 工作区是全页懒加载模式（顶栏入口），平面俯视正交视图负责画墙 / 放障碍，3D 轨道视图负责查看；已打开时仍保留现有 2D 工作台与诊断。
+  2. **数据模型**：`Site { version: 1, walls[], obstacles[] }`，单位米、地面 y=0；墙体 = 线段 + 高度 + 厚度 + 材质；障碍物 = 轴对齐盒体（货架 / 机柜 / 方块）+ 材质；6 种材质带 2.4G/5G/6G 参考衰减（规划级近似）；`deviceElevationM` 与 2D 投影（中心 / 20）是 UI 与引擎的共同口径；`validateSite` 做输入边界；旧场景无 site 保持合法。
+  3. **引擎**：纯函数 `measureSiteWireless` 计算无线线缆提供方→客户端的自由空间损耗 + 逐墙/逐障碍材质衰减 + 估算 RSSI/质量；与 `wireless.ts` 共用 FSPL 公式；不改现有 SSID / 覆盖 / 制式校验与链路通断；材质衰减按提供方频段，蜂窝按 5G 参考频段；模型假设（无反射/折射/绕射/多径、厚度不缩放、设备高度约定等）写入 `SITE_WIRELESS_NOTES` 并在 UI 展示。
+  4. **UI / 交互**：Three.js 按需 chunk；`SiteScene` 负责渲染与指针（墙段挤出、障碍盒体、CSS2D 标签、设备投影与 >80 台实例化、有线线缆低干扰线、无线链路波束与穿墙点、平面拖拽画墙/矩形放货架、0.5m 吸附、ghost、Esc 取消、射线选择）；`SiteWorkspace` 负责工具轨、模板（空白 / 住宅 / 办公室 / 车间）、检查器、信号面板、空态与响应式；`mutateSite` 专用入口复用 History 与落盘（不重建 World、不改 `updatedAt`）。
+  5. **预算**：Three.js 只在 `SiteWorkspace` 懒加载 chunk；为守住 600 kB 单包预算，把矩阵 / 诊断 / 场景对比 / 教学判分页签也改为按需加载（`skin-qa` 等待矩阵正文出现）；`SiteWorkspace` chunk 618 kB（Three.js）会触发 Vite 的单 chunk 600 kB 提示，但不在首屏加载。
+- **验证**（2026-12-28）：
+  - engine **123** 项（+21 site-wireless / 校验）；web **508** 项（+72：geometry 40 / palette 18 / templates 5 / store 9 等）；
+  - Playwright `site-mode-qa.mjs` **45/45**，0 console/page error：真实拖拽画墙/放货架、检查器材质/尺寸、Delete、Ctrl+Z/Ctrl+Shift+Z、模板、3D 切换、信号开关、穿墙（砖墙 −10 dB、RSSI −50→−60 dBm、极佳→良好）、刷新持久化、1280/1024、Esc 焦点、2D 拓扑不变；14 张截图与 README 在 `.meta/.../skin/qa/site-mode/`；
+  - `pnpm check`（typecheck / tests / semantic / contrast / version / docs）、`pnpm build`（单包 **580.76 kB** / gzip 183.71 kB；CSS 130.61 kB / gzip 21.01 kB；`SiteWorkspace` 618.16 kB / gzip 155.12 kB 懒加载）、`pnpm skin:qa` 24/24 通过；
+  - 旧场景 / 无 site 路径不回归；导入导出与分享链接携带 site（分享仍受 32 KB 上限约束）。
+- **代价 / 后续**：
+  - Phase 2+：多楼层与楼板衰减、门窗洞口、桥架自动布线 / 3D 布线编辑、3D 热力图与反射/绕射、把衰减纳入关联判定、设备高度/安装方式编辑、810 台 IDC 3D 性能；
+  - 现有 2D 设备布局是示意图（世界坐标 / 20 投影后 home 设备约 9–25m），模板固定在原点附近，可能与设备投影不重合；用户可在平面里围着自己的设备画墙，或后续调整布局；
+  - 空间编辑不改变 `updatedAt`、不触发 2D 世界重建（避免误标诊断/对比/判分过期）；`site` 只进场景存档，不进 `ui.settings/layout`；
+  - 无 site 时仍展示自由空间链路（穿墙衰减为 0），与现有无线估算一致；
+  - 旧 `.meta` 验证脚本若直接点击矩阵/诊断等页签，需要等待懒加载正文（CI 的 `skin-qa` 已更新）。
+- **状态**：✅ 生效（2026-12-28）；Issue #12 / PR。

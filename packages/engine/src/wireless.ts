@@ -112,7 +112,7 @@ function qualityOf(ratio: number): SignalQuality {
  *
  * 距离下限取 1 m：贴脸时对数会发散，而真机上近场也不服从远场公式。
  */
-function freeSpaceLossDb(distanceM: number, frequencyMhz: number): number {
+export function freeSpaceLossDb(distanceM: number, frequencyMhz: number): number {
   const d = Math.max(1, distanceM);
   return 20 * Math.log10(d) + 20 * Math.log10(frequencyMhz) - 27.55;
 }

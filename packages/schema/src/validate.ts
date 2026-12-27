@@ -8,6 +8,7 @@
 
 import type { Scenario } from './index';
 import { SCHEMA_VERSION } from './version';
+import { SITE_MATERIAL_IDS, SITE_OBSTACLE_KIND_LABEL, SITE_VERSION } from './site';
 
 export interface ValidationOk {
   ok: true;
@@ -181,6 +182,9 @@ export function validateScenario(input: unknown): ValidationResult {
     );
   }
 
+  // 可选的 3D 空间层：墙体 / 障碍物（Issue #12）
+  if (input['site'] !== undefined) validateSite(input['site'], errors);
+
   // 不变量 1：一个端口最多一根线缆（D-11）；
   // **无线端口例外**：一个 radio 天然承载多条关联（手机、笔记本可以同时连同一个 AP）
   for (const [key, count] of portUse) {
@@ -197,6 +201,98 @@ export function validateScenario(input: unknown): ValidationResult {
   return { ok: true, scenario: input as unknown as Scenario };
 }
 
+
+/**
+ * 校验可选的 3D 空间层（Issue #12）。
+ * 旧场景没有 site 仍合法；一旦出现，墙体/障碍物必须可索引、尺寸为正、材质与 kind 在枚举内。
+ * 这里只做输入边界校验，不做几何求交 / 版本迁移；超限数组拒绝，避免分享链接被塞爆。
+ */
+function validateSite(raw: unknown, errors: string[]): void {
+  if (!isObject(raw)) {
+    errors.push('site 必须是对象。');
+    return;
+  }
+  if (raw['version'] !== SITE_VERSION) {
+    errors.push(`site.version 必须为 ${SITE_VERSION}。`);
+  }
+  const walls = raw['walls'];
+  const obstacles = raw['obstacles'];
+  if (!Array.isArray(walls)) errors.push('site.walls 必须是数组。');
+  if (!Array.isArray(obstacles)) errors.push('site.obstacles 必须是数组。');
+  if (!Array.isArray(walls) || !Array.isArray(obstacles)) return;
+  if (walls.length > 500) errors.push('site.walls 最多 500 段。');
+  if (obstacles.length > 500) errors.push('site.obstacles 最多 500 个。');
+
+  const materials = new Set<string>(SITE_MATERIAL_IDS);
+  const kinds = new Set<string>(Object.keys(SITE_OBSTACLE_KIND_LABEL));
+  const ids = new Set<string>();
+  const addId = (id: unknown, path: string): boolean => {
+    if (typeof id !== 'string' || id.length === 0) {
+      errors.push(`${path} 缺少非空 id。`);
+      return false;
+    }
+    if (ids.has(id)) errors.push(`site 内 id 重复：${id}。`);
+    ids.add(id);
+    return true;
+  };
+  const num = (value: unknown, path: string): number | null => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      errors.push(`${path} 必须是有限数字。`);
+      return null;
+    }
+    return value;
+  };
+  const point = (value: unknown, path: string): void => {
+    if (!isObject(value)) {
+      errors.push(`${path} 必须是 { x, z } 点。`);
+      return;
+    }
+    num(value['x'], `${path}.x`);
+    num(value['z'], `${path}.z`);
+  };
+
+  walls.forEach((rawWall, i) => {
+    const path = `site.walls[${i}]`;
+    if (!isObject(rawWall)) {
+      errors.push(`${path} 不是对象。`);
+      return;
+    }
+    addId(rawWall['id'], path);
+    point(rawWall['a'], `${path}.a`);
+    point(rawWall['b'], `${path}.b`);
+    const height = num(rawWall['heightM'], `${path}.heightM`);
+    if (height !== null && height <= 0) errors.push(`${path}.heightM 必须大于 0。`);
+    const thickness = num(rawWall['thicknessM'], `${path}.thicknessM`);
+    if (thickness !== null && thickness <= 0) errors.push(`${path}.thicknessM 必须大于 0。`);
+    if (typeof rawWall['material'] !== 'string' || !materials.has(rawWall['material'])) {
+      errors.push(`${path}.material 必须是已登记材质（${[...materials].join(' / ')}）。`);
+    }
+  });
+
+  obstacles.forEach((rawObstacle, i) => {
+    const path = `site.obstacles[${i}]`;
+    if (!isObject(rawObstacle)) {
+      errors.push(`${path} 不是对象。`);
+      return;
+    }
+    addId(rawObstacle['id'], path);
+    if (typeof rawObstacle['kind'] !== 'string' || !kinds.has(rawObstacle['kind'])) {
+      errors.push(`${path}.kind 必须是 ${[...kinds].join(' / ')} 之一。`);
+    }
+    num(rawObstacle['x'], `${path}.x`);
+    num(rawObstacle['z'], `${path}.z`);
+    for (const field of ['widthM', 'depthM', 'heightM'] as const) {
+      const value = num(rawObstacle[field], `${path}.${field}`);
+      if (value !== null && value <= 0) errors.push(`${path}.${field} 必须大于 0。`);
+    }
+    if (typeof rawObstacle['material'] !== 'string' || !materials.has(rawObstacle['material'])) {
+      errors.push(`${path}.material 必须是已登记材质（${[...materials].join(' / ')}）。`);
+    }
+    if (rawObstacle['name'] !== undefined && typeof rawObstacle['name'] !== 'string') {
+      errors.push(`${path}.name 必须是字符串。`);
+    }
+  });
+}
 /** 解析 JSON 文本并校验，供导入功能使用 */
 export function parseScenarioJson(text: string): ValidationResult {
   let parsed: unknown;

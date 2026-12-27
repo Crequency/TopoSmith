@@ -1213,7 +1213,7 @@ MIMO 三波束、十一条关联、无断链、覆盖层有像素且在动、切
 要求旧色阶类 0 处、实际使用的语义色都在 `@theme` 里定义，回退即失败。
 
 **验收**：`pnpm semantic:check` 通过（旧色阶类 0 处 / 语义映射 63 项）；
-`pnpm check` 全绿（102 engine + 436 web + contrast:check）；`pnpm build` 与 12 套生产截图视觉不变。
+`pnpm check` 全绿（123 engine + 508 web + contrast:check）；`pnpm build` 与 12 套生产截图视觉不变。
 
 ### FR-94 画布母题、C1 工位控件与 B 系细节（M5 / D-77）[M0]
 
@@ -1272,7 +1272,7 @@ B1/B2/B4 在 1600 / 1280 × light/dark 与图例 / 帮助 / 流控 / 卡片零�
   安装 Chromium + Noto CJK、build、:4173 dev 等待、运行、上传 `skin-qa-screenshots` artifact）。
 - **未做**：像素级截图 diff 基线；上述 contrast advisory。
 
-**验收**：`pnpm check`（102 engine + 436 web + semantic:check + contrast:check + docs:check）全绿；
+**验收**：`pnpm check`（123 engine + 508 web + semantic:check + contrast:check + version:check + docs:check）全绿；
 `verify-recent.mjs` 62/62；`scripts/skin-qa.mjs` 本地 24/24 通过（约 12s）；A2 短码 12 套几何 0 差异、810 台 A2 中位 69.8 ms；
 `pnpm build` 单包 591.25 kB（< 600 kB）；CI `skin-qa` job 在 PR 上跑通并上传截图 artifact。
 
@@ -1347,6 +1347,38 @@ B1/B2/B4 在 1600 / 1280 × light/dark 与图例 / 帮助 / 流控 / 卡片零�
 **验收**：`pnpm version:set 0.2.0` 后 5 个 `package.json` 与 README 徽章均为 `0.2.0`；`pnpm version:check`、
 `pnpm check`、`pnpm build`、`pnpm skin:qa` 全绿；tag `v0.2.0` 的 CI 中 `release-tag` / `deploy` 成功、
 `main` 推送只跑校验不部署；`v0.2.0` GitHub Release 与 Pages 站点可访问。
+
+### FR-100 3D 空间模式 Phase 1：空间积木、3D 视角与无线穿墙衰减（M9 / D-81）[M0]
+
+在逻辑拓扑之上叠加**可选的空间层**（`Scenario.site?`），提供全页「3D 空间」工作区；不改写 2D 拓扑与现有无线关联判定。
+
+- **空间模型（米；地面 y=0）**：
+  - `Site { version: 1, walls[], obstacles[] }`；墙体 = 平面线段 a/b + `heightM` / `thicknessM` / `material`；
+  - 障碍物 `kind: shelf | rack | block` = 轴对齐盒体（中心 x/z、widthM/depthM/heightM、material、可选 name）；
+  - 材质：石膏板 / 砖 / 混凝土 / 玻璃 / 金属 / 木板，各自提供 2.4G / 5G / 6G 参考衰减（规划级估算；schema 明示）；
+  - 校验：字段类型、正尺寸、id 唯一、材质/kind 枚举、≤500 墙 / 500 障碍；旧场景缺 `site` 仍合法；
+  - 设备 3D 位置 = 2D 世界中心 / 20（1m = 20 世界单位）、高度取 `deviceElevationM(kind)`（AP 2.6m / 基站 3.0m / 其余 1.1m 等）。
+- **3D 工作区**：顶栏「3D 空间」→ 懒加载全页 `SiteWorkspace`（替代 2D 工作台，返回 / Esc / 关闭后焦点回入口）；
+  - 平面视图（俯视正交）覆盖**工具**：选择 / 墙体（拖拽画线，0.5m 吸附）/ 货架 / 机柜 / 方块（拖矩形）；ghost 预览、Esc 取消；
+  - 3D 视图（透视 + OrbitControls）查看墙体挤出、障碍盒体、已有设备（按类型着色 + CSS2D 名称标签；>80 台用 InstancedMesh 且不逐台标签）、
+    已有有线线缆（低干扰线）、无线链路波束（按质量着色，显示穿墙点）；
+  - 空间模板：空白 / 住宅两室一厅 9×7m / 办公室 16×10m / 车间 24×14m（4m 混凝土外墙）；应用可撤销；
+  - 选中检查器：材质、墙体高度/厚度、障碍尺寸/名称、删除；`Delete` / `Ctrl+Z` / `Ctrl+Shift+Z`；
+  - 右侧信号面板：AP→客户端、频段、3D 距离、自由空间损耗、穿墙/障碍总衰减与逐项明细（材质、坐标）、估算 RSSI、质量档位、模型口径与已知简化。
+  - 持久化：`site` 随 Scenario 自动保存 / 导出 / 导入 / 分享（同校验）；编辑走 History（可撤销/重做），不重建 2D World、不改 `updatedAt`。
+- **穿墙衰减（engine 纯函数 `measureSiteWireless(world, site?)`）**：
+  - 无线线缆提供方（AP / 基站）→客户端 3D 射线；墙体线段求交 + 高度检查（每穿过一面墙计一次材质衰减，厚度仅作显示）；
+  - 障碍 AABB 求交（每穿过一个盒体计一次）；自由空间损耗与 2D `measureWireless` 同公式；
+  - 频段取提供方无线口配置（缺省 5G）；蜂窝 LTE/NR 的材质衰减按 5G 参考频段、自由空间仍按目录代表频点；
+  - 估算 RSSI = 发射功率 − 自由空间损耗 − 穿墙/障碍衰减；质量档位：`≥ −55` 极佳 / `≥ −65` 良好 / `≥ −75` 一般 / 其余较弱；
+  - `SITE_WIRELESS_NOTES` 明示规划级近似（不含反射/折射/绕射/多径/人体/家具/天线方向图，厚度不缩放衰减等），**不改变现有 SSID / 覆盖 / 制式校验与链路通断**；
+  - 无 `site` 或空 site 仍返回只含自由空间的路径；没有提供方端点的无线线缆跳过。
+- **预算**：Three.js 与空间工作区只在 `SiteWorkspace` 懒加载 chunk；并顺带将矩阵 / 诊断 / 场景对比 / 教学判分页签改为按需加载，守住单包 600 kB 预算。
+- **Phase 1 非目标**（后续）：多楼层 / 楼板衰减、门窗洞口、桥架自动布线 / 3D 布线编辑、3D 热力图 / 反射绕射、把衰减纳入关联判定、自由网格 / CAD、810 台 IDC 的 3D 性能调优。
+
+**验收**：engine **123** 项（新增 site-wireless 21 项）、web **508** 项（新增 site 相关 72 项）通过；
+Playwright `site-mode-qa.mjs` **45/45**（真实指针画墙 / 放货架 / 选择 / 删除 / 撤销重做 / 模板 / 3D / 穿墙信号 / 持久化 / 响应式 / 0 console error）；
+`pnpm check`、`pnpm build`（单包 580.76 kB / gzip 183.71 kB）、`pnpm skin:qa` 24/24 通过；旧场景 / 无 site 路径不回归。
 
 ---
 

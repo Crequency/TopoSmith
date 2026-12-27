@@ -9,6 +9,7 @@
  * 设置页（`settingsOpen`）是**全页**的：打开时替代整个工作区（工具栏 / 画布 / 侧栏），
  * 由 App 懒加载 SettingsPage（React.lazy）。这样设置页的皮肤选择器、关于与快捷键内容
  * 都不进首屏包，Esc / 返回关闭后工作区重新挂载，视图与场景仍从 store 恢复。
+ * 同理，3D 空间工作区（`siteOpen`）也是全页懒加载（SiteWorkspace），Three.js 不进首屏包。
  */
 
 import { lazy, Suspense, useEffect, useRef } from 'react';
@@ -28,6 +29,11 @@ const SettingsPage = lazy(() =>
   import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
 
+/* 3D 空间按需加载：Three.js 与场景渲染只在打开空间模式时拉取，不进首屏包 */
+const SiteWorkspace = lazy(() =>
+  import('./components/site/SiteWorkspace').then((m) => ({ default: m.SiteWorkspace })),
+);
+
 export default function App() {
   const fitView = useApp((s) => s.fitView);
   const resetScenario = useApp((s) => s.resetScenario);
@@ -37,6 +43,9 @@ export default function App() {
   const settingsOpen = useApp((s) => s.settingsOpen);
   const closeSettings = useApp((s) => s.closeSettings);
   const wasSettingsOpen = useRef(false);
+  const siteOpen = useApp((s) => s.siteOpen);
+  const closeSite = useApp((s) => s.closeSite);
+  const wasSiteOpen = useRef(false);
 
   // 初次挂载：如果没有历史拓扑，直接给出预置场景的合适视野
   useEffect(() => {
@@ -58,6 +67,20 @@ export default function App() {
     });
     return () => cancelAnimationFrame(frame);
   }, [settingsOpen]);
+
+  /*
+   * 3D 空间关闭后把焦点还给工具栏入口：与设置页同一套焦点归还逻辑，
+   * 避免关闭全页工作区后焦点掉到 body 上。
+   */
+  useEffect(() => {
+    const wasOpen = wasSiteOpen.current;
+    wasSiteOpen.current = siteOpen;
+    if (!wasOpen || siteOpen) return;
+    const frame = requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-site-trigger]')?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [siteOpen]);
 
   /*
    * 分享链接（FR-24）：#s=v1.<base64url>
@@ -124,6 +147,20 @@ export default function App() {
           }
         >
           <SettingsPage onClose={closeSettings} />
+        </Suspense>
+      ) : siteOpen ? (
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex h-full w-full items-center justify-center bg-surface-950 text-xs text-ink-500"
+            >
+              正在打开 3D 空间…
+            </div>
+          }
+        >
+          <SiteWorkspace onClose={closeSite} />
         </Suspense>
       ) : (
         <>

@@ -60,6 +60,11 @@ import {
   type UiLayout,
 } from '../lib/panels';
 import {
+  SITE_DEFAULT_WALL_HEIGHT_M,
+  SITE_DEFAULT_WALL_THICKNESS_M,
+  SITE_MATERIAL_IDS,
+  SITE_OBSTACLE_DEFAULTS,
+  emptySite,
   parseScenarioJson,
   type Cable,
   type CableType,
@@ -70,6 +75,12 @@ import {
   type WirelessRadio,
   type PortSide,
   type Scenario,
+  type Site,
+  type SiteMaterialId,
+  type SiteObstacle,
+  type SiteObstacleKind,
+  type SitePoint,
+  type SiteWall,
 } from '@toposmith/schema';
 import { History } from '../lib/history';
 import {
@@ -164,6 +175,28 @@ export function isPortSelected(
 ): boolean {
   return selection.port?.deviceId === deviceId && selection.port.portId === portId;
 }
+
+/* ────────────────────────────── 3D 空间（Issue #12） ────────────────────────────── */
+
+/** 空间元素的两种类别（选择 / 删除时用于定位） */
+export type SiteElementKind = 'wall' | 'obstacle';
+
+/** 新障碍物的草稿（与 contract.ts 的 SiteObstacleDraft 结构一致；尺寸由画布拖出，其余取默认值） */
+export interface SiteObstacleInput {
+  kind: SiteObstacleKind;
+  x: number;
+  z: number;
+  widthM: number;
+  depthM: number;
+}
+
+/** 可编辑的墙体字段（位置 a/b 由画墙工具决定，Phase 1 不做拖点改线） */
+export type SiteWallPatch = Partial<Pick<SiteWall, 'material' | 'heightM' | 'thicknessM'>>;
+
+/** 可编辑的障碍物字段（kind 由工具决定；支持改名与尺寸/材质调整） */
+export type SiteObstaclePatch = Partial<
+  Pick<SiteObstacle, 'material' | 'heightM' | 'widthM' | 'depthM' | 'name'>
+>;
 
 /** 撤销/重做的可用状态（UI 需要响应式地灰显按钮） */
 export interface HistoryInfo {
@@ -314,6 +347,8 @@ interface AppState {
   settingsOpen: boolean;
   /** 设置页左侧导航当前选中的分类 */
   settingsSection: SettingsSection;
+  /** 3D 空间工作区是否打开（打开时铺满工作区，工具栏/画布/侧栏暂时不渲染） */
+  siteOpen: boolean;
   /** 预置场景弹窗是否打开（工具栏与命令面板共用） */
   presetOpen: boolean;
 
@@ -346,6 +381,25 @@ interface AppState {
   setSettingsSection: (section: SettingsSection) => void;
   openPresetDialog: () => void;
   closePresetDialog: () => void;
+
+  /* 3D 空间（Issue #12） */
+  /** 打开全页 3D 空间工作区（App 按需加载 SiteWorkspace，Three.js 不进首屏包） */
+  openSite: () => void;
+  closeSite: () => void;
+  /**
+   * 空间编辑：墙体 / 障碍物 / 模板。
+   *
+   * 全部走 `mutateSite`：记入既有 History（可撤销/重做）、自动持久化与导出/分享，
+   * 但**不重建 World** —— 空间层不参与当前 2D 推演，只把 `world.scenario` 引用换成新场景。
+   * 场景初始没有 `site` 时，首次编辑自动补上 `emptySite()`。
+   */
+  addSiteWall: (a: SitePoint, b: SitePoint) => string | null;
+  addSiteObstacle: (draft: SiteObstacleInput) => string | null;
+  removeSiteElement: (kind: SiteElementKind, id: string) => void;
+  updateSiteWall: (id: string, patch: SiteWallPatch) => void;
+  updateSiteObstacle: (id: string, patch: SiteObstaclePatch) => void;
+  /** 用「已生成的空间模板」替换整个空间层（模板数据由 SiteWorkspace 懒加载 chunk 提供，不进首屏） */
+  applySiteTemplate: (template: Site, name: string) => void;
   /* 命令菜单（FR-71） */
   openPalette: () => void;
   closePalette: () => void;
@@ -600,6 +654,36 @@ function uniqueId(prefix: string, taken: Set<string>): string {
   return id;
 }
 
+/* ── 3D 空间辅助（纯函数，便于单测与复用） ── */
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isSiteMaterialId(value: unknown): value is SiteMaterialId {
+  return typeof value === 'string' && (SITE_MATERIAL_IDS as string[]).includes(value);
+}
+
+/** 空间坐标保留 2 位小数（厘米级），避免拖拽浮点尾巴写进存档 */
+function roundSiteMeters(value: number): number {
+  const rounded = Math.round(value * 100) / 100;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+/** 把尺寸/高度钳到合法范围，并保留 2 位小数；非法值退回当前值 */
+function clampSiteMeters(value: unknown, fallback: number, min: number, max: number): number {
+  if (!isFiniteNumber(value)) return fallback;
+  return Math.min(max, Math.max(min, roundSiteMeters(value)));
+}
+
+/** 下一个唯一积木 id：`site-wall-N` / `site-obstacle-N`；扫描墙体与障碍物两边的 id 防冲突 */
+function nextSiteElementId(site: Site, prefix: 'site-wall' | 'site-obstacle'): string {
+  const taken = new Set<string>([...site.walls.map((wall) => wall.id), ...site.obstacles.map((item) => item.id)]);
+  let n = 1;
+  while (taken.has(`${prefix}-${n}`)) n += 1;
+  return `${prefix}-${n}`;
+}
+
 /** 历史栈是模块级单例：它只在 store 的动作里被访问，不需要参与 React 渲染 */
 const history = new History<Scenario>(60, 1200);
 
@@ -715,6 +799,42 @@ export const useApp = create<AppState>((set, get) => {
   };
 
   /**
+   * **空间层专用**的变更入口（Issue #12）。
+   *
+   * 空间层（墙体 / 障碍物）不参与 2D 推演：编辑它只需要浅克隆场景与空间层、记历史、
+   * 落盘，并复用现有 World（只把 `world.scenario` 指向新场景）—— **不重建世界**。
+   * 否则每画一面墙都会对 800 台设备的场景跑一次完整 buildWorld。
+   *
+   * `fn` 拿到的是已深拷贝的空间层（墙点 a/b 也复制），可以放心就地改；
+   * 历史快照记录的是改动前的场景引用，旧的 site 对象不会被改到。
+   */
+  const mutateSite = (
+    fn: (site: Site) => void,
+    options: { label: string; mergeKey?: string },
+  ) => {
+    const before = get().scenario;
+    const site: Site = before.site
+      ? {
+          version: before.site.version,
+          walls: before.site.walls.map((wall) => ({ ...wall, a: { ...wall.a }, b: { ...wall.b } })),
+          obstacles: before.site.obstacles.map((item) => ({ ...item })),
+        }
+      : emptySite();
+    fn(site);
+    // 不改 updatedAt：2D 诊断 / 批量矩阵 / 场景对比 / 判分都用它判断"拓扑改动后结果过期"。
+    // 空间层不参与 2D 推演，画墙不该让刚跑出来的 2D 结论变灰。
+    const next: Scenario = { ...before, site };
+    history.record(before, { label: options.label, mergeKey: options.mergeKey });
+    if (!history.depth.inTransaction) persist(next);
+    set({
+      scenario: next,
+      // 世界其余派生数据原样复用；只更新场景引用，保证 world.scenario 与事实源一致
+      world: { ...get().world, scenario: next },
+      history: historyInfo(),
+    });
+  };
+
+  /**
    * 选择变更的统一入口。
    *
    * 当选中 **2 台及以上**设备时，把**最后两台**自动填入连通性诊断面板：
@@ -792,6 +912,7 @@ export const useApp = create<AppState>((set, get) => {
     settings: loadStoredSettings(),
     settingsOpen: false,
     settingsSection: DEFAULT_SETTINGS_SECTION,
+    siteOpen: false,
     presetOpen: false,
     cableDefaults: { type: 'cat6', lengthM: DEFAULT_LENGTH.cat6 },
     diag: initialDiag(initialWorld),
@@ -1044,6 +1165,208 @@ export const useApp = create<AppState>((set, get) => {
     setSettingsSection: (section) => set({ settingsSection: section }),
     openPresetDialog: () => set({ presetOpen: true }),
     closePresetDialog: () => set({ presetOpen: false }),
+
+    /* ── 3D 空间（Issue #12） ── */
+    openSite: () => set({ siteOpen: true }),
+    closeSite: () => set({ siteOpen: false }),
+
+    addSiteWall: (a, b) => {
+      if (!isFiniteNumber(a?.x) || !isFiniteNumber(a?.z) || !isFiniteNumber(b?.x) || !isFiniteNumber(b?.z)) {
+        get().showToast('墙体端点无效，未添加。', 'warn');
+        return null;
+      }
+      const ax = roundSiteMeters(a.x);
+      const az = roundSiteMeters(a.z);
+      const bx = roundSiteMeters(b.x);
+      const bz = roundSiteMeters(b.z);
+      if (Math.hypot(bx - ax, bz - az) < 0.1) {
+        get().showToast('墙体太短了，拖远一点再画。', 'warn');
+        return null;
+      }
+      if ((get().scenario.site?.walls.length ?? 0) >= 500) {
+        get().showToast('墙体数量已达上限（500 段）。', 'warn');
+        return null;
+      }
+      const holder: { id: string | null } = { id: null };
+      mutateSite(
+        (site) => {
+          const id = nextSiteElementId(site, 'site-wall');
+          site.walls.push({
+            id,
+            a: { x: ax, z: az },
+            b: { x: bx, z: bz },
+            heightM: SITE_DEFAULT_WALL_HEIGHT_M,
+            thicknessM: SITE_DEFAULT_WALL_THICKNESS_M,
+            material: 'drywall',
+          });
+          holder.id = id;
+        },
+        { label: '添加墙体' },
+      );
+      return holder.id;
+    },
+
+    addSiteObstacle: (draft) => {
+      const defaults = SITE_OBSTACLE_DEFAULTS[draft?.kind];
+      if (!defaults) {
+        get().showToast('未知的障碍物类型，未添加。', 'warn');
+        return null;
+      }
+      if (!isFiniteNumber(draft.x) || !isFiniteNumber(draft.z)) {
+        get().showToast('障碍物位置无效，未添加。', 'warn');
+        return null;
+      }
+      if (!isFiniteNumber(draft.widthM) || !isFiniteNumber(draft.depthM) || draft.widthM <= 0 || draft.depthM <= 0) {
+        get().showToast('障碍物尺寸无效，未添加。', 'warn');
+        return null;
+      }
+      if ((get().scenario.site?.obstacles.length ?? 0) >= 500) {
+        get().showToast('障碍物数量已达上限（500 个）。', 'warn');
+        return null;
+      }
+      const x = roundSiteMeters(draft.x);
+      const z = roundSiteMeters(draft.z);
+      const widthM = Math.max(0.05, roundSiteMeters(draft.widthM));
+      const depthM = Math.max(0.05, roundSiteMeters(draft.depthM));
+      const holder: { id: string | null } = { id: null };
+      mutateSite(
+        (site) => {
+          const id = nextSiteElementId(site, 'site-obstacle');
+          site.obstacles.push({
+            id,
+            kind: draft.kind,
+            x,
+            z,
+            widthM,
+            depthM,
+            heightM: defaults.heightM,
+            material: defaults.material,
+          });
+          holder.id = id;
+        },
+        { label: '添加障碍物' },
+      );
+      return holder.id;
+    },
+
+    removeSiteElement: (kind, id) => {
+      const site = get().scenario.site;
+      if (!site) return;
+      const exists =
+        kind === 'wall'
+          ? site.walls.some((wall) => wall.id === id)
+          : site.obstacles.some((item) => item.id === id);
+      if (!exists) return;
+      mutateSite(
+        (draft) => {
+          if (kind === 'wall') draft.walls = draft.walls.filter((wall) => wall.id !== id);
+          else draft.obstacles = draft.obstacles.filter((item) => item.id !== id);
+        },
+        { label: kind === 'wall' ? '删除墙体' : '删除障碍物' },
+      );
+    },
+
+    updateSiteWall: (id, patch) => {
+      const current = get().scenario.site?.walls.find((wall) => wall.id === id);
+      if (!current) return;
+      const nextMaterial =
+        patch.material !== undefined && isSiteMaterialId(patch.material)
+          ? patch.material
+          : current.material;
+      const nextHeight = clampSiteMeters(patch.heightM, current.heightM, 0.1, 20);
+      const nextThickness = clampSiteMeters(patch.thicknessM, current.thicknessM, 0.02, 2);
+      if (
+        nextMaterial === current.material &&
+        nextHeight === current.heightM &&
+        nextThickness === current.thicknessM
+      ) {
+        return;
+      }
+      const label = nextMaterial !== current.material ? '修改墙体材质' : '调整墙体尺寸';
+      const mergeKey =
+        nextMaterial !== current.material
+          ? undefined
+          : nextHeight !== current.heightM
+            ? `site-wall:${id}:height`
+            : `site-wall:${id}:thickness`;
+      mutateSite(
+        (site) => {
+          const wall = site.walls.find((item) => item.id === id);
+          if (!wall) return;
+          wall.material = nextMaterial;
+          wall.heightM = nextHeight;
+          wall.thicknessM = nextThickness;
+        },
+        { label, mergeKey },
+      );
+    },
+
+    updateSiteObstacle: (id, patch) => {
+      const current = get().scenario.site?.obstacles.find((item) => item.id === id);
+      if (!current) return;
+      const nextMaterial =
+        patch.material !== undefined && isSiteMaterialId(patch.material)
+          ? patch.material
+          : current.material;
+      const nextHeight = clampSiteMeters(patch.heightM, current.heightM, 0.05, 20);
+      const nextWidth = clampSiteMeters(patch.widthM, current.widthM, 0.05, 100);
+      const nextDepth = clampSiteMeters(patch.depthM, current.depthM, 0.05, 100);
+      const nextName =
+        patch.name === undefined ? current.name : patch.name.trim().length > 0 ? patch.name.trim() : undefined;
+      if (
+        nextMaterial === current.material &&
+        nextHeight === current.heightM &&
+        nextWidth === current.widthM &&
+        nextDepth === current.depthM &&
+        nextName === current.name
+      ) {
+        return;
+      }
+      const numericChanged =
+        nextHeight !== current.heightM || nextWidth !== current.widthM || nextDepth !== current.depthM;
+      const label =
+        nextMaterial !== current.material
+          ? '修改障碍物材质'
+          : numericChanged
+            ? '调整障碍物尺寸'
+            : '重命名障碍物';
+      const mergeKey =
+        nextMaterial !== current.material || nextName !== current.name
+          ? undefined
+          : nextHeight !== current.heightM
+            ? `site-obstacle:${id}:height`
+            : nextWidth !== current.widthM
+              ? `site-obstacle:${id}:width`
+              : `site-obstacle:${id}:depth`;
+      mutateSite(
+        (site) => {
+          const item = site.obstacles.find((obstacle) => obstacle.id === id);
+          if (!item) return;
+          item.material = nextMaterial;
+          item.heightM = nextHeight;
+          item.widthM = nextWidth;
+          item.depthM = nextDepth;
+          if (nextName === undefined) delete item.name;
+          else item.name = nextName;
+        },
+        { label, mergeKey },
+      );
+    },
+
+    applySiteTemplate: (template, name) => {
+      mutateSite(
+        (site) => {
+          site.version = template.version;
+          site.walls = template.walls;
+          site.obstacles = template.obstacles;
+        },
+        { label: `应用空间模板：${name}` },
+      );
+      get().showToast(
+        `已应用空间模板「${name}」，可用撤销（Ctrl+Z）恢复之前的空间。`,
+        'info',
+      );
+    },
 
     /* ── 连线 ── */
     setLinkMode: (on) => set({ linkMode: on, linkDraft: null }),
