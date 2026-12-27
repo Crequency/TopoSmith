@@ -954,8 +954,15 @@ const savedScenario = (map: Map<string, string>) =>
   };
 
 describe('3D 空间的状态与编辑（Issue #12）', () => {
-  beforeEach(() => {
+  // home 预置现在自带 3D 站点（D-82）；这一组测试关注“从没有 site 开始”的编辑语义，
+  // 所以先重置到 home 再去掉 site（保留设备与拓扑）。
+  const resetToNoSite = () => {
     state().resetScenario();
+    state().loadScenario({ ...state().scenario, site: undefined });
+  };
+
+  beforeEach(() => {
+    resetToNoSite();
     state().closeSite();
   });
 
@@ -1152,12 +1159,27 @@ describe('3D 空间的状态与编辑（Issue #12）', () => {
     expect(state().scenario.site).toEqual(office);
 
     // 首次应用空模板也会初始化 site；撤销后回到"没有 site"的原始状态
-    state().resetScenario();
+    resetToNoSite();
     expect(state().scenario.site).toBeUndefined();
     state().applySiteTemplate(buildSiteTemplate('empty'), siteTemplateByKey('empty').name);
     expect(state().scenario.site).toEqual({ version: 1, walls: [], obstacles: [] });
     state().undo();
     expect(state().scenario.site).toBeUndefined();
+  });
+
+  it('内置预置的 devicePlacements 经空间编辑 / 撤销 / 导出后保留', () => {
+    state().resetScenario(); // home 自带 site + devicePlacements
+    const placements = state().scenario.site?.devicePlacements;
+    expect(Object.keys(placements ?? {}).length).toBeGreaterThan(0);
+    const before = structuredClone(placements);
+
+    state().addSiteWall({ x: 0, z: 0 }, { x: 2, z: 0 });
+    expect(state().scenario.site?.devicePlacements).toEqual(before);
+    state().undo();
+    expect(state().scenario.site?.devicePlacements).toEqual(before);
+    state().redo();
+    expect(state().scenario.site?.devicePlacements).toEqual(before);
+    expect(JSON.parse(state().exportJson()).site.devicePlacements).toEqual(before);
   });
 
   it('空间编辑自动落盘 localStorage；撤销/模板/导入导出都带上 site', () => {

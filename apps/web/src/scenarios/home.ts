@@ -13,6 +13,7 @@
 import { instantiate } from '@toposmith/catalog';
 import { NODE_W, SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
 import { LAYOUT_X, LAYOUT_Y, STAGE_GAP, placeStack } from './layout';
+import { buildHomeSite } from './site-scenes';
 
 function make(key: string, id: string, name: string, x: number, y: number): Device {
   return instantiate(key, id, name, x, y);
@@ -172,6 +173,7 @@ export function buildHomeScenario(): Scenario {
       '光猫路由模式下做 NAT 与 DHCP，交换机接有线终端，AP 提供无线，上行经 OLT 到云侧。开箱即可跑通四类诊断。',
     devices,
     cables,
+    site: buildHomeSite(),
     updatedAt: new Date().toISOString(),
   };
 }

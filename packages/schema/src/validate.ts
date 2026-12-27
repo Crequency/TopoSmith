@@ -292,6 +292,31 @@ function validateSite(raw: unknown, errors: string[]): void {
       errors.push(`${path}.name 必须是字符串。`);
     }
   });
+
+  // 可选的 3D 设备落位覆盖：只校验形状，不要求 deviceId 当前存在（删设备后的旧落位不阻断读取）
+  const placements = raw['devicePlacements'];
+  if (placements !== undefined) {
+    if (!isObject(placements)) {
+      errors.push('site.devicePlacements 必须是对象（deviceId → { x, z, elevationM? }）。');
+    } else {
+      const entries = Object.entries(placements);
+      if (entries.length > 1000) errors.push('site.devicePlacements 最多 1000 项。');
+      for (const [deviceId, rawPlacement] of entries) {
+        const path = `site.devicePlacements[${JSON.stringify(deviceId)}]`;
+        if (deviceId.length === 0) errors.push('site.devicePlacements 的 key 不能为空。');
+        if (!isObject(rawPlacement)) {
+          errors.push(`${path} 必须是对象。`);
+          continue;
+        }
+        num(rawPlacement['x'], `${path}.x`);
+        num(rawPlacement['z'], `${path}.z`);
+        if (rawPlacement['elevationM'] !== undefined) {
+          const elevation = num(rawPlacement['elevationM'], `${path}.elevationM`);
+          if (elevation !== null && elevation <= 0) errors.push(`${path}.elevationM 必须大于 0。`);
+        }
+      }
+    }
+  }
 }
 /** 解析 JSON 文本并校验，供导入功能使用 */
 export function parseScenarioJson(text: string): ValidationResult {

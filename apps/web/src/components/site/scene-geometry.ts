@@ -145,8 +145,22 @@ export function wallBoxTransform(
   };
 }
 
-/** 设备在 3D 场景中的位置（米）：2D 位置投影 + 按 kind 的约定高度 */
-export function deviceSitePosition(device: Pick<Device, 'x' | 'y' | 'kind'>): SiteVec3 {
+/**
+ * 设备在 3D 场景中的位置（米）：优先用 site.devicePlacements 的真实落位；
+ * 没有覆盖时回落到 2D 位置投影 + 按 kind 的约定高度。
+ */
+export function deviceSitePosition(
+  device: Pick<Device, 'id' | 'x' | 'y' | 'kind'>,
+  site?: Site,
+): SiteVec3 {
+  const placement = site?.devicePlacements?.[device.id];
+  if (placement) {
+    return {
+      x: placement.x,
+      y: placement.elevationM ?? deviceElevationM(device.kind),
+      z: placement.z,
+    };
+  }
   const point = worldToSitePoint(device.x, device.y);
   return { x: point.x, y: deviceElevationM(device.kind), z: point.z };
 }
@@ -192,7 +206,7 @@ function boundsOf(
  */
 export function computeSiteBounds(
   site: Site,
-  devices: Iterable<Pick<Device, 'x' | 'y' | 'kind'>>,
+  devices: Iterable<Pick<Device, 'id' | 'x' | 'y' | 'kind'>>,
 ): SiteBounds {
   let minX = Infinity;
   let maxX = -Infinity;
@@ -226,7 +240,7 @@ export function computeSiteBounds(
 
   const deviceRadius = 0.3;
   for (const device of devices) {
-    const pos = deviceSitePosition(device);
+    const pos = deviceSitePosition(device, site);
     if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z)) continue;
     minX = Math.min(minX, pos.x - deviceRadius);
     maxX = Math.max(maxX, pos.x + deviceRadius);

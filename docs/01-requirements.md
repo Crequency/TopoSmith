@@ -1348,21 +1348,23 @@ B1/B2/B4 在 1600 / 1280 × light/dark 与图例 / 帮助 / 流控 / 卡片零�
 `pnpm check`、`pnpm build`、`pnpm skin:qa` 全绿；tag `v0.2.0` 的 CI 中 `release-tag` / `deploy` 成功、
 `main` 推送只跑校验不部署；`v0.2.0` GitHub Release 与 Pages 站点可访问。
 
-### FR-100 3D 空间模式 Phase 1：空间积木、3D 视角与无线穿墙衰减（M9 / D-81）[M0]
+### FR-100 3D 空间模式 Phase 1：空间积木、3D 视角与无线穿墙衰减（M9 / D-81 / D-82）[M0]
 
 在逻辑拓扑之上叠加**可选的空间层**（`Scenario.site?`），提供全页「3D 空间」工作区；不改写 2D 拓扑与现有无线关联判定。
 
 - **空间模型（米；地面 y=0）**：
-  - `Site { version: 1, walls[], obstacles[] }`；墙体 = 平面线段 a/b + `heightM` / `thicknessM` / `material`；
+  - `Site { version: 1, walls[], obstacles[], devicePlacements? }`；墙体 = 平面线段 a/b + `heightM` / `thicknessM` / `material`；
+  - `devicePlacements?: Record<deviceId, { x, z, elevationM? }>`（米）：真实比例 3D 设备落位覆盖；缺省回落 2D 投影；未知/已删除设备的 key 被忽略；
   - 障碍物 `kind: shelf | rack | block` = 轴对齐盒体（中心 x/z、widthM/depthM/heightM、material、可选 name）；
   - 材质：石膏板 / 砖 / 混凝土 / 玻璃 / 金属 / 木板，各自提供 2.4G / 5G / 6G 参考衰减（规划级估算；schema 明示）；
   - 校验：字段类型、正尺寸、id 唯一、材质/kind 枚举、≤500 墙 / 500 障碍；旧场景缺 `site` 仍合法；
-  - 设备 3D 位置 = 2D 世界中心 / 20（1m = 20 世界单位）、高度取 `deviceElevationM(kind)`（AP 2.6m / 基站 3.0m / 其余 1.1m 等）。
+  - 设备 3D 位置：优先 `site.devicePlacements[deviceId]`（内置 3D 场景用真实落位）；缺省 = 2D 世界中心 / 20（1m = 20 世界单位）；高度取落位 `elevationM` 或 `deviceElevationM(kind)`（AP 2.6m / 基站 3.0m / 其余 1.1m 等）。
 - **3D 工作区**：顶栏「3D 空间」→ 懒加载全页 `SiteWorkspace`（替代 2D 工作台，返回 / Esc / 关闭后焦点回入口）；
   - 平面视图（俯视正交）覆盖**工具**：选择 / 墙体（拖拽画线，0.5m 吸附）/ 货架 / 机柜 / 方块（拖矩形）；ghost 预览、Esc 取消；
   - 3D 视图（透视 + OrbitControls）查看墙体挤出、障碍盒体、已有设备（按类型着色 + CSS2D 名称标签；>80 台用 InstancedMesh 且不逐台标签）、
     已有有线线缆（低干扰线）、无线链路波束（按质量着色，显示穿墙点）；
   - 空间模板：空白 / 住宅两室一厅 9×7m / 办公室 16×10m / 车间 24×14m（4m 混凝土外墙）；应用可撤销；
+  - **内置 3D 预置**：家庭网络（14×10m 两室一厅）、小微企业办公网（18×12m 开放区 + 玻璃会议室 + 机房 + 走廊）、园区无线（30×20m 单层教学楼）自带真实比例 `site` + 全部设备 `devicePlacements`；分别展示玻璃/干墙多墙衰减、玻璃与机房干墙、2.4G/5G/6G 不同材质衰减（含多墙）；2D 设备坐标 / 拓扑 / 诊断不变；
   - 选中检查器：材质、墙体高度/厚度、障碍尺寸/名称、删除；`Delete` / `Ctrl+Z` / `Ctrl+Shift+Z`；
   - 右侧信号面板：AP→客户端、频段、3D 距离、自由空间损耗、穿墙/障碍总衰减与逐项明细（材质、坐标）、估算 RSSI、质量档位、模型口径与已知简化。
   - 持久化：`site` 随 Scenario 自动保存 / 导出 / 导入 / 分享（同校验）；编辑走 History（可撤销/重做），不重建 2D World、不改 `updatedAt`。
@@ -1376,9 +1378,10 @@ B1/B2/B4 在 1600 / 1280 × light/dark 与图例 / 帮助 / 流控 / 卡片零�
 - **预算**：Three.js 与空间工作区只在 `SiteWorkspace` 懒加载 chunk；并顺带将矩阵 / 诊断 / 场景对比 / 教学判分页签改为按需加载，守住单包 600 kB 预算。
 - **Phase 1 非目标**（后续）：多楼层 / 楼板衰减、门窗洞口、桥架自动布线 / 3D 布线编辑、3D 热力图 / 反射绕射、把衰减纳入关联判定、自由网格 / CAD、810 台 IDC 的 3D 性能调优。
 
-**验收**：engine **123** 项（新增 site-wireless 21 项）、web **508** 项（新增 site 相关 72 项）通过；
+**验收**：engine **123** 项（新增 site-wireless 21 项）、web **516** 项（新增 site 相关 80 项：几何 / 调色 / 模板 / store / 内置 3D 预置）通过；
 Playwright `site-mode-qa.mjs` **45/45**（真实指针画墙 / 放货架 / 选择 / 删除 / 撤销重做 / 模板 / 3D / 穿墙信号 / 持久化 / 响应式 / 0 console error）；
-`pnpm check`、`pnpm build`（单包 580.76 kB / gzip 183.71 kB）、`pnpm skin:qa` 24/24 通过；旧场景 / 无 site 路径不回归。
+`preset-3d-qa.mjs` **20/20**（home / office / campus 的落位计数、穿墙衰减与逐面材质、3D 截图）；
+`pnpm check`、`pnpm build`（单包 585.96 kB / gzip 185.48 kB）、`pnpm skin:qa` 24/24 通过；旧场景 / 无 site 路径与 2D 拓扑行为不回归。
 
 ---
 

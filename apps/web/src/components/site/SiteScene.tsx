@@ -285,7 +285,7 @@ export function SiteScene(props: SiteSceneProps) {
         instanced.frustumCulled = false;
         const dummy = new THREE.Object3D();
         ordered.forEach((device, index) => {
-          const pos = deviceSitePosition(device);
+          const pos = deviceSitePosition(device, site);
           dummy.position.set(pos.x, pos.y, pos.z);
           dummy.updateMatrix();
           instanced.setMatrixAt(index, dummy.matrix);
@@ -296,7 +296,7 @@ export function SiteScene(props: SiteSceneProps) {
         group.add(instanced);
       } else {
         for (const device of ordered) {
-          const pos = deviceSitePosition(device);
+          const pos = deviceSitePosition(device, site);
           const isAp = device.kind === 'ap' || device.kind === 'base-station';
           const color = palette.device[device.kind] ?? palette.accent;
           const geometry = isAp ? new THREE.SphereGeometry(0.3, 14, 10) : new THREE.BoxGeometry(0.38, 0.38, 0.38);
@@ -322,8 +322,8 @@ export function SiteScene(props: SiteSceneProps) {
       const a = world.devices.get(cable.a.deviceId);
       const b = world.devices.get(cable.b.deviceId);
       if (!a || !b) continue;
-      const pa = deviceSitePosition(a);
-      const pb = deviceSitePosition(b);
+      const pa = deviceSitePosition(a, site);
+      const pb = deviceSitePosition(b, site);
       wiredPositions.push(pa.x, pa.y, pa.z, pb.x, pb.y, pb.z);
     }
     if (wiredPositions.length > 0) {
@@ -343,8 +343,8 @@ export function SiteScene(props: SiteSceneProps) {
         const ap = world.devices.get(path.apId);
         const client = world.devices.get(path.clientId);
         if (!ap || !client) continue;
-        const pa = deviceSitePosition(ap);
-        const pb = deviceSitePosition(client);
+        const pa = deviceSitePosition(ap, site);
+        const pb = deviceSitePosition(client, site);
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.Float32BufferAttribute([pa.x, pa.y, pa.z, pb.x, pb.y, pb.z], 3));
         const beam = new THREE.Line(

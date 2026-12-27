@@ -78,11 +78,24 @@ export interface SiteObstacle {
   material: SiteMaterialId;
 }
 
+/**
+ * 3D 设备落位覆盖（可选）：内置 3D 场景或用户自定义空间可以把设备放在真实比例的房间里，
+ * 而不受 2D 布局（示意图）的影响；缺省回落到 2D 世界中心 / 20 投影。
+ * 坐标为米；elevationM 缺省取设备类型的默认高度（deviceElevationM）。
+ */
+export interface SiteDevicePlacement {
+  x: number;
+  z: number;
+  elevationM?: number;
+}
+
 /** 3D 空间层：单楼层（多楼层 Phase 2 再扩）。 */
 export interface Site {
   version: typeof SITE_VERSION;
   walls: SiteWall[];
   obstacles: SiteObstacle[];
+  /** deviceId → 3D 落位；未知 / 已删除设备的 key 会被忽略（不阻断旧存档读取） */
+  devicePlacements?: Record<string, SiteDevicePlacement>;
 }
 
 export function emptySite(): Site {

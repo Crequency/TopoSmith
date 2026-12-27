@@ -1661,3 +1661,21 @@
   - 无 site 时仍展示自由空间链路（穿墙衰减为 0），与现有无线估算一致；
   - 旧 `.meta` 验证脚本若直接点击矩阵/诊断等页签，需要等待懒加载正文（CI 的 `skin-qa` 已更新）。
 - **状态**：✅ 生效（2026-12-28）；Issue #12 / PR。
+
+## D-82 预置场景 3D 化：`devicePlacements` 与 home / office / campus 内置 3D 场景
+
+- **背景**：用户要求在预置场景中给几个典型场景搭 3D 环境；讨论后确定先做家庭网络 / 小微企业办公网 / 园区无线，并先补 3D 落位覆盖，避免把 2D 示意图（办公网约 60m、机柜投影约 15.5m 宽）直接当真实比例。Issue #12 追加，PR #13 同分支。
+- **决策**：
+  1. **3D 落位覆盖**：`Site.devicePlacements?: Record<deviceId, { x, z, elevationM? }>`（米）；引擎与 3D 画布优先使用覆盖，缺省回落 2D 中心 / 20 投影；`validateSite` 校验形状与数量（≤1000，未知设备 key 忽略以兼容删设备后的旧存档）；`mutateSite` 克隆与持久化保留 placements；模板替换整个空间层（含 placements）。
+  2. **三个内置 3D 预置**（`apps/web/src/scenarios/site-scenes.ts`，由 home / office / campus 的 `build()` 返回 `site`）：
+     - **家庭网络**：14×10m 两室一厅；混凝土外墙 + 干墙隔断 + 客厅玻璃隔断；客厅 AP → 书房笔记本 / 卧室手机均穿玻璃（5G 3 dB）+ 干墙（5G 6 dB）= 9 dB；家具（沙发/茶几/电视柜/书桌/书柜/床/衣柜）为障碍；
+     - **小微企业办公网**：18×12m 开放办公区 + 玻璃会议室 + 机房 + 走廊/入口；AP→访客笔记本穿玻璃 3 dB；AP→员工手机穿机房干墙 6 dB；保留用户手调 2D 坐标、VLAN 与既有配错；
+     - **园区无线**：30×20m 单层教学楼（网络机房 + 2.4G 教室 + 5G 教室 + 6G/综合区）；AP-1→手机穿 2.4G 干墙 4 dB；AP-2→笔记本穿 5G 干墙 6 dB + 玻璃 3 dB（多墙）；AP-3→平板穿 6G 干墙 7 dB；配错 SSID 的平板同室 0 dB。
+  3. **其余预置不做内置 3D**：loop 需多楼层/楼板；datacenter 需 3D 机柜或更完整落位；idc 规模过大；ftth/cellular 偏室外；animations 是动画演示不是空间场景；厂房/仓储当前没有预置，建议未来新增独立预置而不是硬套。
+  4. **2D 不变**：不改 2D 设备坐标 / 链路 / 诊断 / 预置行为测试；3D 估算距离改用落位后与 2D 示意布局的无线距离不同，面板/文档明示 3D 为独立真实比例规划视图；模板仍按原点几何替换空间（会清掉内置落位，可用撤销恢复）。
+- **验证**（2026-12-28）：
+  - 新增 `site-presets.test.ts` 6 项：全部设备有落位且在 footprint 内、site 校验通过、三组无线链路预期衰减/穿透次数/逐面材质与 RSSI 公式、2D 拓扑/世界链路数不变；scene-geometry 落位覆盖测试 + store placements 保留测试；web **516** / engine **123**；
+  - `preset-3d-qa.mjs` **20/20**（三预置 plan/3D 截图 + 穿墙面板 + C1 dark 抽查，0 console/pageerror）；旧 `site-mode-qa.mjs` 适配为先去掉 home 自带 site 再测手工编辑，重跑 **45/45**；
+  - `pnpm check`（含 semantic / contrast / version / docs）、`pnpm build`（主包 585.96 kB / gzip 185.48 kB；`SiteWorkspace` 618.26 kB / gzip 155.18 kB 懒加载；CSS 130.61 kB / 21.01 kB gzip）、`pnpm skin:qa` 24/24 通过。
+- **代价 / 后续**：内置 3D 场景的数据与 2D 设备 ID 绑定，新增/改名设备需同步 `devicePlacements`；多楼层/门窗/桥架/热力图/把衰减纳入关联仍留 Phase 2+；模板替换会丢弃内置落位（可撤销）；3D 预置当前只覆盖 home/office/campus。
+- **状态**：✅ 生效（2026-12-28）；Issue #12 / PR #13。

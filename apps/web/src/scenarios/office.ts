@@ -25,6 +25,7 @@
 import { instantiate } from '@toposmith/catalog';
 import { SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
 import { mountInRack } from './layout';
+import { buildOfficeSite } from './site-scenes';
 
 export function buildOfficeScenario(): Scenario {
   const make = (key: string, id: string, name: string, x: number, y: number): Device =>
@@ -232,6 +233,7 @@ export function buildOfficeScenario(): Scenario {
       '**打印机那一口故意留在 VLAN 1**：从办公电脑 ping 它会得到「两端不在同一广播域」，在端口详情里把 PVID 改回 10 即可修好。',
     devices,
     cables,
+    site: buildOfficeSite(),
     updatedAt: new Date().toISOString(),
   };
 }

@@ -818,6 +818,9 @@ export const useApp = create<AppState>((set, get) => {
           version: before.site.version,
           walls: before.site.walls.map((wall) => ({ ...wall, a: { ...wall.a }, b: { ...wall.b } })),
           obstacles: before.site.obstacles.map((item) => ({ ...item })),
+          ...(before.site.devicePlacements
+            ? { devicePlacements: { ...before.site.devicePlacements } }
+            : {}),
         }
       : emptySite();
     fn(site);

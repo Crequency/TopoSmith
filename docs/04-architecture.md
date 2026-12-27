@@ -145,7 +145,8 @@ toposmith/
     │                        CommandPalette / Palette / NodeTree / 各弹窗
     ├─ scenarios/           九套预置场景（home / campus / idc / access / cellular /
     │                        loop / animations…）；index.ts 是唯一登记表（FR-54）；
-    │                        layout.ts 是真实卡片足迹的排版助手（FR-98）
+    │                        layout.ts 是真实卡片足迹的排版助手（FR-98）；
+    │                        site-scenes.ts 是 home/office/campus 的内置 3D 空间与设备落位（FR-100 / D-82）
     ├─ packages/engine/src/site-wireless.ts  3D 空间无线衰减（纯函数，FR-100）
     ├─ packages/schema/src/site.ts          Site 类型 / 材质 / 默认尺寸 / 设备高度
     └─ state/store.ts        zustand store（siteOpen + mutateSite 空间编辑入口）

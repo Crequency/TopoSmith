@@ -100,8 +100,19 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** 设备在 3D 空间的位置（米）：2D 卡片中心按 20 世界单位 = 1 m 投影，高度取类型默认值 */
-function devicePoint(device: Device): Point3 {
+/**
+ * 设备在 3D 空间的位置（米）：优先用 site.devicePlacements 的真实落位；
+ * 没有覆盖时回落到 2D 卡片中心按 20 世界单位 = 1 m 投影；高度取覆盖值或类型默认值。
+ */
+function devicePoint(device: Device, site: Site | undefined): Point3 {
+  const placement = site?.devicePlacements?.[device.id];
+  if (placement) {
+    return {
+      x: placement.x,
+      y: placement.elevationM ?? deviceElevationM(device.kind),
+      z: placement.z,
+    };
+  }
   const center = deviceCenter(device);
   return {
     x: center.x / WORLD_UNITS_PER_METER,
@@ -298,8 +309,8 @@ export function measureSiteWireless(world: World, site?: Site): SiteWirelessPath
       continue; // 没有提供方（例如两端都是 STA）—— 跳过，不抛错
     }
 
-    const apPoint = devicePoint(provider);
-    const clientPoint = devicePoint(client);
+    const apPoint = devicePoint(provider, site);
+    const clientPoint = devicePoint(client, site);
 
     const band = siteBandOf(provider);
     const standard = provider.wireless?.standard ?? '802.11ax';
@@ -350,7 +361,7 @@ export const SITE_WIRELESS_NOTES: string[] = [
   '自由空间损耗与 2D 无线测量同一公式：20·log10(max(1, d)) + 20·log10(f_MHz) − 27.55；d 为提供方到客户端的 3D 直线距离（含设备高度差），发射功率与频点取自目录典型值（RADIO_TX_DBM / 信道频点）。',
   '墙体按「平面线段 + 高度」的竖直平面计：射线每穿过一次就加一次该材质在当前频段的衰减，穿透点按设备高度在 3D 中求交；墙体厚度只用于 3D 显示，不参与计算。',
   '障碍物按轴对齐盒子（中心 x/z、宽/深、地面 0 到 heightM）计：射线每穿过一个盒子加一次材质衰减（进入/离开只计一次），穿透位置记为进入点。',
-  '高度假设：地面 y=0，设备高度按类型取约定值（AP 2.6 m、基站 3.0 m、其余 1.1 m，见 deviceElevationM）；墙体/障碍物均从地面起算，暂不支持多楼层、楼板与设备高度编辑。',
+  '设备 3D 位置优先取 site.devicePlacements 的真实落位（内置 3D 预置场景），否则按 2D 卡片中心 / 20 投影；高度取落位 elevationM 或类型约定值（AP 2.6 m、基站 3.0 m、其余 1.1 m，见 deviceElevationM）；墙体/障碍物均从地面起算，暂不支持多楼层与楼板。',
   '共享端点或共面交叉只计一次（按射线方向排序后去重），穿透列表按射线从提供方到客户端的先后顺序排列；同一输入的结果完全确定。',
   '材质衰减频段取提供方无线口配置的频段（缺省 5G）；蜂窝制式（LTE / NR）没有 WiFi 频段，材质衰减按 5G 参考频段取值，自由空间损耗仍按目录代表频点（LTE 1.8 GHz / NR 3.5 GHz）计算。',
   '估算 RSSI = 发射功率 − 自由空间损耗 − 穿透总衰减；质量档位：excellent ≥ −55 dBm、good ≥ −65 dBm、fair ≥ −75 dBm，其余为 weak。',

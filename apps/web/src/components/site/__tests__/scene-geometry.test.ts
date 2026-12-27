@@ -60,8 +60,10 @@ function site(walls: SiteWall[], obstacles: SiteObstacle[] = []): Site {
   return { version: SITE_VERSION, walls, obstacles };
 }
 
-function device(partial: Partial<Device> & Pick<Device, 'x' | 'y' | 'kind'>): Pick<Device, 'x' | 'y' | 'kind'> {
-  return { x: partial.x, y: partial.y, kind: partial.kind };
+function device(
+  partial: Partial<Device> & Pick<Device, 'x' | 'y' | 'kind'>,
+): Pick<Device, 'id' | 'x' | 'y' | 'kind'> {
+  return { id: partial.id ?? 'dev-test', x: partial.x, y: partial.y, kind: partial.kind };
 }
 
 describe('worldToSitePoint：2D 世界坐标 → 米', () => {
@@ -287,6 +289,27 @@ describe('deviceSitePosition：设备 3D 投影', () => {
     for (const kind of ['ap', 'base-station', 'router', 'switch', 'olt', 'cloud', 'embedded'] as const) {
       expect(deviceSitePosition(device({ x: 0, y: 0, kind })).y).toBe(deviceElevationM(kind));
     }
+  });
+
+  it('devicePlacements 优先于 2D 投影（可覆盖高度）；没有覆盖的设备仍按原投影', () => {
+    const site: Site = {
+      version: SITE_VERSION,
+      walls: [],
+      obstacles: [],
+      devicePlacements: {
+        'dev-placed': { x: 3, z: 4 },
+        'dev-height': { x: 7, z: 8, elevationM: 0.8 },
+      },
+    };
+    expect(
+      deviceSitePosition(device({ id: 'dev-placed', x: 200, y: 100, kind: 'ap' }), site),
+    ).toEqual({ x: 3, y: 2.6, z: 4 });
+    expect(
+      deviceSitePosition(device({ id: 'dev-height', x: 0, y: 0, kind: 'computer' }), site),
+    ).toEqual({ x: 7, y: 0.8, z: 8 });
+    expect(
+      deviceSitePosition(device({ id: 'dev-projected', x: 200, y: 100, kind: 'ap' }), site),
+    ).toEqual({ x: 10, y: 2.6, z: 5 });
   });
 });
 
