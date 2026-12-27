@@ -1354,17 +1354,20 @@ B1/B2/B4 在 1600 / 1280 × light/dark 与图例 / 帮助 / 流控 / 卡片零�
 
 - **空间模型（米；地面 y=0）**：
   - `Site { version: 1, walls[], obstacles[], devicePlacements? }`；墙体 = 平面线段 a/b + `heightM` / `thicknessM` / `material`；
-  - `devicePlacements?: Record<deviceId, { x, z, elevationM? }>`（米）：真实比例 3D 设备落位覆盖；缺省回落 2D 投影；未知/已删除设备的 key 被忽略；
+  - `devicePlacements?: Record<deviceId, { x, z, elevationM? }>`（米）：空间层 3D 设备落位；打开 3D 空间时从当前 2D 布局一次性物化缺失落位；与 2D 布局位置独立（2D 拖动不改落位，3D 拖动不改 2D x/y）；未知 / 已删除设备的 key 被忽略；
   - 障碍物 `kind: shelf | rack | block` = 轴对齐盒体（中心 x/z、widthM/depthM/heightM、material、可选 name）；
   - 材质：石膏板 / 砖 / 混凝土 / 玻璃 / 金属 / 木板，各自提供 2.4G / 5G / 6G 参考衰减（规划级估算；schema 明示）；
   - 校验：字段类型、正尺寸、id 唯一、材质/kind 枚举、≤500 墙 / 500 障碍；旧场景缺 `site` 仍合法；
-  - 设备 3D 位置：优先 `site.devicePlacements[deviceId]`（内置 3D 场景用真实落位）；缺省 = 2D 世界中心 / 20（1m = 20 世界单位）；高度取落位 `elevationM` 或 `deviceElevationM(kind)`（AP 2.6m / 基站 3.0m / 其余 1.1m 等）。
+  - 设备 3D 位置：取 `site.devicePlacements[deviceId]`（内置 3D 场景与物化后的空间层；仅无 site / 尚未物化时回退 2D 世界中心 / 20，1m = 20 世界单位）；高度取落位 `elevationM` 或 `deviceElevationM(kind)`（AP 2.6m / 基站 3.0m / 其余 1.1m 等）。
 - **3D 工作区**：顶栏「3D 空间」→ 懒加载全页 `SiteWorkspace`（替代 2D 工作台，返回 / Esc / 关闭后焦点回入口）；
   - 平面视图（俯视正交）覆盖**工具**：选择 / 墙体（拖拽画线，0.5m 吸附）/ 货架 / 机柜 / 方块（拖矩形）；ghost 预览、Esc 取消；
   - 3D 视图（透视 + OrbitControls）查看墙体挤出、障碍盒体、已有设备（按类型着色 + CSS2D 名称标签；>80 台用 InstancedMesh 且不逐台标签）、
     已有有线线缆（低干扰线）、无线链路波束（按质量着色，显示穿墙点）；
   - 空间模板：空白 / 住宅两室一厅 9×7m / 办公室 16×10m / 车间 24×14m（4m 混凝土外墙）；应用可撤销；
   - **内置 3D 预置**：家庭网络（14×10m 两室一厅）、小微企业办公网（18×12m 开放区 + 玻璃会议室 + 机房 + 走廊）、园区无线（30×20m 单层教学楼）自带真实比例 `site` + 全部设备 `devicePlacements`；分别展示玻璃/干墙多墙衰减、玻璃与机房干墙、2.4G/5G/6G 不同材质衰减（含多墙）；2D 设备坐标 / 拓扑 / 诊断不变；
+  - **同步边界**：逻辑层设备 / 线缆只有一份（2D 与 3D 共用）；逻辑拓扑变化（增删设备 / 线缆、配置、2D 拖动以外的所有逻辑动作）自动反映到 3D；空间层坐标不回写 2D `x/y`，空间层拓扑变化（3D 新增 / 删除设备）走逻辑层同一 action 同步到 2D；设备落位在空间层平面与 3D 视图共用同一份 x/z；
+  - **3D 设备编辑**：平面视图点选 / 拖动设备只改 `devicePlacements`（0.5m 吸附，合并历史）；3D 视图可点选；「设备」工具从目录选模板并在平面点击落位（逻辑设备 + 独立 2D 默认布局槽位 + 3D 落位）；选中设备 `Delete` / 删除按钮走逻辑删除（级联线缆与机柜关系）；
+  - **预置设备 3D 模型**：`device-model-key.ts` / `device-models.ts` 按 kind / subtype 生成 Three.js 程序化低模（云 / OLT / 光猫 / 路由 / 交换 / 机柜 / 服务器 / 台式 / 笔记本 / 平板 / 手机 / 打印机 / NAS / 摄像头 / AP / 4G / 5G 基站 / IoT + generic 兜底 19 类），覆盖全部预置设备；AP 吊顶锚点、机柜 / 基站落地；>80 台 IDC 仍用实例化简模保性能；
   - 选中检查器：材质、墙体高度/厚度、障碍尺寸/名称、删除；`Delete` / `Ctrl+Z` / `Ctrl+Shift+Z`；
   - 右侧信号面板：AP→客户端、频段、3D 距离、自由空间损耗、穿墙/障碍总衰减与逐项明细（材质、坐标）、估算 RSSI、质量档位、模型口径与已知简化。
   - 持久化：`site` 随 Scenario 自动保存 / 导出 / 导入 / 分享（同校验）；编辑走 History（可撤销/重做），不重建 2D World、不改 `updatedAt`。
@@ -1376,12 +1379,12 @@ B1/B2/B4 在 1600 / 1280 × light/dark 与图例 / 帮助 / 流控 / 卡片零�
   - `SITE_WIRELESS_NOTES` 明示规划级近似（不含反射/折射/绕射/多径/人体/家具/天线方向图，厚度不缩放衰减等），**不改变现有 SSID / 覆盖 / 制式校验与链路通断**；
   - 无 `site` 或空 site 仍返回只含自由空间的路径；没有提供方端点的无线线缆跳过。
 - **预算**：Three.js 与空间工作区只在 `SiteWorkspace` 懒加载 chunk；并顺带将矩阵 / 诊断 / 场景对比 / 教学判分页签改为按需加载，守住单包 600 kB 预算。
-- **Phase 1 非目标**（后续）：多楼层 / 楼板衰减、门窗洞口、桥架自动布线 / 3D 布线编辑、3D 热力图 / 反射绕射、把衰减纳入关联判定、自由网格 / CAD、810 台 IDC 的 3D 性能调优。
+- **Phase 1 非目标**（后续）：多楼层 / 楼板衰减、门窗洞口、桥架自动布线 / 3D 布线编辑、3D 内端口连线编辑（线缆创建 / 删除仍在 2D / Inspector）、3D 热力图 / 反射绕射、把衰减纳入关联判定、自由网格 / CAD、810 台 IDC 的 3D 性能调优。
 
-**验收**：engine **123** 项（新增 site-wireless 21 项）、web **516** 项（新增 site 相关 80 项：几何 / 调色 / 模板 / store / 内置 3D 预置）通过；
+**验收**：engine **123** 项（新增 site-wireless 21 项）、web **661** 项（新增 site 相关 225 项：几何 / 调色 / 模板 / store / 内置 3D 预置 / 同步边界 / 预置设备 3D 模型）通过；
 Playwright `site-mode-qa.mjs` **45/45**（真实指针画墙 / 放货架 / 选择 / 删除 / 撤销重做 / 模板 / 3D / 穿墙信号 / 持久化 / 响应式 / 0 console error）；
-`preset-3d-qa.mjs` **20/20**（home / office / campus 的落位计数、穿墙衰减与逐面材质、3D 截图）；
-`pnpm check`、`pnpm build`（单包 585.96 kB / gzip 185.48 kB）、`pnpm skin:qa` 24/24 通过；旧场景 / 无 site 路径与 2D 拓扑行为不回归。
+`preset-3d-qa.mjs` **20/20**（home / office / campus 的落位计数、穿墙衰减与逐面材质、3D 截图）；`site-sync-models-qa.mjs` **16/16**（3D 设备模型点选 / 平面拖动只改 3D 落位 / 2D `x/y` 不变 / 3D 工具新增与删除同步逻辑层 / 2D 增删补清落位）；
+`pnpm check`、`pnpm build`（单包 587.74 kB / gzip 186.10 kB）、`pnpm skin:qa` 24/24 通过；旧场景 / 无 site 路径与 2D 拓扑行为不回归。
 
 ---
 

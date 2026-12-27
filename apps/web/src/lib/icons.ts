@@ -213,6 +213,7 @@ export type UiIconName =
   | 'upload'
   | 'site'
   | 'site-select'
+  | 'site-device'
   | 'site-wall'
   | 'site-shelf'
   | 'site-rack'
@@ -279,6 +280,7 @@ const UI_ICON: Record<UiIconName, IconNode> = {
   upload: Upload, // 导入 / 上传
   site: Cuboid, // 3D 空间入口（空间积木）
   'site-select': MousePointer2, // 选择工具
+  'site-device': Cpu, // 设备工具（在 3D 空间里放置逻辑设备）
   'site-wall': BrickWall, // 墙体工具
   'site-shelf': Package, // 货架工具
   'site-rack': Server, // 机柜工具

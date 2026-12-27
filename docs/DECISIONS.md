@@ -1666,18 +1666,18 @@
 
 - **背景**：用户要求在预置场景中给几个典型场景搭 3D 环境；讨论后确定先做家庭网络 / 小微企业办公网 / 园区无线，并先补 3D 落位覆盖，避免把 2D 示意图（办公网约 60m、机柜投影约 15.5m 宽）直接当真实比例。Issue #12 追加，PR #13 同分支。
 - **决策**：
-  1. **3D 落位覆盖**：`Site.devicePlacements?: Record<deviceId, { x, z, elevationM? }>`（米）；引擎与 3D 画布优先使用覆盖，缺省回落 2D 中心 / 20 投影；`validateSite` 校验形状与数量（≤1000，未知设备 key 忽略以兼容删设备后的旧存档）；`mutateSite` 克隆与持久化保留 placements；模板替换整个空间层（含 placements）。
+  1. **3D 落位覆盖**：`Site.devicePlacements?: Record<deviceId, { x, z, elevationM? }>`（米）；引擎与 3D 画布优先使用覆盖，缺省回落 2D 中心 / 20 投影（后续 D-84 明确：打开空间时物化落位，2D 布局与 3D 落位独立）；`validateSite` 校验形状与数量（≤1000，未知设备 key 忽略以兼容删设备后的旧存档）；`mutateSite` 克隆与持久化保留 placements；模板替换墙体 / 障碍物，保留并补齐设备落位（D-84）。
   2. **三个内置 3D 预置**（`apps/web/src/scenarios/site-scenes.ts`，由 home / office / campus 的 `build()` 返回 `site`）：
      - **家庭网络**：14×10m 两室一厅；混凝土外墙 + 干墙隔断 + 客厅玻璃隔断；客厅 AP → 书房笔记本 / 卧室手机均穿玻璃（5G 3 dB）+ 干墙（5G 6 dB）= 9 dB；家具（沙发/茶几/电视柜/书桌/书柜/床/衣柜）为障碍；
      - **小微企业办公网**：18×12m 开放办公区 + 玻璃会议室 + 机房 + 走廊/入口；AP→访客笔记本穿玻璃 3 dB；AP→员工手机穿机房干墙 6 dB；保留用户手调 2D 坐标、VLAN 与既有配错；
      - **园区无线**：30×20m 单层教学楼（网络机房 + 2.4G 教室 + 5G 教室 + 6G/综合区）；AP-1→手机穿 2.4G 干墙 4 dB；AP-2→笔记本穿 5G 干墙 6 dB + 玻璃 3 dB（多墙）；AP-3→平板穿 6G 干墙 7 dB；配错 SSID 的平板同室 0 dB。
   3. **其余预置不做内置 3D**：loop 需多楼层/楼板；datacenter 需 3D 机柜或更完整落位；idc 规模过大；ftth/cellular 偏室外；animations 是动画演示不是空间场景；厂房/仓储当前没有预置，建议未来新增独立预置而不是硬套。
-  4. **2D 不变**：不改 2D 设备坐标 / 链路 / 诊断 / 预置行为测试；3D 估算距离改用落位后与 2D 示意布局的无线距离不同，面板/文档明示 3D 为独立真实比例规划视图；模板仍按原点几何替换空间（会清掉内置落位，可用撤销恢复）。
+  4. **2D 不变**：不改 2D 设备坐标 / 链路 / 诊断 / 预置行为测试；3D 估算距离改用落位后与 2D 示意布局的无线距离不同，面板/文档明示 3D 为独立真实比例规划视图；模板按原点几何替换墙体 / 障碍物，设备落位保留并补齐（D-84）。
 - **验证**（2026-12-28）：
   - 新增 `site-presets.test.ts` 6 项：全部设备有落位且在 footprint 内、site 校验通过、三组无线链路预期衰减/穿透次数/逐面材质与 RSSI 公式、2D 拓扑/世界链路数不变；scene-geometry 落位覆盖测试 + store placements 保留测试；web **516** / engine **123**；
   - `preset-3d-qa.mjs` **20/20**（三预置 plan/3D 截图 + 穿墙面板 + C1 dark 抽查，0 console/pageerror）；旧 `site-mode-qa.mjs` 适配为先去掉 home 自带 site 再测手工编辑，重跑 **45/45**；
   - `pnpm check`（含 semantic / contrast / version / docs）、`pnpm build`（主包 585.96 kB / gzip 185.48 kB；`SiteWorkspace` 618.26 kB / gzip 155.18 kB 懒加载；CSS 130.61 kB / 21.01 kB gzip）、`pnpm skin:qa` 24/24 通过。
-- **代价 / 后续**：内置 3D 场景的数据与 2D 设备 ID 绑定，新增/改名设备需同步 `devicePlacements`；多楼层/门窗/桥架/热力图/把衰减纳入关联仍留 Phase 2+；模板替换会丢弃内置落位（可撤销）；3D 预置当前只覆盖 home/office/campus。
+- **代价 / 后续**：内置 3D 场景的数据与 2D 设备 ID 绑定；多楼层/门窗/桥架/热力图/把衰减纳入关联仍留 Phase 2+；模板保留设备落位（D-84）；3D 预置当前只覆盖 home/office/campus。
 - **状态**：✅ 生效（2026-12-28）；Issue #12 / PR #13。
 
 ## D-83 采用 `.nvmrc`（Node 24.20.0）作为本地 / CI / 镜像统一 Node pin
@@ -1695,3 +1695,20 @@
   - `.nvmrc` 0.2.0 发版流程不受影响（该 pin 不属于应用版本号，不参与 `version:check`）。
 - **代价 / 后续**：最低 Node 从 20 提升到 24.20.0（旧环境需升级）；Dockerfile 与 `engines` 仍各有一份默认值，但由 `pnpm node:check` 与构建期兜底保证一致；`.nvmrc` 仅对使用 nvm 的本地环境自动生效，CI/镜像不依赖 nvm。
 - **状态**：✅ 生效（2026-12-28）；PR #13 追加提交。
+
+## D-84 2D↔3D 同步边界：逻辑拓扑双向、坐标独立；预置设备 3D 模型
+
+- **背景**：用户明确同步原则：逻辑网络层位置与空间层独立，仅逻辑拓扑变化同步到空间层；空间层坐标不回写逻辑拓扑层，但空间层拓扑变化也同步到逻辑层；空间层 2D（平面）与 3D 视图的 x/z 同步；并要求给当前预置设备都做 3D 模型。2026-12-28 开工，PR #13 同分支。
+- **决策**：
+  1. **逻辑层单一事实源**：`Scenario.devices/cables` 只有一份，2D 画布与 3D 工作区都读同一 store；任一层新增 / 删除设备或线缆、改配置、挂载机柜等都走同一个 action，因此拓扑变化双向同步；墙体 / 障碍物只属于空间层，不生成逻辑设备。
+  2. **坐标独立**：2D `device.x/y` 是示意布局；3D `site.devicePlacements` 是空间层坐标；两者互不回写。`openSite` 在打开空间时一次性把缺失落位从当前 2D 中心 / 20 物化，此后独立；逻辑 `mutate` 在增删设备时补齐新设备落位（初始化后也不跟随 2D 移动）并剔除已删除设备的 key；`mutateSite` 补齐 / 剔除；2D 拖动走 `mutatePositions`，不碰 placements；3D 拖动写 `moveSiteDevice`，不碰 2D x/y。仅在无 site / 尚未物化的旧数据上保留 2D 投影回退。
+  3. **空间层拓扑 → 逻辑层**：3D 空间新增 `addSiteDevice(templateKey, point)`：从目录构造逻辑设备（2D 只给一个独立默认布局槽位，不按 3D 坐标反推）并把点击点写入 placement；`moveSiteDevice` 只改 placement；`deleteSiteDevice` 复用逻辑删除（级联线缆、机柜关系）并清 placement；删除键 / 检查器按钮都走同一路径。端口连线（创建 / 删除线缆）本轮仍只在 2D / Inspector 编辑，3D 内暂不提供端口连线 UI（Phase 2+）。
+  4. **空间层平面与 3D 的 x/z 同步**：二者读同一份 `site` 与 placements；平面点选 / 拖动设备更新 placement，3D 视图立即使用同一坐标；3D 视图可点选设备（同一 selectables 射线拾取）；本轮拖动只在平面视图（3D 视图仍为轨道观察）。
+  5. **预置设备 3D 模型**：新增 `device-model-key.ts`（纯映射，kind/subtype → 19 个 key + generic）与 `device-models.ts`（Three.js 程序化低模，零外部资产 / 贴图）；覆盖当前所有预置设备（含 `pc-mini → desktop`、`single-board → iot` 映射）；AP 吊顶锚点、机柜 / 基站落地、其余按定位高度摆放；标签高度用 `DEVICE_MODEL_METRICS`；>80 台 IDC 仍走实例化简化盒体保性能。`device-models.test.ts` 142 项含全 PRESETS 覆盖、包围盒 / 锚点 / 资源释放。
+- **验证**（2026-12-28）：
+  - 单测：`device-models.test.ts` 142 项 + store 同步语义 3 项；web **661** / engine 123；`pnpm check` 通过；
+  - Playwright `site-sync-models-qa.mjs` **16/16**（3D 点选 AP、平面点选与拖动只改 3D 落位、2D x/y 不变、切 3D 坐标同源、3D 工具新增与删除同步逻辑层、2D 增删自动补 / 清落位、0 console error）；旧 `site-mode-qa.mjs` 45/45、`preset-3d-qa.mjs` 20/20 重跑通过；
+  - 构建：主包 587.74 kB（gzip 186.10 kB）；`SiteWorkspace` 642.88 kB（gzip 161.75 kB 懒加载，含模型代码）；CSS 130.61 kB / 21.01 kB gzip；
+  - 同步行为测试覆盖：2D 拖动不改 placement、3D 拖动不改 x/y、逻辑增删设备补 / 清 placement、3D 新增设备不反推 2D 坐标、3D 删除级联逻辑线缆。
+- **代价 / 后续**：3D 内暂不能创建 / 删除端口连线；3D 拖动设备本轮只在平面视图；>80 台 IDC 不逐台渲染模型；密集场景标签仍会重叠；模板匹配忽略 placements（按墙体 / 障碍物判定）。
+- **状态**：✅ 生效（2026-12-28）；Issue #12 / PR #13。

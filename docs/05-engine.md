@@ -265,7 +265,7 @@ measureWireless(world, point):
 ```
 对每条 wireless 线缆：
   提供方端点（wireless.mode === 'ap'）→ 客户端端点
-  3D 坐标 = site.devicePlacements[id]（真实落位）或 2D 卡片中心 / 20；高度 = elevationM 或 deviceElevationM(kind)
+  3D 坐标 = site.devicePlacements[id]（打开空间时物化 / 内置预置落位；仅旧数据未物化时回退 2D 卡片中心 / 20）；高度 = elevationM 或 deviceElevationM(kind)
   自由空间损耗 = 与 wireless.ts 同一条公式（20·log10(max(1,d)) + 20·log10(f) − 27.55）
   穿墙：AP→客户端射线与每面墙的竖直平面求交 + 高度检查 → 按材质 × 频段计衰减
   穿障碍：与每个轴对齐盒体求交 → 按材质 × 频段计衰减

@@ -12,7 +12,7 @@
 
 状态标记：✅ 已实现且已验证 ｜ 🟡 已实现未验证 ｜ ⬜ 未做
 
-**当前质量门（`pnpm check`）**：引擎 **123** 项、前端 **516** 项；`semantic:check`（旧色阶类 0 处）、`contrast:check`（12 变体 × 44 组对比度）、`node:check`（.nvmrc / engines / Dockerfile / CI 的 Node pin 一致）、`version:check`（5 个 package.json + README 徽章 + 9 个文档页眉）与 `docs:check` 一并校验（README 徽章与 docs 一致）。CI 另有 **Skin QA** 浏览器任务（见 M6）。
+**当前质量门（`pnpm check`）**：引擎 **123** 项、前端 **661** 项；`semantic:check`（旧色阶类 0 处）、`contrast:check`（12 变体 × 44 组对比度）、`node:check`（.nvmrc / engines / Dockerfile / CI 的 Node pin 一致）、`version:check`（5 个 package.json + README 徽章 + 9 个文档页眉）与 `docs:check` 一并校验（README 徽章与 docs 一致）。CI 另有 **Skin QA** 浏览器任务（见 M6）。
 
 | 交付物 | 验收标准 | 状态 |
 |---|---|---|
@@ -463,4 +463,14 @@
 - QA：新增 `preset-3d-qa.mjs` **20/20**（三预置检查 + 截图），旧 `site-mode-qa.mjs` 更新为先去掉 home 自带的 site 再测手工编辑，重跑 **45/45**；
 - 构建：主包 **585.96 kB**（gzip 185.48 kB），`SiteWorkspace` 618.26 kB（gzip 155.18 kB）懒加载；CSS 130.61 kB；
 - 其它预置暂不做内置 3D：loop 需多楼层、datacenter 需 3D 机柜/落位、idc 规模过大、ftth/cellular 偏室外、animations 非空间场景；厂房需新增预置（见 D-82）。
+
+**M9.2 2D↔3D 同步边界与预置设备 3D 模型（2026-12-28，用户追加，D-84）**：
+
+- **位置独立**：逻辑层 `device.x/y` 只用于 2D 布局，空间层 `site.devicePlacements` 只用于 3D / 穿墙估算；`openSite` 一次性物化缺失落位；2D 拖动（`moveDevices`）不改落位，3D 平面拖动（`moveSiteDevice`）不改 2D `x/y`；空间层平面与 3D 视图共用同一份 x/z。
+- **逻辑 → 空间**：`mutate` 在逻辑拓扑变化时同步落位 —— 2D / 3D 新增设备自动补落位、删除设备级联清 key 与线缆；配置 / 线缆改动自动反映到 3D 波束与标签；`mutateSite` 补齐缺失 / 剔除孤儿落位。
+- **空间 → 逻辑**：3D 设备工具可从设备目录新增逻辑设备（2D 只获得独立默认布局槽位，不按 3D 坐标反推）；选中设备删除走逻辑删除（级联线缆、机柜关系，2D 同步消失）；端口连线仍在 2D / 检查器编辑；墙体 / 障碍物只属空间层。
+- **设备 3D 模型**：新增 `device-model-key.ts` + `device-models.ts`（Three.js 程序化低模，无外部资产），覆盖全部当前预置设备 18 个具体模型 key（云 / OLT / 光猫 / 路由 / 交换 / 机柜 / 1U 服务器 / 台式 / 笔记本 / 平板 / 手机 / 打印机 / NAS / 摄像头 / AP / 4G / 5G 基站 / IoT）+ generic 兜底；AP 吊顶锚点、机柜 / 基站落地、其余按定位高度摆放；>80 台 IDC 仍用实例化简模保性能。
+- 测试：`device-models.test.ts` **142** 项（含全 PRESETS 设备模型覆盖、包围盒 / 锚点 / 释放）；store 新增 3 项同步语义（位置独立 / 逻辑增删补落位 / 3D 增删同步逻辑层）；web **661** / engine 123。
+- QA：新增 `site-sync-models-qa.mjs` **16/16**（3D 点选 AP、平面拖动只改落位、2D `x/y` 不变、切 3D 同源、3D 工具新增 / 删除、2D 增删同步落位、0 console error）；`preset-3d-qa.mjs` 20/20 与 `site-mode-qa.mjs` 45/45 重跑通过；
+- 构建：主包 **587.74 kB**（gzip 186.10 kB），`SiteWorkspace` **642.88 kB**（gzip 161.75 kB 懒加载），CSS 130.61 kB（gzip 21.01 kB）。
 **M9 非目标 / 后续（Phase 2+）**：多楼层与楼板衰减、门窗洞口编辑、桥架自动布线 / 3D 布线编辑、3D 热力图 / 反射绕射、把穿墙衰减纳入引擎无线关联判定、自由网格 / CAD、810 台 IDC 的 3D 性能调优（当前可打开，设备用实例化渲染、无逐台标签）。

@@ -18,8 +18,8 @@
 <p align="center">
   <a href="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml"><img src="https://github.com/Crequency/TopoSmith/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/tests-123%20engine%20%C2%B7%20516%20web-brightgreen" alt="Tests">
-  <img src="https://img.shields.io/badge/build-586%20kB%20%C2%B7%20185%20kB%20gzip-blue" alt="Build size">
+  <img src="https://img.shields.io/badge/tests-123%20engine%20%C2%B7%20661%20web-brightgreen" alt="Tests">
+  <img src="https://img.shields.io/badge/build-588%20kB%20%C2%B7%20186%20kB%20gzip-blue" alt="Build size">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6" alt="TypeScript strict">
   <img src="https://img.shields.io/badge/backend-none-8b5cf6" alt="No backend">
   <img src="https://img.shields.io/badge/version-0.2.0-blueviolet" alt="Version">
@@ -59,7 +59,7 @@ TopoSmith 不是逐包网络仿真器，而是**确定性推演器**：从拓扑
 - **图标与顶栏菜单**：Lucide 图标补齐到工具栏 / 诊断 / 矩阵 / 检查器 / 弹窗等常用按钮；顶栏右侧收拢为「设置齿轮 + 更多操作」两级菜单（场景 / 编辑 / 帮助，各带二级子菜单，键盘/鼠标均可操作），原来的全选、预置、清空、导入、导出、分享、GitHub 全部保留在菜单里
 - **全页设置**：设置改为占满工作区的全页界面 + 左侧二级导航（外观 / 交互与动画 / 快捷键 / 常规 / 关于），原弹窗内容复用；外观与无线动画即时生效、持久化，Esc/返回退出
 - **预置场景排版**：9 个预置场景按真实卡片尺寸（4U / 8U / 上架 250 / 机柜）重排——群组对齐、等间距、无重叠；保留 OLT / 4G / 5G 的 8U 语义，修复旧布局压卡片 / 压机柜问题
-- **3D 空间（Phase 1）**：顶栏「3D 空间」进入全页空间工作区（Three.js 按需加载）——平面视图画墙 / 放货架、机柜、方块；3D 轨道视角查看墙体、障碍物、已有设备与线缆；无线链路叠加穿墙衰减（确定性材质模型 + 逐面墙/障碍物明细 + 估算 RSSI），不改现有 2D 关联判定；提供空白 / 住宅 / 办公室 / 车间模板；**家庭网络 / 小微企业办公网 / 园区无线** 三个预置自带真实比例的 3D 空间（2D 拓扑不变，2D 布局仍是示意图，3D 用独立落位）
+- **3D 空间（Phase 1）**：顶栏「3D 空间」进入全页空间工作区（Three.js 按需加载）——平面视图画墙 / 放货架、机柜、方块，以及选中 / 拖动设备落位、从设备模板新增设备、删除设备；3D 轨道视角查看墙体、障碍物、已有设备与线缆；设备按类型渲染**程序化 3D 模型**（云、OLT / 光猫、路由 / 交换 / 机柜 / 服务器、台式 / 笔记本 / 平板 / 手机、打印机 / NAS / 摄像头、AP、4G / 5G 基站、IoT 等）；无线链路叠加穿墙衰减（确定性材质模型 + 逐面墙/障碍物明细 + 估算 RSSI），不改现有 2D 关联判定；提供空白 / 住宅 / 办公室 / 车间模板；**家庭网络 / 小微企业办公网 / 园区无线** 三个预置自带真实比例的 3D 空间；**同步边界**：逻辑层与空间层位置独立（2D 布局 `x/y` 与 3D 落位互不回写），逻辑拓扑增删改经同一设备 / 线缆集合双向同步，空间层平面与 3D 共用同一份 x/z 落位
 - **按住 `Space` 在画布任意位置拖拽平移**：左键可从空白、设备、线缆乃至右上图例 / 右下帮助 / 左下流控上起手，不必先点画布；中键同样可从任意位置起手，窗口失焦会自动复位，并显示抓取手型光标
 - **Skin 系统**：六种设计语言（A1 测绘图 / C1 工位 / B2 机架面牌 / B4 蓝图工作台 / A2 瑞士网格 / B1 示波器台）× 浅 / 深 = 12 套；「设置 → 外观」即时切换、按设备记住、不进场景与分享链接；画布几何、物理、命中与推演结果都不变。区域材质（B2 黑右栏 / A2 黑页签 / B4 蓝墨标题条）与每套皮肤的签名装饰（A1 图框 / 标尺 / 图签、C1 坐标 HUD、B2 工单条、B4 蓝图图框 / 校核章、A2 巨型 01、B1 CH 读数）已就位；**画布母题**（A1 覆盖 hatch、A2 反白卡头 / 点阵覆盖 / 块面标签 / 卡头 `S-01` 短编号、C1 点阵网格）、**C1 工位控件**（LOD 状态 / 工具轨 / 小地图）与左栏分组 `01`–`07` 编号 / 「最近」页已补齐；组件 className 已全量迁到语义色类（surface / ink / line / primary / success / warning / danger / on-emphasis；[D-73](docs/DECISIONS.md)、[D-74](docs/DECISIONS.md)、[D-75](docs/DECISIONS.md)、[D-77](docs/DECISIONS.md)）
 
@@ -203,8 +203,8 @@ toposmith/
 
 ## 质量
 
-- **单测在仓库里**：引擎 123 项（Node，无 jsdom）、前端 516 项（几何 / 覆盖交互 / 端口布局 / 侧栏布局 /
-  Skin 外观与画布调色 / 画布母题 / 语义色类 / 命令菜单 / 最近记录 / 设置页 / 3D 空间与穿墙衰减 / 内置 3D 预置 / 预置场景布局不变量 / store 行为 / 九套预置场景的行为承诺）；`pnpm check` 一次跑完；
+- **单测在仓库里**：引擎 123 项（Node，无 jsdom）、前端 661 项（几何 / 覆盖交互 / 端口布局 / 侧栏布局 /
+  Skin 外观与画布调色 / 画布母题 / 语义色类 / 命令菜单 / 最近记录 / 设置页 / 3D 空间与穿墙衰减 / 内置 3D 预置 / 预置设备 3D 模型 / 2D↔3D 同步边界 / 预置场景布局不变量 / store 行为 / 九套预置场景的行为承诺）；`pnpm check` 一次跑完；
 - **对比度门禁**：`pnpm contrast:check` 对 12 变体 × 44 组关键对（含矩阵成功 / 失败格的有效底色合成、选中环）做 WCAG 校验；CI 还新增 **Skin QA** 浏览器任务（Chromium，12 套 × office/IDC 24 张截图 artifact + 几何 / 命中 / 主题 / 页签 / 命令面板烟测，0 console error）；
 - **端到端与规模压测**用真实 Chromium 驱动，覆盖画布交互、四类诊断、侧栏排版与性能预算，
   实测数据记在 [`docs/08-roadmap.md`](docs/08-roadmap.md)（810 台设备场景：拖动中位帧 33 ms）；

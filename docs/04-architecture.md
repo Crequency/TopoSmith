@@ -135,9 +135,10 @@ toposmith/
     ├─ components/ChannelChart.tsx    信道重叠图（2.4G 穹顶曲线 / 正交频段占用条，FR-83）
     ├─ components/SettingsPage.tsx    全页设置（外观 / 交互与动画 / 快捷键 / 常规 / 关于；按需加载，FR-96）
     ├─ components/TopbarMenu.tsx      顶栏「更多操作」两级菜单（按需加载，FR-97）
-    ├─ components/site/      3D 空间工作区（按需加载，FR-100）：SiteWorkspace（工具/模板/信号面板）/
-    │                        SiteScene（Three.js 场景与指针）/ templates / scene-geometry / site-palette /
-    │                        contract（shell ↔ 画布契约）
+    ├─ components/site/      3D 空间工作区（按需加载，FR-100）：SiteWorkspace（工具/模板/信号面板/设备
+    │                        增删/落位拖动）/ SiteScene（Three.js 场景与指针）/ templates / scene-geometry /
+    │                        site-palette / device-model-key + device-models（预置设备程序化 3D 模型）/ contract
+    │                        （shell ↔ 画布契约）；落位与 2D 布局独立，逻辑增删经 store 同步（D-84）
     ├─ render/Canvas.tsx     画布组件 + 指针交互 + 多选 + 吸附 + 动画循环 + 两层画布调度
     ├─ components/           Toolbar / LeftPanel / RightSidebar / SidebarTabs（左右栏页签）/
     │                        SidebarStack（旧堆叠实现，当前无 UI，仅兼容）/ sidebar-drop（跨栏落点判定）/

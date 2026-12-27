@@ -64,6 +64,8 @@ import {
   SITE_DEFAULT_WALL_THICKNESS_M,
   SITE_MATERIAL_IDS,
   SITE_OBSTACLE_DEFAULTS,
+  WORLD_UNITS_PER_METER,
+  deviceCenter,
   emptySite,
   parseScenarioJson,
   type Cable,
@@ -76,6 +78,7 @@ import {
   type PortSide,
   type Scenario,
   type Site,
+  type SiteDevicePlacement,
   type SiteMaterialId,
   type SiteObstacle,
   type SiteObstacleKind,
@@ -400,6 +403,18 @@ interface AppState {
   updateSiteObstacle: (id: string, patch: SiteObstaclePatch) => void;
   /** 用「已生成的空间模板」替换整个空间层（模板数据由 SiteWorkspace 懒加载 chunk 提供，不进首屏） */
   applySiteTemplate: (template: Site, name: string) => void;
+  /**
+   * 3D 空间内的设备落位（空间层坐标）：只改 `devicePlacements`，绝不改 2D `x/y`。
+   * 逻辑坐标与空间坐标独立，见 D-82 / 同步讨论。
+   */
+  moveSiteDevice: (deviceId: string, point: SitePoint) => void;
+  /**
+   * 在 3D 空间内新增设备：走与 2D 相同的逻辑构造（devices/cables 单一事实源），
+   * 2D 给一个独立的默认布局位置，3D 落位用传入的空间点；新设备同时出现在两层。
+   */
+  addSiteDevice: (templateKey: string, point: SitePoint) => string | null;
+  /** 在 3D 空间内删除设备：走逻辑删除（连带线缆/机柜关系），2D 与 3D 同步消失。 */
+  deleteSiteDevice: (deviceId: string) => void;
   /* 命令菜单（FR-71） */
   openPalette: () => void;
   closePalette: () => void;
@@ -684,6 +699,57 @@ function nextSiteElementId(site: Site, prefix: 'site-wall' | 'site-obstacle'): s
   return `${prefix}-${n}`;
 }
 
+/**
+ * 空间层设备落位：2D 位置只用于建立初始 3D 坐标（打开空间 / 逻辑新增设备时），
+ * 之后两层位置独立；2D  Move 永远不会改写它。
+ */
+function placementFrom2D(device: Device): SiteDevicePlacement {
+  const center = deviceCenter(device);
+  return {
+    x: roundSiteMeters(center.x / WORLD_UNITS_PER_METER),
+    z: roundSiteMeters(center.y / WORLD_UNITS_PER_METER),
+  };
+}
+
+/**
+ * 把 `site.devicePlacements` 与当前逻辑设备集合同步：补齐缺失落位、剔除已删除设备。
+ * 只在逻辑拓扑变化 / 打开空间 / 空间编辑时做一次性物化；不是每帧坐标跟随。
+ * 返回新的 Scenario（有变化）或 null（无需改动）。
+ */
+function syncSitePlacements(scenario: Scenario): Scenario | null {
+  if (!scenario.site && scenario.devices.length === 0) return null;
+  const site = scenario.site ?? emptySite();
+  const previous = site.devicePlacements ?? {};
+  const next: Record<string, SiteDevicePlacement> = {};
+  for (const device of scenario.devices) {
+    const existing = previous[device.id];
+    next[device.id] = existing ? { ...existing } : placementFrom2D(device);
+  }
+  const previousKeys = Object.keys(previous);
+  const nextKeys = Object.keys(next);
+  const same =
+    scenario.site !== undefined &&
+    previousKeys.length === nextKeys.length &&
+    nextKeys.every((key) => previous[key] !== undefined);
+  if (same) return null;
+  return { ...scenario, site: { ...site, devicePlacements: next } };
+}
+
+/** 删除设备 / 线缆的共享逻辑（2D deleteSelection 与 3D deleteSiteDevice 共用） */
+function removeLogicalElements(draft: Scenario, deviceIds: Set<string>, cableIds: Set<string>): void {
+  const removedRacks = new Set(
+    draft.devices.filter((d) => deviceIds.has(d.id) && d.rack).map((d) => d.id),
+  );
+  draft.devices = draft.devices.filter((d) => !deviceIds.has(d.id));
+  draft.cables = draft.cables.filter(
+    (c) =>
+      !cableIds.has(c.id) && !deviceIds.has(c.a.deviceId) && !deviceIds.has(c.b.deviceId),
+  );
+  for (const device of draft.devices) {
+    if (device.mount && removedRacks.has(device.mount.rackId)) device.mount = undefined;
+  }
+}
+
 /** 历史栈是模块级单例：它只在 store 的动作里被访问，不需要参与 React 渲染 */
 const history = new History<Scenario>(60, 1200);
 
@@ -733,8 +799,11 @@ export const useApp = create<AppState>((set, get) => {
     options: { label: string; mergeKey?: string; skipHistory?: boolean },
   ) => {
     const before = get().scenario;
-    const next = structuredClone(before);
-    fn(next);
+    const draft = structuredClone(before);
+    fn(draft);
+    // 逻辑拓扑变化才同步空间落位：新增设备补默认 3D 落位、删除设备剔除 key；
+    // 空间层位置不回写 2D（positions 独立）。2D 拖动走 mutatePositions，不经过这里。
+    const next = syncSitePlacements(draft) ?? draft;
     next.updatedAt = new Date().toISOString();
     if (!options.skipHistory) {
       history.record(before, { label: options.label, mergeKey: options.mergeKey });
@@ -826,7 +895,9 @@ export const useApp = create<AppState>((set, get) => {
     fn(site);
     // 不改 updatedAt：2D 诊断 / 批量矩阵 / 场景对比 / 判分都用它判断"拓扑改动后结果过期"。
     // 空间层不参与 2D 推演，画墙不该让刚跑出来的 2D 结论变灰。
-    const next: Scenario = { ...before, site };
+    // 同步补齐/剔除 placements：画墙时首次物化所有设备落位；模板替换也不会留下孤儿 key。
+    const candidate: Scenario = { ...before, site };
+    const next: Scenario = syncSitePlacements(candidate) ?? candidate;
     history.record(before, { label: options.label, mergeKey: options.mergeKey });
     if (!history.depth.inTransaction) persist(next);
     set({
@@ -1170,7 +1241,16 @@ export const useApp = create<AppState>((set, get) => {
     closePresetDialog: () => set({ presetOpen: false }),
 
     /* ── 3D 空间（Issue #12） ── */
-    openSite: () => set({ siteOpen: true }),
+    openSite: () => {
+      // 打开空间时把缺失的落位一次性物化（从当前 2D 位置初始化）；
+      // 之后 2D 拖动不再影响 3D，3D 拖动也不再影响 2D（位置独立）。
+      const synced = syncSitePlacements(get().scenario);
+      if (synced) {
+        persist(synced);
+        set({ scenario: synced, world: { ...get().world, scenario: synced } });
+      }
+      set({ siteOpen: true });
+    },
     closeSite: () => set({ siteOpen: false }),
 
     addSiteWall: (a, b) => {
@@ -1369,6 +1449,73 @@ export const useApp = create<AppState>((set, get) => {
         `已应用空间模板「${name}」，可用撤销（Ctrl+Z）恢复之前的空间。`,
         'info',
       );
+    },
+
+    moveSiteDevice: (deviceId, point) => {
+      if (!isFiniteNumber(point?.x) || !isFiniteNumber(point?.z)) return;
+      const device = get().scenario.devices.find((item) => item.id === deviceId);
+      if (!device) return;
+      mutateSite(
+        (site) => {
+          const placements = { ...(site.devicePlacements ?? {}) };
+          placements[deviceId] = {
+            ...placements[deviceId],
+            x: roundSiteMeters(point.x),
+            z: roundSiteMeters(point.z),
+          };
+          site.devicePlacements = placements;
+        },
+        { label: `移动 ${device.name} 的 3D 落位`, mergeKey: `site-device:${deviceId}` },
+      );
+    },
+
+    addSiteDevice: (templateKey, point) => {
+      if (!isFiniteNumber(point?.x) || !isFiniteNumber(point?.z)) return null;
+      const template = templateByKey(templateKey);
+      if (!template) return null;
+      const { scenario, viewport, canvasSize } = get();
+      const sameKind = scenario.devices.filter((d) => d.kind === template.kind).length + 1;
+      const id = uniqueId(`dev-${templateKey}`, new Set(scenario.devices.map((d) => d.id)));
+      // 2D 示意图只给一个独立的默认槽位（不按 3D 坐标反推）；2D 与 3D 位置独立。
+      const k = viewport.k || 1;
+      const centerX = (canvasSize.width / 2 - viewport.x) / k;
+      const centerY = (canvasSize.height / 2 - viewport.y) / k;
+      const index = scenario.devices.length;
+      const layoutX = Math.round((Number.isFinite(centerX) ? centerX : 48) + (index % 5) * 24);
+      const layoutY = Math.round((Number.isFinite(centerY) ? centerY : 48) + Math.floor(index / 5) * 24);
+      const device = instantiate(
+        templateKey,
+        id,
+        defaultDeviceName(template, sameKind),
+        layoutX,
+        layoutY,
+      );
+      mutate(
+        (draft) => {
+          draft.devices.push(device);
+          const site = draft.site ?? emptySite();
+          draft.site = {
+            ...site,
+            devicePlacements: {
+              ...(site.devicePlacements ?? {}),
+              [id]: { x: roundSiteMeters(point.x), z: roundSiteMeters(point.z) },
+            },
+          };
+        },
+        { label: `添加 ${device.name}` },
+      );
+      set({ selection: { devices: [id], cables: [] } });
+      return id;
+    },
+
+    deleteSiteDevice: (deviceId) => {
+      const target = get().scenario.devices.find((device) => device.id === deviceId);
+      if (!target) return;
+      mutate(
+        (draft) => removeLogicalElements(draft, new Set([deviceId]), new Set()),
+        { label: `删除设备 ${target.name}` },
+      );
+      set({ selection: EMPTY_SELECTION });
     },
 
     /* ── 连线 ── */
@@ -1850,21 +1997,7 @@ export const useApp = create<AppState>((set, get) => {
       if (deviceIds.size === 0 && cableIds.size === 0) return;
 
       mutate(
-        (draft) => {
-          const removedRacks = new Set(
-            draft.devices.filter((d) => deviceIds.has(d.id) && d.rack).map((d) => d.id),
-          );
-          // 删设备必须连带删线缆，否则留下悬空端点（不变量 1 会被破坏）
-          draft.devices = draft.devices.filter((d) => !deviceIds.has(d.id));
-          draft.cables = draft.cables.filter(
-            (c) =>
-              !cableIds.has(c.id) && !deviceIds.has(c.a.deviceId) && !deviceIds.has(c.b.deviceId),
-          );
-          // 机柜没了，柜内设备就下架（保留在画布上，不跟着消失）
-          for (const device of draft.devices) {
-            if (device.mount && removedRacks.has(device.mount.rackId)) device.mount = undefined;
-          }
-        },
+        (draft) => removeLogicalElements(draft, deviceIds, cableIds),
         {
           label:
             deviceIds.size > 0

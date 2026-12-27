@@ -6,10 +6,11 @@
  *
  * 分工（见 contract.ts）：
  *  · 本组件（shell）持有视图模式、工具、选中元素、信号显示开关，以及 store 里的空间层编辑；
- *  · SiteScene 只负责 Three.js 渲染与指针交互，通过 onAddWall / onAddObstacle / onSelect 回调上报；
+ *  · SiteScene 只负责 Three.js 渲染与指针交互，通过 onAddWall / onAddObstacle / onAddDevice / onMoveDevice / onSelect 回调上报；
+ *  · 设备 3D 落位与 2D 布局位置独立；增删设备走与 2D 相同的逻辑 action（拓扑双向同步）；
  *  · 无线链路估算来自引擎 measureSiteWireless(world, site)：只读，不改变 2D 关联与覆盖判定。
  *
- * 键盘：Delete/Backspace 删除选中墙体/障碍物；Esc 退出（画布在拖拽草稿期间会先消费 Esc 取消草稿）；
+ * 键盘：Delete/Backspace 删除选中墙体/障碍物/设备（设备走逻辑删除并同步 2D）；Esc 退出（画布在拖拽草稿期间会先消费 Esc 取消草稿）；
  * 输入框 / 下拉框内不抢 Delete 与 Esc。关闭后由 App 把焦点还给工具栏的「3D 空间」入口。
  */
 import {
@@ -37,11 +38,12 @@ import {
   type SignalQuality,
   type SiteWirelessPath,
 } from '@toposmith/anvil';
-import { cableLabel } from '@toposmith/catalog';
+import { DEVICE_TEMPLATES, cableLabel } from '@toposmith/catalog';
 import { Icon, deviceIcon, uiIcon, type UiIconName } from '../../lib/icons';
 import { useApp } from '../../state/store';
 import { Field, NumberInput, Select } from '../ui';
 import { SiteScene } from './SiteScene';
+import { deviceSitePosition } from './scene-geometry';
 import type { SiteSelection, SiteTool, SiteViewMode } from './contract';
 import { SITE_TEMPLATES, type SiteTemplateKey } from './templates';
 
@@ -60,6 +62,12 @@ const SITE_TOOLS: readonly SiteToolMeta[] = [
     label: '选择',
     icon: 'site-select',
     title: '选择：点击墙体或障碍物查看属性（3D 视图下也可点选）',
+  },
+  {
+    id: 'device',
+    label: '设备',
+    icon: 'site-device',
+    title: '设备：在平面视图点击放置一个逻辑设备（与 2D 共用同一设备集合，3D 落位独立）',
   },
   {
     id: 'wall',
@@ -225,11 +233,15 @@ export function SiteWorkspace({ onClose }: { onClose: () => void }) {
   const updateSiteWall = useApp((s) => s.updateSiteWall);
   const updateSiteObstacle = useApp((s) => s.updateSiteObstacle);
   const applySiteTemplate = useApp((s) => s.applySiteTemplate);
+  const moveSiteDevice = useApp((s) => s.moveSiteDevice);
+  const addSiteDevice = useApp((s) => s.addSiteDevice);
+  const deleteSiteDevice = useApp((s) => s.deleteSiteDevice);
 
   const [view, setView] = useState<SiteViewMode>('plan');
   const [tool, setTool] = useState<SiteTool>('select');
   const [selected, setSelected] = useState<SiteSelection | null>(null);
   const [showSignals, setShowSignals] = useState(true);
+  const [deviceTemplate, setDeviceTemplate] = useState('ap');
   const backRef = useRef<HTMLButtonElement>(null);
 
   /* 未编辑过的场景没有 site：展示与渲染统一用 emptySite()，首次编辑才写入 store */
@@ -239,7 +251,12 @@ export function SiteWorkspace({ onClose }: { onClose: () => void }) {
   const wireless = useMemo(() => measureSiteWireless(world, scenario.site), [world, scenario.site]);
 
   const activeTemplateKey = useMemo<SiteTemplateKey | null>(() => {
-    const target = JSON.stringify(site);
+    // 模板只描述墙体 / 障碍物；devicePlacements 属于设备落位，不参与模板匹配。
+    const target = JSON.stringify({
+      version: site.version,
+      walls: site.walls,
+      obstacles: site.obstacles,
+    });
     return SITE_TEMPLATES.find((template) => JSON.stringify(template.build()) === target)?.key ?? null;
   }, [site]);
 
@@ -261,11 +278,17 @@ export function SiteWorkspace({ onClose }: { onClose: () => void }) {
     selected?.kind === 'obstacle'
       ? (site.obstacles.find((item) => item.id === selected.id) ?? null)
       : null;
+  const selectedDevice =
+    selected?.kind === 'device'
+      ? (scenario.devices.find((device) => device.id === selected.id) ?? null)
+      : null;
   const selectedKind: SiteSelection['kind'] | null = selectedWall
     ? 'wall'
     : selectedObstacle
       ? 'obstacle'
-      : null;
+      : selectedDevice
+        ? 'device'
+        : null;
 
   /* 打开即聚焦「返回工作区」，与设置页一致的键盘入口 */
   useEffect(() => {
@@ -278,9 +301,11 @@ export function SiteWorkspace({ onClose }: { onClose: () => void }) {
     const exists =
       selected.kind === 'wall'
         ? (scenario.site?.walls.some((wall) => wall.id === selected.id) ?? false)
-        : (scenario.site?.obstacles.some((item) => item.id === selected.id) ?? false);
+        : selected.kind === 'obstacle'
+          ? (scenario.site?.obstacles.some((item) => item.id === selected.id) ?? false)
+          : scenario.devices.some((device) => device.id === selected.id);
     if (!exists) setSelected(null);
-  }, [scenario.site, selected]);
+  }, [scenario.devices, scenario.site, selected]);
 
   /* 键盘：Delete/Backspace 删除选中；Esc 关闭工作区（输入控件内不抢键；画布草稿的 Esc 由 SiteScene 先消费） */
   useEffect(() => {
@@ -310,12 +335,13 @@ export function SiteWorkspace({ onClose }: { onClose: () => void }) {
       if (event.key !== 'Delete' && event.key !== 'Backspace') return;
       if (editable || !selected) return;
       event.preventDefault();
-      removeSiteElement(selected.kind, selected.id);
+      if (selected.kind === 'device') deleteSiteDevice(selected.id);
+      else removeSiteElement(selected.kind, selected.id);
       setSelected(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, redo, removeSiteElement, selected, undo]);
+  }, [deleteSiteDevice, onClose, redo, removeSiteElement, selected, undo]);
 
   const chooseTool = (next: SiteTool) => {
     setTool(next);
@@ -333,6 +359,15 @@ export function SiteWorkspace({ onClose }: { onClose: () => void }) {
     if (id) setSelected({ kind: 'obstacle', id });
   };
 
+  const handleAddDevice: ComponentProps<typeof SiteScene>['onAddDevice'] = (point) => {
+    const id = addSiteDevice(deviceTemplate, point);
+    if (id) setSelected({ kind: 'device', id });
+  };
+
+  const handleMoveDevice: ComponentProps<typeof SiteScene>['onMoveDevice'] = (deviceId, point) => {
+    moveSiteDevice(deviceId, point);
+  };
+
   const applyTemplate = (key: SiteTemplateKey) => {
     const template = SITE_TEMPLATES.find((item) => item.key === key);
     if (!template) return;
@@ -342,19 +377,22 @@ export function SiteWorkspace({ onClose }: { onClose: () => void }) {
 
   const deleteSelected = () => {
     if (!selected) return;
-    removeSiteElement(selected.kind, selected.id);
+    if (selected.kind === 'device') deleteSiteDevice(selected.id);
+    else removeSiteElement(selected.kind, selected.id);
     setSelected(null);
   };
 
   const activeTool = SITE_TOOLS.find((item) => item.id === tool) ?? SITE_TOOLS[0]!;
   const toolHint =
     view === '3d'
-      ? '3D 视图 · 拖拽旋转视角，点击选中墙体/障碍物；画墙与放置障碍物请切回平面视图'
+      ? '3D 视图 · 拖拽旋转视角，点击选中墙体/障碍物/设备；画墙、放置障碍物与设备请切回平面视图'
       : tool === 'select'
-        ? '平面视图 · 点击选中墙体或障碍物，Delete 删除'
-        : tool === 'wall'
-          ? '平面视图 · 在画布按住拖拽画墙（0.5 m 网格吸附）'
-          : `平面视图 · 在画布拖出矩形放置${activeTool.label}`;
+        ? '平面视图 · 点击选中墙体/障碍物/设备；拖动设备只改 3D 落位（2D 布局不变）；Delete 删除'
+        : tool === 'device'
+          ? `平面视图 · 点击放置${DEVICE_TEMPLATES.find((item) => item.key === deviceTemplate)?.label ?? '设备'}（逻辑拓扑与 2D 同步，3D 落位独立）`
+          : tool === 'wall'
+            ? '平面视图 · 在画布按住拖拽画墙（0.5 m 网格吸附）'
+            : `平面视图 · 在画布拖出矩形放置${activeTool.label}`;
 
   return (
     <div
@@ -528,6 +566,8 @@ export function SiteWorkspace({ onClose }: { onClose: () => void }) {
               showSignals={showSignals}
               onAddWall={handleAddWall}
               onAddObstacle={handleAddObstacle}
+              onAddDevice={handleAddDevice}
+              onMoveDevice={handleMoveDevice}
               onSelect={setSelected}
             />
           </div>
@@ -590,22 +630,39 @@ export function SiteWorkspace({ onClose }: { onClose: () => void }) {
             </PanelSection>
 
             <PanelSection
+              title="添加设备"
+              hint="逻辑拓扑与 2D 同步；3D 落位独立"
+              action={<Icon node={uiIcon('site-device')} size={13} className="shrink-0 text-ink-500" />}
+            >
+              <Field label="设备模板" hint="选「设备」工具后在平面视图点击落位；新设备同时出现在 2D 与 3D">
+                <Select<string>
+                  value={deviceTemplate}
+                  options={DEVICE_TEMPLATES.map((template) => ({
+                    value: template.key,
+                    label: template.label,
+                  }))}
+                  onChange={(key) => setDeviceTemplate(key)}
+                />
+              </Field>
+            </PanelSection>
+
+            <PanelSection
               title="选中元素"
               action={
                 selectedKind ? (
                   <span className="shrink-0 font-mono text-[10px] text-ink-500">
-                    {selectedWall?.id ?? selectedObstacle?.id}
+                    {selectedWall?.id ?? selectedObstacle?.id ?? selectedDevice?.id}
                   </span>
                 ) : undefined
               }
             >
-              {!selectedWall && !selectedObstacle && (
+              {!selectedWall && !selectedObstacle && !selectedDevice && (
                 <p
                   data-site-inspector-empty
                   className="rounded-md border border-dashed border-line-700 bg-surface-900/40 px-2.5 py-2 text-[10px] leading-relaxed text-ink-500"
                 >
-                  还没有选中元素。用「选择」工具点击墙体或障碍物；在平面视图用左侧「墙体 / 货架 / 机柜 /
-                  方块」工具拖拽添加。
+                  还没有选中元素。用「选择」工具点击墙体、障碍物或设备；在平面视图用左侧「设备 / 墙体 /
+                  货架 / 机柜 / 方块」工具添加。
                 </p>
               )}
 
@@ -681,6 +738,59 @@ export function SiteWorkspace({ onClose }: { onClose: () => void }) {
                   >
                     <Icon node={uiIcon('delete')} size={13} />
                     删除墙体
+                  </button>
+                </div>
+              )}
+
+              {selectedDevice && (
+                <div data-site-inspector="device" className="flex flex-col gap-2.5">
+                  <div className="flex items-start gap-2 rounded-md border border-line-800 bg-surface-900/60 px-2.5 py-2">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line-700 bg-surface-950/50 text-primary-300"
+                    >
+                      <Icon node={deviceIcon(selectedDevice.kind)} size={14} />
+                    </span>
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate text-[11px] font-semibold text-ink-200">
+                        {selectedDevice.name}
+                      </span>
+                      <span className="font-mono text-[10px] text-ink-500">
+                        {DEVICE_KIND_LABEL[selectedDevice.kind]} · {selectedDevice.id}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 rounded-md border border-line-800 bg-surface-900/40 px-2.5 py-2 text-[10px] leading-relaxed text-ink-500">
+                    <span>
+                      2D 布局「x/y」<br />
+                      <span className="font-mono text-ink-300">
+                        {selectedDevice.x}, {selectedDevice.y}
+                      </span>
+                    </span>
+                    <span>
+                      3D 落位（米）<br />
+                      <span className="font-mono text-ink-300">
+                        {(deviceSitePosition(selectedDevice, site)?.x ?? 0).toFixed(2)},{' '}
+                        {(deviceSitePosition(selectedDevice, site)?.z ?? 0).toFixed(2)}
+                      </span>
+                    </span>
+                  </div>
+
+                  <p className="rounded-md border border-dashed border-line-700 bg-surface-900/40 px-2.5 py-2 text-[10px] leading-relaxed text-ink-500">
+                    2D 布局是示意图，3D 落位是空间层坐标；两者独立。用「选择」工具在平面视图拖动设备只改 3D
+                    落位，2D 布局保持不变。删除设备会同时从 2D 与 3D 移除（连带线缆）。
+                  </p>
+
+                  <button
+                    type="button"
+                    data-site-delete
+                    onClick={deleteSelected}
+                    title="删除选中的设备（Delete）"
+                    className="flex items-center justify-center gap-1.5 rounded-md border border-danger-500/50 bg-danger-500/10 px-2.5 py-1.5 text-[11px] font-medium text-danger-200 transition hover:bg-danger-500/20"
+                  >
+                    <Icon node={uiIcon('delete')} size={13} />
+                    删除设备（同步 2D）
                   </button>
                 </div>
               )}

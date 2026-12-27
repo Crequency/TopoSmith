@@ -966,14 +966,21 @@ describe('3D 空间的状态与编辑（Issue #12）', () => {
     state().closeSite();
   });
 
-  it('openSite / closeSite 只切换全页空间模式，不碰拓扑与撤销历史', () => {
+  it('openSite 一次性物化缺失的 3D 落位，不重建 2D World / 不改 updatedAt / 不记历史；closeSite 只切换', () => {
     expect(state().siteOpen).toBe(false);
-    const scenarioBefore = state().scenario;
+    expect(state().scenario.site).toBeUndefined();
+    const updatedAt = state().scenario.updatedAt;
+    const deviceIds = state().scenario.devices.map((device) => device.id).sort();
     state().openSite();
     expect(state().siteOpen).toBe(true);
+    expect(Object.keys(state().scenario.site!.devicePlacements ?? {}).sort()).toEqual(deviceIds);
+    expect(state().world.scenario).toBe(state().scenario);
+    expect(state().scenario.updatedAt).toBe(updatedAt);
+    expect(state().history.canUndo).toBe(false);
+    const scenarioAfterOpen = state().scenario;
     state().closeSite();
     expect(state().siteOpen).toBe(false);
-    expect(state().scenario).toBe(scenarioBefore);
+    expect(state().scenario).toBe(scenarioAfterOpen);
     expect(state().history.canUndo).toBe(false);
   });
 
@@ -1147,7 +1154,11 @@ describe('3D 空间的状态与编辑（Issue #12）', () => {
     const beforeWorld = state().world;
     const office = buildSiteTemplate('office');
     state().applySiteTemplate(office, siteTemplateByKey('office').name);
-    expect(state().scenario.site).toEqual(office);
+    expect(state().scenario.site?.walls).toEqual(office.walls);
+    expect(state().scenario.site?.obstacles).toEqual(office.obstacles);
+    expect(Object.keys(state().scenario.site?.devicePlacements ?? {}).sort()).toEqual(
+      state().scenario.devices.map((device) => device.id).sort(),
+    );
     expect(state().world.devices).toBe(beforeWorld.devices);
     expect(state().world.scenario).toBe(state().scenario);
     expect(state().history.undoLabel).toContain('办公室');
@@ -1156,13 +1167,17 @@ describe('3D 空间的状态与编辑（Issue #12）', () => {
     expect(state().scenario.site!.walls).toHaveLength(1);
     expect(state().scenario.site!.obstacles).toHaveLength(0);
     state().redo();
-    expect(state().scenario.site).toEqual(office);
+    expect(state().scenario.site?.walls).toEqual(office.walls);
+    expect(state().scenario.site?.obstacles).toEqual(office.obstacles);
 
     // 首次应用空模板也会初始化 site；撤销后回到"没有 site"的原始状态
     resetToNoSite();
     expect(state().scenario.site).toBeUndefined();
     state().applySiteTemplate(buildSiteTemplate('empty'), siteTemplateByKey('empty').name);
-    expect(state().scenario.site).toEqual({ version: 1, walls: [], obstacles: [] });
+    expect(state().scenario.site).toMatchObject({ version: 1, walls: [], obstacles: [] });
+    expect(Object.keys(state().scenario.site!.devicePlacements ?? {})).toHaveLength(
+      state().scenario.devices.length,
+    );
     state().undo();
     expect(state().scenario.site).toBeUndefined();
   });
@@ -1182,6 +1197,78 @@ describe('3D 空间的状态与编辑（Issue #12）', () => {
     expect(JSON.parse(state().exportJson()).site.devicePlacements).toEqual(before);
   });
 
+  it('位置独立：2D 拖动不改 3D 落位；3D 移动不改 2D x/y', () => {
+    resetToNoSite();
+    state().openSite(); // 从当前 2D 位置一次性物化 placements
+    const target = state().scenario.devices.find((device) => device.id === 'dev-pc')!;
+    const placementBefore = { ...state().scenario.site!.devicePlacements![target.id] };
+    const xBefore = target.x;
+    const yBefore = target.y;
+
+    state().moveDevices(
+      [{ deviceId: target.id, x: xBefore + 40, y: yBefore + 20 }],
+      { label: '移动设备' },
+    );
+    expect(state().scenario.devices.find((device) => device.id === 'dev-pc')!.x).toBe(xBefore + 40);
+    expect(state().scenario.site!.devicePlacements![target.id]).toEqual(placementBefore);
+
+    state().moveSiteDevice('dev-pc', { x: 9.5, z: 7.25 });
+    const moved = state().scenario.devices.find((device) => device.id === 'dev-pc')!;
+    expect(moved.x).toBe(xBefore + 40);
+    expect(moved.y).toBe(yBefore + 20);
+    expect(state().scenario.site!.devicePlacements!['dev-pc']).toEqual({
+      ...placementBefore,
+      x: 9.5,
+      z: 7.25,
+    });
+  });
+
+  it('逻辑拓扑变化同步落位：2D 新增设备自动补 3D 落位；删除设备级联清 placement 与线缆', () => {
+    resetToNoSite();
+    state().openSite();
+    const beforeIds = new Set(state().scenario.devices.map((device) => device.id));
+    state().addDevice('ap', 123, 456);
+    const added = state().scenario.devices.find((device) => !beforeIds.has(device.id))!;
+    expect(added).toBeDefined();
+    expect(Object.keys(state().scenario.site!.devicePlacements ?? {})).toContain(added.id);
+
+    // 删除一台带线缆的设备：设备与线缆都从逻辑层消失，placement 同步剔除
+    const victimId = state().scenario.cables[0]!.a.deviceId;
+    const cablesBefore = state().scenario.cables.length;
+    state().deleteSiteDevice(victimId);
+    expect(state().scenario.devices.some((device) => device.id === victimId)).toBe(false);
+    expect(state().scenario.site!.devicePlacements![victimId]).toBeUndefined();
+    expect(state().scenario.cables.length).toBeLessThan(cablesBefore);
+    expect(
+      state().scenario.cables.some(
+        (cable) => cable.a.deviceId === victimId || cable.b.deviceId === victimId,
+      ),
+    ).toBe(false);
+  });
+
+  it('空间层拓扑 → 逻辑层：3D 新增设备进入逻辑设备集合，2D 布局位置不按 3D 坐标反推；3D 删除同步移除', () => {
+    resetToNoSite();
+    state().openSite();
+    const beforeCount = state().scenario.devices.length;
+    const id = state().addSiteDevice('pc-laptop', { x: 8.5, z: 3.25 });
+    expect(id).toBeTruthy();
+    expect(state().scenario.devices.length).toBe(beforeCount + 1);
+    const added = state().scenario.devices.find((device) => device.id === id)!;
+    expect(state().scenario.site!.devicePlacements![id!]).toEqual({ x: 8.5, z: 3.25 });
+    // 2D 位置是独立默认槽位，不是 3D 坐标 × 20
+    expect(added.x).not.toBe(170);
+    expect(added.y).not.toBe(65);
+    const xBefore = added.x;
+    const yBefore = added.y;
+    state().moveSiteDevice(id!, { x: 5.25, z: 4.5 });
+    expect(state().scenario.devices.find((device) => device.id === id)!.x).toBe(xBefore);
+    expect(state().scenario.devices.find((device) => device.id === id)!.y).toBe(yBefore);
+
+    state().deleteSiteDevice(id!);
+    expect(state().scenario.devices.some((device) => device.id === id)).toBe(false);
+    expect(state().scenario.site!.devicePlacements![id!]).toBeUndefined();
+  });
+
   it('空间编辑自动落盘 localStorage；撤销/模板/导入导出都带上 site', () => {
     const { map, restore } = installFakeStorage();
     try {
@@ -1196,13 +1283,18 @@ describe('3D 空间的状态与编辑（Issue #12）', () => {
       expect(savedScenario(map).site?.walls).toHaveLength(house.walls.length);
       expect(savedScenario(map).site?.obstacles).toHaveLength(house.obstacles.length);
 
-      // 导出 JSON 含 site；清空后导入回来仍保留（schema 校验通过）
+      // 导出 JSON 含 site（含物化落位）；清空后导入回来仍保留（schema 校验通过）
       const exported = state().exportJson();
-      expect(JSON.parse(exported).site).toEqual(house);
+      const exportedSite = JSON.parse(exported).site;
+      expect(exportedSite.walls).toEqual(house.walls);
+      expect(exportedSite.obstacles).toEqual(house.obstacles);
+      expect(Object.keys(exportedSite.devicePlacements ?? {})).toHaveLength(
+        state().scenario.devices.length,
+      );
       state().clearScenario();
       expect(state().scenario.site).toBeUndefined();
       expect(state().importJson(exported)).toBeNull();
-      expect(state().scenario.site).toEqual(house);
+      expect(state().scenario.site).toEqual(exportedSite);
     } finally {
       restore();
     }

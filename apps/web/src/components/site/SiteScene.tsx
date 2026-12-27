@@ -27,6 +27,7 @@ import {
   wallBoxTransform,
 } from './scene-geometry';
 import { readSitePalette, signalColor, signalOpacity, type SitePalette } from './site-palette';
+import { DEVICE_MODEL_METRICS, buildDeviceModel, deviceModelKey } from './device-models';
 
 type ViewMode = SiteSceneProps['view'];
 
@@ -91,6 +92,16 @@ export function SiteScene(props: SiteSceneProps) {
   const draftVisualRef = useRef<THREE.Object3D | null>(null);
   const panRef = useRef<{ pointerId: number; x: number; y: number; cx: number; cz: number } | null>(null);
   const clickRef = useRef<{ x: number; y: number } | null>(null);
+  const deviceAnchorsRef = useRef(new Map<string, THREE.Object3D>());
+  const dragDeviceRef = useRef<{
+    id: string;
+    anchor: THREE.Object3D;
+    startX: number;
+    startY: number;
+    startPosX: number;
+    startPosZ: number;
+    moved: boolean;
+  } | null>(null);
   const rafRef = useRef<number | null>(null);
 
   const fitCurrentView = () => {
@@ -211,6 +222,7 @@ export function SiteScene(props: SiteSceneProps) {
     const group = new THREE.Group();
     contentRef.current = group;
     selectablesRef.current = [];
+    deviceAnchorsRef.current.clear();
     scene.add(group);
     const { site, world, cables, paths, selected, showSignals } = propsRef.current;
     const bounds = computeSiteBounds(site, world.ordered);
@@ -297,20 +309,42 @@ export function SiteScene(props: SiteSceneProps) {
       } else {
         for (const device of ordered) {
           const pos = deviceSitePosition(device, site);
-          const isAp = device.kind === 'ap' || device.kind === 'base-station';
           const color = palette.device[device.kind] ?? palette.accent;
-          const geometry = isAp ? new THREE.SphereGeometry(0.3, 14, 10) : new THREE.BoxGeometry(0.38, 0.38, 0.38);
-          const marker = new THREE.Mesh(
-            geometry,
-            new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.12 }),
-          );
-          marker.position.set(pos.x, pos.y, pos.z);
-          group.add(marker);
+          const modelKey = deviceModelKey(device);
+          const metrics = DEVICE_MODEL_METRICS[modelKey];
+          // 模型锚点：AP 吊挂在定位高度；机柜 / 基站落地；其余放在定位高度下方（桌面/设备高度）。
+          const grounded = modelKey === 'rack' || modelKey === 'base-station-4g' || modelKey === 'base-station-5g';
+          const nodeY =
+            metrics.origin === 'ceiling' ? pos.y : grounded ? 0 : Math.max(0, pos.y - metrics.heightM);
+          const node = new THREE.Group();
+          node.position.set(pos.x, nodeY, pos.z);
+          node.userData.siteKind = 'device';
+          node.userData.siteId = device.id;
+          node.add(buildDeviceModel(modelKey, color, palette));
           if (ordered.length <= 60) {
             const label = makeLabel(device.name);
-            label.position.set(pos.x, pos.y + 0.45, pos.z);
-            group.add(label);
+            label.position.set(0, metrics.labelOffsetY, 0);
+            node.add(label);
           }
+          if (selected?.kind === 'device' && selected.id === device.id) {
+            const ring = new THREE.Mesh(
+              new THREE.RingGeometry(0.42, 0.52, 32),
+              new THREE.MeshBasicMaterial({
+                color: palette.selection,
+                side: THREE.DoubleSide,
+                depthTest: false,
+                transparent: true,
+                opacity: 0.95,
+              }),
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(0, 0.04 - nodeY, 0);
+            ring.renderOrder = 13;
+            node.add(ring);
+          }
+          group.add(node);
+          selectablesRef.current.push(node);
+          deviceAnchorsRef.current.set(device.id, node);
         }
       }
     }
@@ -470,11 +504,14 @@ export function SiteScene(props: SiteSceneProps) {
       const camera = activeCameraRef.current;
       if (!camera) return null;
       raycaster.setFromCamera(ndc(event), camera);
-      const hits = raycaster.intersectObjects(selectablesRef.current, false);
+      const hits = raycaster.intersectObjects(selectablesRef.current, true);
       for (const hit of hits) {
-        const kind = hit.object.userData.siteKind;
-        const id = hit.object.userData.siteId;
-        if ((kind === 'wall' || kind === 'obstacle') && typeof id === 'string') {
+        let node: THREE.Object3D | null = hit.object;
+        while (node && !node.userData.siteKind) node = node.parent;
+        if (!node) continue;
+        const kind = node.userData.siteKind;
+        const id = node.userData.siteId;
+        if ((kind === 'wall' || kind === 'obstacle' || kind === 'device') && typeof id === 'string') {
           return { kind, id };
         }
       }
@@ -496,6 +533,10 @@ export function SiteScene(props: SiteSceneProps) {
         return;
       }
       if (event.button !== 0) return;
+      if (current.view === 'plan' && current.tool === 'device') {
+        clickRef.current = { x: event.clientX, y: event.clientY };
+        return;
+      }
       if (current.view === 'plan' && current.tool !== 'select') {
         const point = groundPoint(event);
         if (!point) return;
@@ -505,6 +546,25 @@ export function SiteScene(props: SiteSceneProps) {
         canvas.setPointerCapture(event.pointerId);
         event.preventDefault();
         return;
+      }
+      if (current.view === 'plan') {
+        const picked = pickSelection(event);
+        if (picked?.kind === 'device') {
+          const anchor = deviceAnchorsRef.current.get(picked.id);
+          if (anchor) {
+            dragDeviceRef.current = {
+              id: picked.id,
+              anchor,
+              startX: event.clientX,
+              startY: event.clientY,
+              startPosX: anchor.position.x,
+              startPosZ: anchor.position.z,
+              moved: false,
+            };
+            canvas.setPointerCapture(event.pointerId);
+            return;
+          }
+        }
       }
       clickRef.current = { x: event.clientX, y: event.clientY };
     };
@@ -518,6 +578,22 @@ export function SiteScene(props: SiteSceneProps) {
         const cz = pan.cz - (event.clientY - pan.y) * worldPerPixel;
         plan.position.set(cx, 80, cz);
         plan.lookAt(cx, 0, cz);
+        return;
+      }
+      if (dragDeviceRef.current) {
+        const drag = dragDeviceRef.current;
+        if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 6) {
+          drag.moved = true;
+        }
+        if (drag.moved) {
+          const point = groundPoint(event);
+          if (point) {
+            const snapped = snapSitePoint(point);
+            drag.anchor.position.x = snapped.x;
+            drag.anchor.position.z = snapped.z;
+            event.preventDefault();
+          }
+        }
         return;
       }
       if (draftRef.current) {
@@ -551,11 +627,40 @@ export function SiteScene(props: SiteSceneProps) {
         }
         return;
       }
+      if (dragDeviceRef.current) {
+        const drag = dragDeviceRef.current;
+        dragDeviceRef.current = null;
+        if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+        if (cancelled) {
+          drag.anchor.position.x = drag.startPosX;
+          drag.anchor.position.z = drag.startPosZ;
+          return;
+        }
+        if (!drag.moved) {
+          propsRef.current.onSelect({ kind: 'device', id: drag.id });
+          return;
+        }
+        const point = groundPoint(event);
+        if (!point) {
+          drag.anchor.position.x = drag.startPosX;
+          drag.anchor.position.z = drag.startPosZ;
+          return;
+        }
+        const snapped = snapSitePoint(point);
+        propsRef.current.onMoveDevice(drag.id, snapped);
+        propsRef.current.onSelect({ kind: 'device', id: drag.id });
+        return;
+      }
       const down = clickRef.current;
       clickRef.current = null;
       if (cancelled || !down || event.button !== 0) return;
       if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) return;
       const current = propsRef.current;
+      if (current.view === 'plan' && current.tool === 'device') {
+        const point = groundPoint(event);
+        if (point) propsRef.current.onAddDevice(snapSitePoint(point));
+        return;
+      }
       if (current.view !== '3d' && !(current.view === 'plan' && current.tool === 'select')) return;
       propsRef.current.onSelect(pickSelection(event));
     };
