@@ -128,9 +128,18 @@ interface Scenario {
   id, name, description?
   devices: Device[]
   cables: Cable[]
+  site?: Site         // 可选 3D 空间层（Issue #12）：米制的墙 / 障碍物
   updatedAt: string   // ISO
 }
 ```
+
+**`site`（可选 3D 空间层，FR-100 / D-81）**：`Site { version: 1, walls[], obstacles[] }` 描述物理空间：
+墙体是平面线段 + 高度 / 厚度 / 材质（石膏板、砖、混凝土、玻璃、金属、木板），障碍物是轴对齐盒体
+（货架 / 机柜 / 方块）；单位米、地面 y=0。设备 3D 位置取可选 `devicePlacements`：打开 3D 空间时把缺失的
+落位从当前 2D 中心 / 20 一次性物化，之后与 2D 布局 `x/y` **位置独立** —— 2D 拖动不改落位、3D 拖动不改
+2D `x/y`（D-84）；仅无 `site` / 尚未物化时回退 2D 投影。逻辑设备 / 线缆只有一份，其增删改经同一 action
+同步到两层；空间层坐标不回写逻辑层，空间层新增 / 删除设备走逻辑层 action 同步回 2D。`site` 是可选字段：
+旧场景、2D 流程、分享链接都兼容；它不参与当前引擎的连通性判定，只用于 3D 查看与穿墙衰减估算。
 
 **版本策略**：`schemaVersion` 是整数，只在**破坏性变更**时递增；
 导入时 `migrate(scenario)` 逐级升级（M0 只有 v1）。兼容性规则：

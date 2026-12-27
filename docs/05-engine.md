@@ -258,6 +258,25 @@ measureWireless(world, point):
 
 测量结果是**纯数据**（`WirelessMeasurement`），UI 只负责排版，不做任何计算。
 
+## 5.8 3D 空间穿墙衰减（`site-wireless.ts`）—— 可选空间层
+
+`measureSiteWireless(world, site?)` 在 2D 逻辑拓扑上叠加 `Site`（FR-100 / D-81）：
+
+```
+对每条 wireless 线缆：
+  提供方端点（wireless.mode === 'ap'）→ 客户端端点
+  3D 坐标 = site.devicePlacements[id]（打开空间时物化 / 内置预置落位；仅旧数据未物化时回退 2D 卡片中心 / 20）；高度 = elevationM 或 deviceElevationM(kind)
+  自由空间损耗 = 与 wireless.ts 同一条公式（20·log10(max(1,d)) + 20·log10(f) − 27.55）
+  穿墙：AP→客户端射线与每面墙的竖直平面求交 + 高度检查 → 按材质 × 频段计衰减
+  穿障碍：与每个轴对齐盒体求交 → 按材质 × 频段计衰减
+  RSSI = txDbm − 自由空间损耗 − Σ穿透衰减
+  质量：≥ −55 极佳 / ≥ −65 良好 / ≥ −75 一般 / 其余较弱
+```
+
+**边界**：规划级估算，不含反射 / 折射 / 绕射 / 多径 / 人体 / 家具 / 天线方向图；墙厚不缩放衰减；
+蜂窝制式的材质衰减按 5G 参考频段，自由空间仍按目录代表频点；**不改变**现有无线关联 / 覆盖 / 制式判定。
+无 site 或空 site 仍返回自由空间路径；`SITE_WIRELESS_NOTES` 是 UI 展示的同一份口径说明。
+
 ## 6. DNS 解析（`dns.ts`）
 
 ```

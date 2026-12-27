@@ -56,6 +56,8 @@ export type { RouteEntry, RouteKind } from './l3/routing';
 /* 地址分配与 DNS */
 export { formatDistanceM, measureWireless } from './wireless';
 export type { ChannelUsage, MeasuredSignal, SignalQuality, WirelessMeasurement } from './wireless';
+export { SITE_WIRELESS_NOTES, measureSiteWireless } from './site-wireless';
+export type { SitePenetration, SiteWirelessPath } from './site-wireless';
 export { dhcpLease } from './dhcp';
 export type { LeaseAddress, LeaseAttempt } from './dhcp';
 export { DNS_DEFAULT_TTL, chainToHops, resolveName } from './dns';

@@ -45,6 +45,7 @@ export function Toolbar() {
   const [sharing, setSharing] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const openSettings = useApp((s) => s.openSettings);
+  const openSite = useApp((s) => s.openSite);
   const presetOpen = useApp((s) => s.presetOpen);
   const openPresetDialog = useApp((s) => s.openPresetDialog);
   const closePresetDialog = useApp((s) => s.closePresetDialog);
@@ -313,6 +314,18 @@ export function Toolbar() {
             event.target.value = '';
           }}
         />
+        {/* 3D 空间入口（Issue #12）：全页工作区由 App 按需加载，不改动 2D 拓扑与命令数量 */}
+        <button
+          type="button"
+          data-site-trigger
+          onClick={openSite}
+          title="3D 空间"
+          aria-label="打开 3D 空间"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-primary-500/60 bg-primary-500/10 px-2.5 py-1.5 text-xs font-medium text-primary-200 transition hover:border-primary-400 hover:bg-primary-500/20"
+        >
+          <Icon node={uiIcon('site')} size={13} className="shrink-0" />
+          3D 空间
+        </button>
         <span className="mx-0.5 h-5 w-px bg-surface-800" aria-hidden />
         {/* 用户设置：打开全页设置（App 按需加载 SettingsPage；默认落在「外观」） */}
         <button

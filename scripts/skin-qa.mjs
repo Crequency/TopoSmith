@@ -389,6 +389,12 @@ async function uiSanity(page) {
   await page.waitForFunction(() =>
     document.querySelector('[data-sidebar="right"] [role="tabpanel"]')?.getAttribute('aria-label') === '矩阵',
   null, { timeout: 5000 });
+  // 矩阵 / 诊断 / 对比 / 判分页签已按需加载：等矩阵正文出现，避免读到 Suspense fallback
+  await page.waitForFunction(
+    () => document.querySelector('[data-sidebar="right"] [role="tabpanel"]')?.textContent?.includes('运行矩阵'),
+    null,
+    { timeout: 5000 },
+  );
   const matrix = await page.evaluate(() => {
     const root = document.querySelector('[data-sidebar="right"]');
     const selected = root?.querySelector('[role="tab"][aria-selected="true"]');

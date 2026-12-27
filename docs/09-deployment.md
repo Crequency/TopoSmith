@@ -43,7 +43,7 @@ BASE_PATH=/TopoSmith/ pnpm preview    # 用真实子路径本地预览
 
 `Dockerfile` 两段式：
 
-1. **构建阶段** `node:22-alpine`（与 CI 的 Node 版本一致）+ corepack 按 `package.json`
+1. **构建阶段** `node:${NODE_VERSION}-alpine`（默认 `NODE_VERSION=24.20.0`，与 `.nvmrc` 一致；CI 通过 `--build-arg NODE_VERSION=$(cat .nvmrc)` 显式传入，构建内还会校验二者一致）+ corepack 按 `package.json`
    的 `packageManager` 取 pnpm + `pnpm install --frozen-lockfile` + `pnpm build`；
 2. **运行阶段** `caddy:2-alpine`，只做静态文件服务 —— **最终镜像里没有 Node、没有 node_modules**。
 

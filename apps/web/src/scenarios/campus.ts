@@ -18,6 +18,7 @@
 import { instantiate } from '@toposmith/catalog';
 import { NODE_W, SCHEMA_VERSION, type Cable, type Device, type Scenario } from '@toposmith/schema';
 import { LAYOUT_X, LAYOUT_Y, PAIR_GAP, STAGE_GAP, placeStack } from './layout';
+import { buildCampusSite } from './site-scenes';
 
 export function buildCampusScenario(): Scenario {
   const make = (key: string, id: string, name: string, x: number, y: number): Device =>
@@ -152,6 +153,7 @@ export function buildCampusScenario(): Scenario {
       '从有线 PC ping 它会明确报出 SSID 不一致，改回 Campus 即可。',
     devices,
     cables,
+    site: buildCampusSite(),
     updatedAt: new Date().toISOString(),
   };
 }

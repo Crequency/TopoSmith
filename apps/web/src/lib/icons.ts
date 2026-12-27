@@ -23,8 +23,11 @@ import {
   AlignStartVertical,
   AlignVerticalDistributeCenter,
   Antenna,
+  Box,
+  BrickWall,
   Command,
   Contrast,
+  Cuboid,
   Download,
   Eraser,
   Maximize2,
@@ -49,12 +52,16 @@ import {
   HardDrive,
   Info,
   Keyboard,
+  LayoutTemplate,
   LayoutGrid,
   Laptop,
   Link2,
   Magnet,
+  Map as MapIcon,
   Monitor,
   MoreHorizontal,
+  MousePointer2,
+  Package,
   Palette,
   Pause,
   Pencil,
@@ -203,7 +210,18 @@ export type UiIconName =
   | 'trace'
   | 'bandwidth'
   | 'download'
-  | 'upload';
+  | 'upload'
+  | 'site'
+  | 'site-select'
+  | 'site-device'
+  | 'site-wall'
+  | 'site-shelf'
+  | 'site-rack'
+  | 'site-block'
+  | 'site-plan'
+  | 'site-3d'
+  | 'site-signals'
+  | 'site-template';
 
 const UI_ICON: Record<UiIconName, IconNode> = {
   'align-left': AlignStartVertical,
@@ -260,6 +278,17 @@ const UI_ICON: Record<UiIconName, IconNode> = {
   bandwidth: Gauge, // 通讯速度（带宽）
   download: Download, // 导出 CSV / 下载
   upload: Upload, // 导入 / 上传
+  site: Cuboid, // 3D 空间入口（空间积木）
+  'site-select': MousePointer2, // 选择工具
+  'site-device': Cpu, // 设备工具（在 3D 空间里放置逻辑设备）
+  'site-wall': BrickWall, // 墙体工具
+  'site-shelf': Package, // 货架工具
+  'site-rack': Server, // 机柜工具
+  'site-block': Box, // 方块工具
+  'site-plan': MapIcon, // 平面视图（别名导入，避免遮蔽全局 Map）
+  'site-3d': Cuboid, // 3D 视图
+  'site-signals': Wifi, // 信号链路显示开关
+  'site-template': LayoutTemplate, // 空间模板
 };
 
 export function uiIcon(name: UiIconName): IconNode {

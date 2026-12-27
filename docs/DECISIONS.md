@@ -1639,3 +1639,76 @@
   - 容器镜像未在本轮推送（需本机 registry 登录，按既有流程手动）。
 - **代价 / 后续**：合并到 main 不再自动上线，必须发 tag；非法 `v*` tag 会让 CI 变红且不部署；当前只接受严格 `vX.Y.Z`，预发布 tag（如 `-rc.1`）需另行扩展；deploy 等待 Verify / Skin QA / Image / release-tag 全部完成，发版等待时间变长但更稳；镜像发布仍不在 CI；README 徽章、文档页眉随版本滚动，历史记录不回写。
 - **状态**：✅ 生效（2026-12-24）；Issue #10 / 发版 PR。
+
+## D-81 3D 空间模式 Phase 1：2D 平面建模 + 3D 视角 + 确定性穿墙衰减
+
+- **背景**：用户提出新增 3D 建模模式，用几种工具搭房屋/厂房并在 3D 中查看无线穿墙衰减；讨论后收敛为「2D 平面快速摆墙/货架，3D 视角查看，确定性衰减诊断」，用户确认「3D 建模只是手段，用户只是摆放哪里有墙体、哪里有货架之类的，并且能用 3D 视角查看」。Issue #12，分支 `feat/12-site-mode`。
+- **决策**：
+  1. **产品形态**：不做 CAD / 自由网格 / 写实渲染；空间层是 `Scenario.site` 可选字段，2D 拓扑与引擎仍为逻辑事实源。3D 工作区是全页懒加载模式（顶栏入口），平面俯视正交视图负责画墙 / 放障碍，3D 轨道视图负责查看；已打开时仍保留现有 2D 工作台与诊断。
+  2. **数据模型**：`Site { version: 1, walls[], obstacles[] }`，单位米、地面 y=0；墙体 = 线段 + 高度 + 厚度 + 材质；障碍物 = 轴对齐盒体（货架 / 机柜 / 方块）+ 材质；6 种材质带 2.4G/5G/6G 参考衰减（规划级近似）；`deviceElevationM` 与 2D 投影（中心 / 20）是 UI 与引擎的共同口径；`validateSite` 做输入边界；旧场景无 site 保持合法。
+  3. **引擎**：纯函数 `measureSiteWireless` 计算无线线缆提供方→客户端的自由空间损耗 + 逐墙/逐障碍材质衰减 + 估算 RSSI/质量；与 `wireless.ts` 共用 FSPL 公式；不改现有 SSID / 覆盖 / 制式校验与链路通断；材质衰减按提供方频段，蜂窝按 5G 参考频段；模型假设（无反射/折射/绕射/多径、厚度不缩放、设备高度约定等）写入 `SITE_WIRELESS_NOTES` 并在 UI 展示。
+  4. **UI / 交互**：Three.js 按需 chunk；`SiteScene` 负责渲染与指针（墙段挤出、障碍盒体、CSS2D 标签、设备投影与 >80 台实例化、有线线缆低干扰线、无线链路波束与穿墙点、平面拖拽画墙/矩形放货架、0.5m 吸附、ghost、Esc 取消、射线选择）；`SiteWorkspace` 负责工具轨、模板（空白 / 住宅 / 办公室 / 车间）、检查器、信号面板、空态与响应式；`mutateSite` 专用入口复用 History 与落盘（不重建 World、不改 `updatedAt`）。
+  5. **预算**：Three.js 只在 `SiteWorkspace` 懒加载 chunk；为守住 600 kB 单包预算，把矩阵 / 诊断 / 场景对比 / 教学判分页签也改为按需加载（`skin-qa` 等待矩阵正文出现）；`SiteWorkspace` chunk 618 kB（Three.js）会触发 Vite 的单 chunk 600 kB 提示，但不在首屏加载。
+- **验证**（2026-12-28）：
+  - engine **123** 项（+21 site-wireless / 校验）；web **508** 项（+72：geometry 40 / palette 18 / templates 5 / store 9 等）；
+  - Playwright `site-mode-qa.mjs` **45/45**，0 console/page error：真实拖拽画墙/放货架、检查器材质/尺寸、Delete、Ctrl+Z/Ctrl+Shift+Z、模板、3D 切换、信号开关、穿墙（砖墙 −10 dB、RSSI −50→−60 dBm、极佳→良好）、刷新持久化、1280/1024、Esc 焦点、2D 拓扑不变；14 张截图与 README 在 `.meta/.../skin/qa/site-mode/`；
+  - `pnpm check`（typecheck / tests / semantic / contrast / version / docs）、`pnpm build`（单包 **580.76 kB** / gzip 183.71 kB；CSS 130.61 kB / gzip 21.01 kB；`SiteWorkspace` 618.16 kB / gzip 155.12 kB 懒加载）、`pnpm skin:qa` 24/24 通过；
+  - 旧场景 / 无 site 路径不回归；导入导出与分享链接携带 site（分享仍受 32 KB 上限约束）。
+- **代价 / 后续**：
+  - Phase 2+：多楼层与楼板衰减、门窗洞口、桥架自动布线 / 3D 布线编辑、3D 热力图与反射/绕射、把衰减纳入关联判定、设备高度/安装方式编辑、810 台 IDC 3D 性能；
+  - 现有 2D 设备布局是示意图（世界坐标 / 20 投影后 home 设备约 9–25m），模板固定在原点附近，可能与设备投影不重合；用户可在平面里围着自己的设备画墙，或后续调整布局；
+  - 空间编辑不改变 `updatedAt`、不触发 2D 世界重建（避免误标诊断/对比/判分过期）；`site` 只进场景存档，不进 `ui.settings/layout`；
+  - 无 site 时仍展示自由空间链路（穿墙衰减为 0），与现有无线估算一致；
+  - 旧 `.meta` 验证脚本若直接点击矩阵/诊断等页签，需要等待懒加载正文（CI 的 `skin-qa` 已更新）。
+- **状态**：✅ 生效（2026-12-28）；Issue #12 / PR。
+
+## D-82 预置场景 3D 化：`devicePlacements` 与 home / office / campus 内置 3D 场景
+
+- **背景**：用户要求在预置场景中给几个典型场景搭 3D 环境；讨论后确定先做家庭网络 / 小微企业办公网 / 园区无线，并先补 3D 落位覆盖，避免把 2D 示意图（办公网约 60m、机柜投影约 15.5m 宽）直接当真实比例。Issue #12 追加，PR #13 同分支。
+- **决策**：
+  1. **3D 落位覆盖**：`Site.devicePlacements?: Record<deviceId, { x, z, elevationM? }>`（米）；引擎与 3D 画布优先使用覆盖，缺省回落 2D 中心 / 20 投影（后续 D-84 明确：打开空间时物化落位，2D 布局与 3D 落位独立）；`validateSite` 校验形状与数量（≤1000，未知设备 key 忽略以兼容删设备后的旧存档）；`mutateSite` 克隆与持久化保留 placements；模板替换墙体 / 障碍物，保留并补齐设备落位（D-84）。
+  2. **三个内置 3D 预置**（`apps/web/src/scenarios/site-scenes.ts`，由 home / office / campus 的 `build()` 返回 `site`）：
+     - **家庭网络**：14×10m 两室一厅；混凝土外墙 + 干墙隔断 + 客厅玻璃隔断；客厅 AP → 书房笔记本 / 卧室手机均穿玻璃（5G 3 dB）+ 干墙（5G 6 dB）= 9 dB；家具（沙发/茶几/电视柜/书桌/书柜/床/衣柜）为障碍；
+     - **小微企业办公网**：18×12m 开放办公区 + 玻璃会议室 + 机房 + 走廊/入口；AP→访客笔记本穿玻璃 3 dB；AP→员工手机穿机房干墙 6 dB；保留用户手调 2D 坐标、VLAN 与既有配错；
+     - **园区无线**：30×20m 单层教学楼（网络机房 + 2.4G 教室 + 5G 教室 + 6G/综合区）；AP-1→手机穿 2.4G 干墙 4 dB；AP-2→笔记本穿 5G 干墙 6 dB + 玻璃 3 dB（多墙）；AP-3→平板穿 6G 干墙 7 dB；配错 SSID 的平板同室 0 dB。
+  3. **其余预置不做内置 3D**：loop 需多楼层/楼板；datacenter 需 3D 机柜或更完整落位；idc 规模过大；ftth/cellular 偏室外；animations 是动画演示不是空间场景；厂房/仓储当前没有预置，建议未来新增独立预置而不是硬套。
+  4. **2D 不变**：不改 2D 设备坐标 / 链路 / 诊断 / 预置行为测试；3D 估算距离改用落位后与 2D 示意布局的无线距离不同，面板/文档明示 3D 为独立真实比例规划视图；模板按原点几何替换墙体 / 障碍物，设备落位保留并补齐（D-84）。
+- **验证**（2026-12-28）：
+  - 新增 `site-presets.test.ts` 6 项：全部设备有落位且在 footprint 内、site 校验通过、三组无线链路预期衰减/穿透次数/逐面材质与 RSSI 公式、2D 拓扑/世界链路数不变；scene-geometry 落位覆盖测试 + store placements 保留测试；web **516** / engine **123**；
+  - `preset-3d-qa.mjs` **20/20**（三预置 plan/3D 截图 + 穿墙面板 + C1 dark 抽查，0 console/pageerror）；旧 `site-mode-qa.mjs` 适配为先去掉 home 自带 site 再测手工编辑，重跑 **45/45**；
+  - `pnpm check`（含 semantic / contrast / version / docs）、`pnpm build`（主包 585.96 kB / gzip 185.48 kB；`SiteWorkspace` 618.26 kB / gzip 155.18 kB 懒加载；CSS 130.61 kB / 21.01 kB gzip）、`pnpm skin:qa` 24/24 通过。
+- **代价 / 后续**：内置 3D 场景的数据与 2D 设备 ID 绑定；多楼层/门窗/桥架/热力图/把衰减纳入关联仍留 Phase 2+；模板保留设备落位（D-84）；3D 预置当前只覆盖 home/office/campus。
+- **状态**：✅ 生效（2026-12-28）；Issue #12 / PR #13。
+
+## D-83 采用 `.nvmrc`（Node 24.20.0）作为本地 / CI / 镜像统一 Node pin
+
+- **背景**：`.nvmrc`（24.20.0）此前是工作区未跟踪文件；用户要求把它正式用起来。CI 仍硬编码 Node 22、Dockerfile `node:22-alpine`、`engines.node` 为 `>=20`、文档写 Node ≥20/CI 22，环境不一致。
+- **决策**：
+  1. 提交 `.nvmrc` = `24.20.0`，作为 Node 版本唯一 pin。
+  2. **CI**：三个 `actions/setup-node@v4`（Verify / Skin QA / Deploy）全部改为 `node-version-file: .nvmrc`，移除硬编码 `node-version: 22`。
+  3. **镜像**：`Dockerfile` 增加 `ARG NODE_VERSION=24.20.0`，构建阶段 `FROM node:${NODE_VERSION}-alpine`；stage 内重新声明 ARG，并在 `COPY . .` 后以 `RUN test "$(cat .nvmrc)" = "$NODE_VERSION"` 做构建期兜底。CI `image` job 读取 `.nvmrc` 写入 `NODE_VERSION` env 并以 `build-args` 传给 `docker/build-push-action`，让 `.nvmrc` 真正驱动镜像构建；本地 `docker build --build-arg NODE_VERSION=$(cat .nvmrc)` 也可显式覆盖。
+  4. **声明**：`package.json` 的 `engines.node` 提升为 `>=24.20.0`；README / CONTRIBUTING 写明 `nvm use` 与最低版本；`docs/09` 同步镜像 Node 来源。
+  5. **门禁**：新增零依赖 `scripts/check-node-version.mjs`（`pnpm node:check`）：校验 `.nvmrc` 为精确 `x.y.z`、`engines.node === >=<version>`、Dockerfile 含 `ARG NODE_VERSION=<version>` / `node:${NODE_VERSION}-alpine` / `.nvmrc` 校验、CI 的 setup-node 全部使用 `node-version-file: .nvmrc` 且无硬编码 `node-version:`；接入 `pnpm check` 与 CI Verify。
+- **验证**（2026-12-28）：
+  - `pnpm node:check` 通过；本机当前 Node 24.24.0（满足 `>=24.20.0`）上 `pnpm check` / `pnpm build` 通过；
+  - CI 改为 Node 24.20.0 后 Verify / Skin QA / Image（Node 24.20.0-alpine + `.nvmrc` build-arg）通过；
+  - `.nvmrc` 0.2.0 发版流程不受影响（该 pin 不属于应用版本号，不参与 `version:check`）。
+- **代价 / 后续**：最低 Node 从 20 提升到 24.20.0（旧环境需升级）；Dockerfile 与 `engines` 仍各有一份默认值，但由 `pnpm node:check` 与构建期兜底保证一致；`.nvmrc` 仅对使用 nvm 的本地环境自动生效，CI/镜像不依赖 nvm。
+- **状态**：✅ 生效（2026-12-28）；PR #13 追加提交。
+
+## D-84 2D↔3D 同步边界：逻辑拓扑双向、坐标独立；预置设备 3D 模型
+
+- **背景**：用户明确同步原则：逻辑网络层位置与空间层独立，仅逻辑拓扑变化同步到空间层；空间层坐标不回写逻辑拓扑层，但空间层拓扑变化也同步到逻辑层；空间层 2D（平面）与 3D 视图的 x/z 同步；并要求给当前预置设备都做 3D 模型。2026-12-28 开工，PR #13 同分支。
+- **决策**：
+  1. **逻辑层单一事实源**：`Scenario.devices/cables` 只有一份，2D 画布与 3D 工作区都读同一 store；任一层新增 / 删除设备或线缆、改配置、挂载机柜等都走同一个 action，因此拓扑变化双向同步；墙体 / 障碍物只属于空间层，不生成逻辑设备。
+  2. **坐标独立**：2D `device.x/y` 是示意布局；3D `site.devicePlacements` 是空间层坐标；两者互不回写。`openSite` 在打开空间时一次性把缺失落位从当前 2D 中心 / 20 物化，此后独立；逻辑 `mutate` 在增删设备时补齐新设备落位（初始化后也不跟随 2D 移动）并剔除已删除设备的 key；`mutateSite` 补齐 / 剔除；2D 拖动走 `mutatePositions`，不碰 placements；3D 拖动写 `moveSiteDevice`，不碰 2D x/y。仅在无 site / 尚未物化的旧数据上保留 2D 投影回退。
+  3. **空间层拓扑 → 逻辑层**：3D 空间新增 `addSiteDevice(templateKey, point)`：从目录构造逻辑设备（2D 只给一个独立默认布局槽位，不按 3D 坐标反推）并把点击点写入 placement；`moveSiteDevice` 只改 placement；`deleteSiteDevice` 复用逻辑删除（级联线缆、机柜关系）并清 placement；删除键 / 检查器按钮都走同一路径。端口连线（创建 / 删除线缆）本轮仍只在 2D / Inspector 编辑，3D 内暂不提供端口连线 UI（Phase 2+）。
+  4. **空间层平面与 3D 的 x/z 同步**：二者读同一份 `site` 与 placements；平面点选 / 拖动设备更新 placement，3D 视图立即使用同一坐标；3D 视图可点选设备（同一 selectables 射线拾取）；本轮拖动只在平面视图（3D 视图仍为轨道观察）。
+  5. **预置设备 3D 模型**：新增 `device-model-key.ts`（纯映射，kind/subtype → 19 个 key + generic）与 `device-models.ts`（Three.js 程序化低模，零外部资产 / 贴图）；覆盖当前所有预置设备（含 `pc-mini → desktop`、`single-board → iot` 映射）；AP 吊顶锚点、机柜 / 基站落地、其余按定位高度摆放；标签高度用 `DEVICE_MODEL_METRICS`；>80 台 IDC 仍走实例化简化盒体保性能。`device-models.test.ts` 142 项含全 PRESETS 覆盖、包围盒 / 锚点 / 资源释放。
+- **验证**（2026-12-28）：
+  - 单测：`device-models.test.ts` 142 项 + store 同步语义 3 项；web **661** / engine 123；`pnpm check` 通过；
+  - Playwright `site-sync-models-qa.mjs` **16/16**（3D 点选 AP、平面点选与拖动只改 3D 落位、2D x/y 不变、切 3D 坐标同源、3D 工具新增与删除同步逻辑层、2D 增删自动补 / 清落位、0 console error）；旧 `site-mode-qa.mjs` 45/45、`preset-3d-qa.mjs` 20/20 重跑通过；
+  - 构建：主包 587.74 kB（gzip 186.10 kB）；`SiteWorkspace` 642.88 kB（gzip 161.75 kB 懒加载，含模型代码）；CSS 130.61 kB / 21.01 kB gzip；
+  - 同步行为测试覆盖：2D 拖动不改 placement、3D 拖动不改 x/y、逻辑增删设备补 / 清 placement、3D 新增设备不反推 2D 坐标、3D 删除级联逻辑线缆。
+- **代价 / 后续**：3D 内暂不能创建 / 删除端口连线；3D 拖动设备本轮只在平面视图；>80 台 IDC 不逐台渲染模型；密集场景标签仍会重叠；模板匹配忽略 placements（按墙体 / 障碍物判定）。
+- **状态**：✅ 生效（2026-12-28）；Issue #12 / PR #13。

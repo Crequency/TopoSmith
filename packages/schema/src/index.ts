@@ -7,9 +7,13 @@
  */
 
 import { SCHEMA_VERSION } from './version';
+import type { Site } from './site';
 
 /** 场景结构版本；仅在破坏性变更时 +1，并必须补迁移函数与迁移测试 */
 export { SCHEMA_VERSION } from './version';
+
+/** 3D 空间层（Site）类型、材质与默认尺寸 */
+export * from './site';
 
 /** 导入校验（validateScenario / parseScenarioJson） */
 export * from './validate';
@@ -809,6 +813,11 @@ export interface Scenario {
   description?: string;
   devices: Device[];
   cables: Cable[];
+  /**
+   * 可选 3D 空间层（Issue #12）：墙体/货架等空间积木。
+   * 缺省 = 没有空间模型（旧场景、纯 2D 流程不受影响）；存于同一 Scenario，随存档/导出/分享走。
+   */
+  site?: Site;
   /** ISO 时间戳；仅用于展示与文件比对，不参与推演 */
   updatedAt: string;
 }

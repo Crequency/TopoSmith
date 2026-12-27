@@ -8,15 +8,34 @@
  * 教训：**按 id 分发的地方，未知 id 必须显式处理**。
  */
 
-import type { ReactNode } from 'react';
-import { BatchMatrix } from './BatchMatrix';
-import { Diagnostics } from './Diagnostics';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Inspector } from './Inspector';
 import { NodeTree } from './NodeTree';
 import { Palette } from './Palette';
 import { Recent } from './Recent';
-import { ExamPanel } from './ExamPanel';
-import { ScenarioDiff } from './ScenarioDiff';
+
+/*
+ * 空间模式把首屏预算顶到 600 kB 线附近：Diff / Exam 两个非首屏页签改为按需加载，
+ * 把首屏 JS 拉回预算内（与设置页 / 3D 空间同一策略）。
+ */
+const BatchMatrix = lazy(() =>
+  import('./BatchMatrix').then((m) => ({ default: m.BatchMatrix })),
+);
+const Diagnostics = lazy(() =>
+  import('./Diagnostics').then((m) => ({ default: m.Diagnostics })),
+);
+const ExamPanel = lazy(() => import('./ExamPanel').then((m) => ({ default: m.ExamPanel })));
+const ScenarioDiff = lazy(() =>
+  import('./ScenarioDiff').then((m) => ({ default: m.ScenarioDiff })),
+);
+
+function CardLoading({ label }: { label: string }): ReactNode {
+  return (
+    <p role="status" className="px-3 py-2 text-[11px] text-ink-500">
+      正在加载{label}…
+    </p>
+  );
+}
 
 /** 页面内容：id → 组件；不认识的 id 明确报出一条提示，而不是"渲染成别的页面" */
 export function renderSidebarCard(cardId: string): ReactNode {
@@ -34,23 +53,33 @@ export function renderSidebarCard(cardId: string): ReactNode {
         </div>
       );
     case 'diagnostics':
-      return <Diagnostics />;
+      return (
+        <Suspense fallback={<CardLoading label="连通性诊断" />}>
+          <Diagnostics />
+        </Suspense>
+      );
     case 'matrix':
       return (
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
-          <BatchMatrix />
+          <Suspense fallback={<CardLoading label="批量可达性" />}>
+            <BatchMatrix />
+          </Suspense>
         </div>
       );
     case 'diff':
       return (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <ScenarioDiff />
+          <Suspense fallback={<CardLoading label="场景对比" />}>
+            <ScenarioDiff />
+          </Suspense>
         </div>
       );
     case 'exam':
       return (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <ExamPanel />
+          <Suspense fallback={<CardLoading label="教学判分" />}>
+            <ExamPanel />
+          </Suspense>
         </div>
       );
     default:
