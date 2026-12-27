@@ -1679,3 +1679,19 @@
   - `pnpm check`（含 semantic / contrast / version / docs）、`pnpm build`（主包 585.96 kB / gzip 185.48 kB；`SiteWorkspace` 618.26 kB / gzip 155.18 kB 懒加载；CSS 130.61 kB / 21.01 kB gzip）、`pnpm skin:qa` 24/24 通过。
 - **代价 / 后续**：内置 3D 场景的数据与 2D 设备 ID 绑定，新增/改名设备需同步 `devicePlacements`；多楼层/门窗/桥架/热力图/把衰减纳入关联仍留 Phase 2+；模板替换会丢弃内置落位（可撤销）；3D 预置当前只覆盖 home/office/campus。
 - **状态**：✅ 生效（2026-12-28）；Issue #12 / PR #13。
+
+## D-83 采用 `.nvmrc`（Node 24.20.0）作为本地 / CI / 镜像统一 Node pin
+
+- **背景**：`.nvmrc`（24.20.0）此前是工作区未跟踪文件；用户要求把它正式用起来。CI 仍硬编码 Node 22、Dockerfile `node:22-alpine`、`engines.node` 为 `>=20`、文档写 Node ≥20/CI 22，环境不一致。
+- **决策**：
+  1. 提交 `.nvmrc` = `24.20.0`，作为 Node 版本唯一 pin。
+  2. **CI**：三个 `actions/setup-node@v4`（Verify / Skin QA / Deploy）全部改为 `node-version-file: .nvmrc`，移除硬编码 `node-version: 22`。
+  3. **镜像**：`Dockerfile` 增加 `ARG NODE_VERSION=24.20.0`，构建阶段 `FROM node:${NODE_VERSION}-alpine`；stage 内重新声明 ARG，并在 `COPY . .` 后以 `RUN test "$(cat .nvmrc)" = "$NODE_VERSION"` 做构建期兜底。CI `image` job 读取 `.nvmrc` 写入 `NODE_VERSION` env 并以 `build-args` 传给 `docker/build-push-action`，让 `.nvmrc` 真正驱动镜像构建；本地 `docker build --build-arg NODE_VERSION=$(cat .nvmrc)` 也可显式覆盖。
+  4. **声明**：`package.json` 的 `engines.node` 提升为 `>=24.20.0`；README / CONTRIBUTING 写明 `nvm use` 与最低版本；`docs/09` 同步镜像 Node 来源。
+  5. **门禁**：新增零依赖 `scripts/check-node-version.mjs`（`pnpm node:check`）：校验 `.nvmrc` 为精确 `x.y.z`、`engines.node === >=<version>`、Dockerfile 含 `ARG NODE_VERSION=<version>` / `node:${NODE_VERSION}-alpine` / `.nvmrc` 校验、CI 的 setup-node 全部使用 `node-version-file: .nvmrc` 且无硬编码 `node-version:`；接入 `pnpm check` 与 CI Verify。
+- **验证**（2026-12-28）：
+  - `pnpm node:check` 通过；本机当前 Node 24.24.0（满足 `>=24.20.0`）上 `pnpm check` / `pnpm build` 通过；
+  - CI 改为 Node 24.20.0 后 Verify / Skin QA / Image（Node 24.20.0-alpine + `.nvmrc` build-arg）通过；
+  - `.nvmrc` 0.2.0 发版流程不受影响（该 pin 不属于应用版本号，不参与 `version:check`）。
+- **代价 / 后续**：最低 Node 从 20 提升到 24.20.0（旧环境需升级）；Dockerfile 与 `engines` 仍各有一份默认值，但由 `pnpm node:check` 与构建期兜底保证一致；`.nvmrc` 仅对使用 nvm 的本地环境自动生效，CI/镜像不依赖 nvm。
+- **状态**：✅ 生效（2026-12-28）；PR #13 追加提交。

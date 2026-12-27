@@ -12,7 +12,7 @@
 
 状态标记：✅ 已实现且已验证 ｜ 🟡 已实现未验证 ｜ ⬜ 未做
 
-**当前质量门（`pnpm check`）**：引擎 **123** 项、前端 **516** 项；`semantic:check`（旧色阶类 0 处）、`contrast:check`（12 变体 × 44 组对比度）、`version:check`（5 个 package.json + README 徽章 + 9 个文档页眉）与 `docs:check` 一并校验（README 徽章与 docs 一致）。CI 另有 **Skin QA** 浏览器任务（见 M6）。
+**当前质量门（`pnpm check`）**：引擎 **123** 项、前端 **516** 项；`semantic:check`（旧色阶类 0 处）、`contrast:check`（12 变体 × 44 组对比度）、`node:check`（.nvmrc / engines / Dockerfile / CI 的 Node pin 一致）、`version:check`（5 个 package.json + README 徽章 + 9 个文档页眉）与 `docs:check` 一并校验（README 徽章与 docs 一致）。CI 另有 **Skin QA** 浏览器任务（见 M6）。
 
 | 交付物 | 验收标准 | 状态 |
 |---|---|---|

@@ -98,7 +98,7 @@ TopoSmith 不是逐包网络仿真器，而是**确定性推演器**：从拓扑
 
 ## 快速开始
 
-需要 Node ≥ 20 与 pnpm 11。
+需要 Node **24.20.0**（`.nvmrc`；`nvm use`；最低 `>=24.20.0`，见 `package.json` 的 `engines`）与 pnpm 11。CI 与容器镜像使用同一 `.nvmrc` pin。
 
 ```bash
 pnpm install

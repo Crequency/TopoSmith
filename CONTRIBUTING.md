@@ -8,11 +8,12 @@
 
 | 依赖 | 版本 | 说明 |
 |---|---|---|
-| Node | ≥ 20（CI 用 22） | 见 `package.json` 的 `engines` |
+| Node | **24.20.0**（`.nvmrc`，最低 `>=24.20.0`） | `nvm use` 切到 `.nvmrc`；CI、容器镜像与本地同一 pin（`pnpm node:check` 校验） |
 | pnpm | 11（`packageManager` 字段已固定） | pnpm 11 不读项目 `.npmrc`，工作区配置写在 `pnpm-workspace.yaml` |
 | Playwright 的 Chromium | 可选 | 只有 `pnpm screenshot` / `pnpm brand` 需要 |
 
 ```bash
+nvm use           # 读取 .nvmrc（24.20.0）
 pnpm install
 pnpm dev          # 开发服务器（vite.config.ts 里固定 0.0.0.0:31006 + strictPort）
 ```

@@ -2,13 +2,15 @@
 #
 # TopoSmith 静态站点镜像
 #
-#   构建阶段：Node 22（与 CI 一致）+ pnpm（按 package.json 的 packageManager 取版本）
+#   构建阶段：Node 24.20.0（与 .nvmrc / CI 一致；默认 NODE_VERSION=24.20.0，CI 会把 .nvmrc 作为 build-arg 传入）
+#             + pnpm（按 package.json 的 packageManager 取版本）
 #   运行阶段：官方 Caddy 2 alpine，只做静态文件服务
 #
 # 端口：**41006 = 开发服务器端口 31006 + 10000**（见 Caddyfile 的说明与 README「容器化」）。
 #
 # 用法：
 #   docker build -t toposmith:local .
+#   docker build --build-arg NODE_VERSION=$(cat .nvmrc) -t toposmith:local .   # 显式让 .nvmrc 驱动镜像 Node 版本
 #   docker run --rm -p 41006:41006 toposmith:local          # 打开 http://127.0.0.1:41006/
 #   子路径部署：docker build --build-arg BASE_PATH=/TopoSmith/ -t toposmith:sub .
 #
@@ -16,7 +18,13 @@
 # 若要直连公网，把 Caddyfile 里的站点地址从 `:41006` 换成域名即可（Caddy 自动申请证书）。
 
 # ────────────────────────────── 构建阶段 ──────────────────────────────
-FROM node:22-alpine AS build
+# Node 版本唯一 pin 在 .nvmrc；默认值与它一致（`pnpm node:check` 校验），CI 用 --build-arg 显式传入。
+ARG NODE_VERSION=24.20.0
+FROM node:${NODE_VERSION}-alpine AS build
+
+# ARG 在 FROM 之前声明后，需在 stage 内重新声明才能用于 RUN；
+# CI 通过 --build-arg NODE_VERSION=$(cat .nvmrc) 传入。
+ARG NODE_VERSION
 
 # corepack 按根 package.json 的 packageManager 字段准备 pnpm，版本与本地/CI 完全一致。
 # COREPACK_ENABLE_DOWNLOAD_PROMPT=0：首次下载 pnpm 时不弹交互式确认（构建里没有 TTY，
@@ -38,6 +46,10 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 
 # 再拷源码并构建（`pnpm build` = tsc --noEmit && vite build）
 COPY . .
+# 构建期兜底：镜像实际使用的 Node 版本必须与仓库的 .nvmrc 一致，避免改了 .nvmrc 忘改 ARG。
+RUN test "$(cat .nvmrc)" = "$NODE_VERSION" || { \
+	echo "Dockerfile NODE_VERSION=$NODE_VERSION 与 .nvmrc=$(cat .nvmrc) 不一致"; exit 1; \
+}
 # 站点挂在根的 `/`；部署到子路径时用 --build-arg BASE_PATH=/xxx/ 覆盖（Vite 的 base 取自它）
 ARG BASE_PATH=/
 ENV BASE_PATH=${BASE_PATH}
